@@ -12,8 +12,11 @@ struct ContentView: View {
             case .review: ReviewView()
             }
         }
-        .frame(minWidth: 920, minHeight: 620)
+        .frame(minWidth: model.screen == .onboarding ? 720 : 920, minHeight: model.screen == .onboarding ? 520 : 620)
         .tint(Color.brand)
+        .onChange(of: model.screen == .onboarding) { _, onboarding in
+            NSApp.keyWindow?.animateResize(to: onboarding ? WindowSize.onboarding : WindowSize.app)
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             model.refreshAccess()
         }
@@ -44,5 +47,16 @@ struct AccessView: View {
             }
         }
         .vividBackground()
+    }
+}
+
+extension NSWindow {
+    /// Resizes around the current center and stays on screen; leaves full-screen windows alone.
+    func animateResize(to size: CGSize) {
+        guard !styleMask.contains(.fullScreen), let visible = screen?.visibleFrame else { return }
+        let (width, height) = (min(size.width, visible.width), min(size.height, visible.height))
+        let x = min(max(frame.midX - width / 2, visible.minX), visible.maxX - width)
+        let y = min(max(frame.midY - height / 2, visible.minY), visible.maxY - height)
+        setFrame(NSRect(x: x, y: y, width: width, height: height), display: true, animate: true)
     }
 }
