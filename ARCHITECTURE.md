@@ -15,7 +15,7 @@ Auslese/
     Layout/        Mosaic (photo layout math)
     Persistence/   Store (SwiftData)
     Logging/       Log (OSLog + rolling file)
-  PhotoSources/    PhotoKit adapter (Apple Photos incl. iCloud); PreviewSource for previews (DEBUG)
+  PhotoSources/    PhotoKit adapter (Apple Photos incl. iCloud); PreviewSource for previews
   UI/              SwiftUI views (macOS), one folder per feature
     Onboarding/  Review/  Confirm/  Settings/
     Components/    shared views, styles and labels

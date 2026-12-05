@@ -705,22 +705,20 @@ extension ContinuousClock.Instant {
     }
 }
 
-#if DEBUG
-    extension AppModel {
-        /// A model showing `PreviewSource`'s groups, for SwiftUI previews. Never touches Photos or disk.
-        static func preview(staged: Bool = false, empty: Bool = false) -> AppModel {
-            let model = AppModel(source: PreviewSource())
-            model.isUpdating = false
-            guard !empty else { return model }
-            model.assets = Dictionary(uniqueKeysWithValues: PreviewSource.assets.map { ($0.id, $0) })
-            model.groups = PreviewSource.groups
-            model.sizes = Dictionary(uniqueKeysWithValues: PreviewSource.assets.map { ($0.id, 3_400_000) })
-            model.select(PreviewSource.groups.first?.id)
-            if staged {
-                for photo in PreviewSource.groups[0].photos { model.decisions[photo.id] = Decision(keep: photo.standing == .best, committed: false) }
-            }
-            Task { model.collections = await model.source.collections() }
-            return model
+extension AppModel {
+    /// A model showing `PreviewSource`'s groups, for SwiftUI previews. Never touches Photos or disk.
+    static func preview(staged: Bool = false, empty: Bool = false) -> AppModel {
+        let model = AppModel(source: PreviewSource())
+        model.isUpdating = false
+        guard !empty else { return model }
+        model.assets = Dictionary(uniqueKeysWithValues: PreviewSource.assets.map { ($0.id, $0) })
+        model.groups = PreviewSource.groups
+        model.sizes = Dictionary(uniqueKeysWithValues: PreviewSource.assets.map { ($0.id, 3_400_000) })
+        model.select(PreviewSource.groups.first?.id)
+        if staged {
+            for photo in PreviewSource.groups[0].photos { model.decisions[photo.id] = Decision(keep: photo.standing == .best, committed: false) }
         }
+        Task { model.collections = await model.source.collections() }
+        return model
     }
-#endif
+}
