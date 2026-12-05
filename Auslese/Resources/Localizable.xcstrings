@@ -7245,25 +7245,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Personal style"
+            "value" : "Your Personal Style"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Persönlicher Stil"
+            "value" : "Dein persönlicher Stil"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Style personnel"
+            "value" : "Votre style personnel"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Estilo personal"
+            "value" : "Tu estilo personal"
           }
         }
       }
@@ -7341,6 +7341,35 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "settings.learning.style.explanation" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auslese learns what the photos you keep look like, beyond sharpness and open eyes, and ranks new groups the same way. It learns from every group you finish, only on this Mac."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auslese lernt, wie die Fotos aussehen, die du behältst – über Schärfe und offene Augen hinaus – und sortiert neue Gruppen danach. Es lernt aus jeder Gruppe, die du abschließt, und nur auf diesem Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auslese apprend à quoi ressemblent les photos que vous gardez, au-delà de la netteté et des yeux ouverts, et classe les nouveaux groupes de la même façon. Il apprend de chaque groupe terminé, uniquement sur ce Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auslese aprende cómo son las fotos que conservas, más allá de la nitidez y los ojos abiertos, y ordena los grupos nuevos del mismo modo. Aprende de cada grupo que terminas, solo en este Mac."
           }
         }
       }

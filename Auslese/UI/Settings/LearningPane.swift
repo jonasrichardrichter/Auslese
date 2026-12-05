@@ -9,15 +9,16 @@
 
 import SwiftUI
 
-/// What Auslese learned from finished groups, in words.
+/// What Auslese learned from finished groups: the personal style first, then the signals, in words.
 struct LearningPane: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let learned = Signal.allCases.filter { model.preferences.emphasis($0) != .usual }
+        let learned = Signal.allCases.filter { $0 != .style && model.preferences.emphasis($0) != .usual }
         let bias = model.preferences.groupingBias
 
         Form {
+            Section { StyleCard() }
             Section {
                 if model.preferences.learnedGroups == 0 {
                     Text(.settingsLearningEmpty)
@@ -34,15 +35,6 @@ struct LearningPane: View {
                         } label: {
                             Label(signal.title, systemImage: signal.symbol)
                         }
-                    }
-                    LabeledContent {
-                        if let style = model.style {
-                            Text(.settingsLearningStyleActive(count: style.photos))
-                        } else {
-                            Text(.settingsLearningStyleWaiting(count: max(1, StyleModel.minimumGroups - model.styleGroups)))
-                        }
-                    } label: {
-                        Label(.settingsLearningStyle, systemImage: Signal.style.symbol)
                     }
                     if abs(bias) > 0.02 {
                         LabeledContent {
@@ -67,6 +59,48 @@ struct LearningPane: View {
             }
         }
         .settingsPane()
+    }
+}
+
+/// The personal style, large: what it does, and how far it is from starting or what it learned from.
+private struct StyleCard: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let needed = StyleModel.minimumGroups
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 14) {
+                Image(systemName: Signal.style.symbol)
+                    .font(.system(size: 28, weight: .semibold))
+                    .foregroundStyle(Color.brand)
+                    .frame(width: 60, height: 60)
+                    .glassEffect(.regular.tint(Color.brand.opacity(0.2)), in: .rect(cornerRadius: 16))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(.settingsLearningStyle)
+                        .font(.title2.weight(.bold).width(.expanded))
+                    Group {
+                        if let style = model.style {
+                            Text(.settingsLearningStyleActive(count: style.photos))
+                        } else {
+                            Text(.settingsLearningStyleWaiting(count: max(1, needed - model.styleGroups)))
+                        }
+                    }
+                    .font(.headline)
+                    .foregroundStyle(model.style == nil ? Color.secondary : Color.brand)
+                }
+            }
+            if model.style == nil {
+                ProgressView(value: Double(min(model.styleGroups, needed)), total: Double(needed))
+                    .tint(Color.brand)
+                    .accessibilityHidden(true)  // the line above says how many groups are left
+            }
+            Text(.settingsLearningStyleExplanation)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.vertical, 10)
+        .accessibilityElement(children: .combine)
     }
 }
 
