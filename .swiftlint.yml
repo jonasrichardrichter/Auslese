@@ -1,0 +1,65 @@
+# SwiftLint checks code smells; swift-format (.swift-format) owns layout.
+# Run: swiftlint lint   ·   Xcode runs it as a build phase when SwiftLint is installed.
+
+included:
+  - Auslese
+  - AusleseTests
+
+disabled_rules:
+  # Layout is swift-format's job; these would fight it.
+  - opening_brace
+  - trailing_comma
+  - vertical_parameter_alignment
+  - vertical_parameter_alignment_on_call
+  - multiple_closures_with_trailing_closure
+  # Short names (x, y, i, a, b) are idiomatic in math-heavy code.
+  - identifier_name
+  # Tuples keep related state changes atomic; the code uses them on purpose.
+  - large_tuple
+
+opt_in_rules:
+  - closure_spacing
+  - contains_over_filter_count
+  - contains_over_first_not_nil
+  - empty_count
+  - fatal_error_message
+  - file_header
+  - first_where
+  - last_where
+  - modifier_order
+  - redundant_nil_coalescing
+  - sorted_first_last
+  - toggle_bool
+  - unneeded_parentheses_in_closure_argument
+
+file_header:
+  required_pattern: |
+    \/\/
+    \/\/  SWIFTLINT_CURRENT_FILENAME
+    \/\/  Auslese(Tests)?
+    \/\/
+    \/\/  Created by .+ on .+\.
+    \/\/  Copyright © \d{4} Jonas Richard Richter\.
+    \/\/  SPDX-License-Identifier: GPL-3\.0-or-later
+    \/\/
+
+line_length:
+  warning: 160
+  error: 200
+  ignores_comments: true
+  ignores_urls: true
+
+# AppModel is the app's single state owner; allow it room before it must be split.
+file_length:
+  warning: 800
+type_body_length:
+  warning: 600
+function_parameter_count:
+  warning: 8
+function_body_length:
+  warning: 80
+cyclomatic_complexity:
+  warning: 15
+  ignores_case_statements: true
+nesting:
+  type_level: 2

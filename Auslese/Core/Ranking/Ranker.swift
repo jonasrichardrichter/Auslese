@@ -131,8 +131,10 @@ nonisolated enum Ranker {
         func differences(_ winner: Int, _ loser: Int) -> [Signal] {
             Signal.allCases
                 .filter { features[winner][$0.rawValue] - features[loser][$0.rawValue] >= reasonThreshold }
-                .sorted { weights[$0.rawValue] * (features[winner][$0.rawValue] - features[loser][$0.rawValue])
-                    > weights[$1.rawValue] * (features[winner][$1.rawValue] - features[loser][$1.rawValue]) }
+                .sorted {
+                    weights[$0.rawValue] * (features[winner][$0.rawValue] - features[loser][$0.rawValue])
+                        > weights[$1.rawValue] * (features[winner][$1.rawValue] - features[loser][$1.rawValue])
+                }
         }
 
         return order.enumerated().map { rank, i in
@@ -142,8 +144,9 @@ nonisolated enum Ranker {
             }
             let weaknesses = differences(best, i).prefix(2).compactMap { signal -> Reason? in
                 guard signal == .eyesOpen,
-                      let mine = members[i].signals.eyesOpen, let theirs = members[best].signals.eyesOpen,
-                      mine < theirs * 0.6 else { return signal.weakness.map { Reason(signal: signal, text: $0) } }
+                    let mine = members[i].signals.eyesOpen, let theirs = members[best].signals.eyesOpen,
+                    mine < theirs * 0.6
+                else { return signal.weakness.map { Reason(signal: signal, text: $0) } }
                 return Reason(signal: signal, text: "Eyes closed")
             }
             let standing: Standing = scores[best] - scores[i] < goodGap ? .good : .weaker

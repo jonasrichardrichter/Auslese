@@ -31,7 +31,9 @@ actor Store {
         if Self.userVersion(db) != Analyzer.version {
             try Self.exec(db, "DROP TABLE IF EXISTS analysis; PRAGMA user_version = \(Analyzer.version);")
         }
-        try Self.exec(db, """
+        try Self.exec(
+            db,
+            """
             CREATE TABLE IF NOT EXISTS analysis(id TEXT PRIMARY KEY, version REAL NOT NULL, print BLOB NOT NULL, signals BLOB NOT NULL);
             CREATE TABLE IF NOT EXISTS decision(id TEXT PRIMARY KEY, keep INTEGER NOT NULL, committed INTEGER NOT NULL, at REAL NOT NULL);
             """)
@@ -46,9 +48,9 @@ actor Store {
         let decoder = JSONDecoder()
         query("SELECT id, version, print, signals FROM analysis") { row in
             guard let id = sqlite3_column_text(row, 0).map({ String(cString: $0) }),
-                  let printBytes = sqlite3_column_blob(row, 2),
-                  let signalBytes = sqlite3_column_blob(row, 3),
-                  let signals = try? decoder.decode(QualitySignals.self, from: Data(bytes: signalBytes, count: Int(sqlite3_column_bytes(row, 3))))
+                let printBytes = sqlite3_column_blob(row, 2),
+                let signalBytes = sqlite3_column_blob(row, 3),
+                let signals = try? decoder.decode(QualitySignals.self, from: Data(bytes: signalBytes, count: Int(sqlite3_column_bytes(row, 3))))
             else { return }
             let count = Int(sqlite3_column_bytes(row, 2)) / MemoryLayout<Float>.size
             let print = Array(UnsafeBufferPointer(start: printBytes.assumingMemoryBound(to: Float.self), count: count))
@@ -102,8 +104,9 @@ actor Store {
 
     func preferences() -> Preferences {
         guard let data = try? Data(contentsOf: preferencesURL),
-              let stored = try? JSONDecoder().decode(Preferences.self, from: data),
-              stored.weights.count == Signal.allCases.count else { return Preferences() }
+            let stored = try? JSONDecoder().decode(Preferences.self, from: data),
+            stored.weights.count == Signal.allCases.count
+        else { return Preferences() }
         return stored
     }
 

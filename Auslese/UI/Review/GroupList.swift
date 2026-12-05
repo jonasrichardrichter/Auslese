@@ -58,10 +58,14 @@ struct ScanStatus: View {
                     Image(systemName: progress.downloading ? "icloud.and.arrow.down" : "sparkle.magnifyingglass")
                         .foregroundStyle(Color.brand)
                         .symbolEffect(.pulse)
-                    Text(progress.total == 0 ? "Reading library…"
-                         : progress.downloading ? "Downloading \(progress.remainingInCloud.formatted()) from iCloud…"
-                         : "Analyzing \(progress.done.formatted()) of \(progress.total.formatted())")
-                        .font(.callout.weight(.medium))
+                    Text(
+                        progress.total == 0
+                            ? "Reading library…"
+                            : progress.downloading
+                                ? "Downloading \(progress.remainingInCloud.formatted()) from iCloud…"
+                                : "Analyzing \(progress.done.formatted()) of \(progress.total.formatted())"
+                    )
+                    .font(.callout.weight(.medium))
                     Spacer(minLength: 0)
                     Button("Stop", systemImage: "xmark", action: model.stopScan)
                         .labelStyle(.iconOnly)

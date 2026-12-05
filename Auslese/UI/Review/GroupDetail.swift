@@ -80,11 +80,13 @@ struct MosaicView: View {
                 ScrollView {
                     ZStack(alignment: .topLeading) {
                         ForEach(Array(zip(photos, frames)), id: \.0.id) { photo, frame in
-                            PhotoCard(photo: photo, rank: (group.photos.firstIndex { $0.id == photo.id } ?? 0) + 1, group: group,
-                                      maxPixel: max(frame.width, frame.height) > 600 ? AppModel.fullPixel : 1024)
-                                .frame(width: frame.width, height: frame.height)
-                                .id(photo.id)
-                                .position(x: frame.midX, y: frame.midY)
+                            PhotoCard(
+                                photo: photo, rank: (group.photos.firstIndex { $0.id == photo.id } ?? 0) + 1, group: group,
+                                maxPixel: max(frame.width, frame.height) > 600 ? AppModel.fullPixel : 1024
+                            )
+                            .frame(width: frame.width, height: frame.height)
+                            .id(photo.id)
+                            .position(x: frame.midX, y: frame.midY)
                         }
                     }
                     .frame(width: area.width, height: height, alignment: .topLeading)

@@ -48,7 +48,10 @@ nonisolated enum Pipeline {
                     var pending = assets.makeIterator()
                     for _ in 0..<width { if let asset = pending.next() { group.addTask { await process(asset) } } }
                     while await group.next() != nil {
-                        if Task.isCancelled { group.cancelAll(); break }
+                        if Task.isCancelled {
+                            group.cancelAll()
+                            break
+                        }
                         if let asset = pending.next() { group.addTask { await process(asset) } }
                     }
                 }

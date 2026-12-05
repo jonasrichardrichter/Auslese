@@ -9,6 +9,7 @@
 
 import CoreGraphics
 import Testing
+
 @testable import Auslese
 
 struct MosaicTests {
@@ -36,7 +37,8 @@ struct MosaicTests {
     }
 
     @Test func largeGroupsScrollInsteadOfShrinking() {
-        let frames = Mosaic.frames(aspects: Array(repeating: 1.5, count: 40), in: CGSize(width: 800, height: 500), spacing: 10, caption: 30, minRowHeight: 150)
+        let frames = Mosaic.frames(
+            aspects: Array(repeating: 1.5, count: 40), in: CGSize(width: 800, height: 500), spacing: 10, caption: 30, minRowHeight: 150)
         #expect(frames.allSatisfy { $0.height - 30 >= 150 - 0.001 })
         #expect((frames.map(\.maxY).max() ?? 0) > 500)
     }
@@ -50,7 +52,8 @@ struct MosaicTests {
     }
 
     @Test func compareCanBeForcedIntoOneRow() {
-        let frames = Mosaic.frames(aspects: [1.5, 1.5], in: CGSize(width: 400, height: 1000), spacing: 10, caption: 0, minRowHeight: 0, rowCounts: 1...1)
+        let frames = Mosaic.frames(
+            aspects: [1.5, 1.5], in: CGSize(width: 400, height: 1000), spacing: 10, caption: 0, minRowHeight: 0, rowCounts: 1...1)
         #expect(frames[0].minY == frames[1].minY)
     }
 }

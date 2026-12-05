@@ -28,7 +28,8 @@ struct OnboardingView: View {
         var message: String {
             switch self {
             case .welcome: "Keep the best shot. Let go of the rest."
-            case .grouping: "Bursts, near-duplicates and the same moment from a slightly different angle are grouped for you, as strictly or as generously as you like."
+            case .grouping:
+                "Bursts, near-duplicates and the same moment from a slightly different angle are grouped for you, as strictly or as generously as you like."
             case .best: "No percentages. Auslese picks its favorite in every group and tells you plainly why it wins."
             case .learning: "Every group you finish teaches Auslese which details matter to you. The next suggestions get better."
             case .privacy: "Auslese needs access to your Photos library to find similar shots. Here's what it promises."
@@ -248,7 +249,10 @@ private struct MockPhoto: View {
 
     var body: some View {
         let sky = LinearGradient(
-            colors: [Color(hue: hue, saturation: 0.45, brightness: 1), Color(hue: (hue + 0.06).truncatingRemainder(dividingBy: 1), saturation: 0.75, brightness: 0.8)],
+            colors: [
+                Color(hue: hue, saturation: 0.45, brightness: 1),
+                Color(hue: (hue + 0.06).truncatingRemainder(dividingBy: 1), saturation: 0.75, brightness: 0.8),
+            ],
             startPoint: .top, endPoint: .bottom)
         RoundedRectangle(cornerRadius: 10, style: .continuous)
             .fill(sky)
@@ -306,14 +310,18 @@ private struct WelcomeIllustration: View {
                 .blur(radius: 30)
                 .phaseAnimator(reduceMotion ? [1.0] : [0.9, 1.15]) { view, scale in
                     view.scaleEffect(scale)
-                } animation: { _ in .easeInOut(duration: 2.4) }
+                } animation: { _ in
+                    .easeInOut(duration: 2.4)
+                }
             Image(.appIconArtwork)
                 .resizable()
                 .frame(width: 140, height: 140)
                 .shadow(color: .black.opacity(0.3), radius: 24, y: 14)
                 .phaseAnimator(reduceMotion ? [0.0] : [-7.0, 7.0]) { view, y in
                     view.offset(y: y)
-                } animation: { _ in .easeInOut(duration: 2.2) }
+                } animation: { _ in
+                    .easeInOut(duration: 2.2)
+                }
                 .scaleEffect(shown ? 1 : 0.5)
                 .opacity(shown ? 1 : 0)
         }
@@ -324,7 +332,13 @@ private struct WelcomeIllustration: View {
 
 /// Scattered photos sort themselves into two stacks of similar shots.
 private struct GroupingIllustration: View {
-    private struct Shot { let hue: Double; let scattered: CGSize; let angle: Double; let stack: Int; let depth: Int }
+    private struct Shot {
+        let hue: Double
+        let scattered: CGSize
+        let angle: Double
+        let stack: Int
+        let depth: Int
+    }
 
     private let shots = [
         Shot(hue: 0.03, scattered: CGSize(width: -200, height: -56), angle: -12, stack: 0, depth: 0),
@@ -344,20 +358,24 @@ private struct GroupingIllustration: View {
                     let stackX: CGFloat = shot.stack == 0 ? -112 : 112
                     MockPhoto(hue: shot.hue, width: 112)
                         .rotationEffect(.degrees(grouped ? Double(shot.depth - 1) * 6 : shot.angle))
-                        .offset(grouped
+                        .offset(
+                            grouped
                                 ? CGSize(width: stackX + CGFloat(shot.depth) * 10 - 10, height: CGFloat(shot.depth) * -6 - 8)
-                                : shot.scattered)
+                                : shot.scattered
+                        )
                         .zIndex(Double(shot.depth))
                 }
                 ForEach(0..<2, id: \.self) { stack in
-                    Label(stack == 0 ? "Burst · 3 photos" : "Same moment · 3 photos", systemImage: stack == 0 ? "square.stack.3d.down.right" : "clock")
-                        .font(.caption.weight(.semibold))
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .glassEffect(in: .capsule)
-                        .offset(x: stack == 0 ? -112 : 112, y: 80)
-                        .opacity(grouped ? 1 : 0)
-                        .scaleEffect(grouped ? 1 : 0.8)
+                    Label(
+                        stack == 0 ? "Burst · 3 photos" : "Same moment · 3 photos", systemImage: stack == 0 ? "square.stack.3d.down.right" : "clock"
+                    )
+                    .font(.caption.weight(.semibold))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .glassEffect(in: .capsule)
+                    .offset(x: stack == 0 ? -112 : 112, y: 80)
+                    .opacity(grouped ? 1 : 0)
+                    .scaleEffect(grouped ? 1 : 0.8)
                 }
             }
         } animation: { grouped in
@@ -461,12 +479,15 @@ private struct LearningIllustration: View {
 private struct PromisesIllustration: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Promise(symbol: "lock.shield.fill", title: "Analyzed on this Mac",
-                    detail: "No uploads, no accounts, no tracking.", delay: 0.15)
-            Promise(symbol: "icloud.fill", title: "Made for iCloud Photos",
-                    detail: "Photos downloads only what you're looking at.", delay: 0.3)
-            Promise(symbol: "arrow.uturn.backward.circle.fill", title: "Nothing is lost by accident",
-                    detail: "You confirm every deletion, and Recently Deleted keeps photos for 30 days.", delay: 0.45)
+            Promise(
+                symbol: "lock.shield.fill", title: "Analyzed on this Mac",
+                detail: "No uploads, no accounts, no tracking.", delay: 0.15)
+            Promise(
+                symbol: "icloud.fill", title: "Made for iCloud Photos",
+                detail: "Photos downloads only what you're looking at.", delay: 0.3)
+            Promise(
+                symbol: "arrow.uturn.backward.circle.fill", title: "Nothing is lost by accident",
+                detail: "You confirm every deletion, and Recently Deleted keeps photos for 30 days.", delay: 0.45)
         }
         .padding(22)
         .frame(width: 440)

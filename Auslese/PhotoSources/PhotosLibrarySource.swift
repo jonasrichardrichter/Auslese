@@ -26,9 +26,10 @@ nonisolated struct PhotosLibrarySource: PhotoSource {
                 guard collection.assetCollectionSubtype != .smartAlbumUserLibrary else { return }  // same as "All Photos"
                 let count = PHAsset.fetchAssets(in: collection, options: images).count
                 guard count > 0 else { return }
-                result.append(PhotoCollection(
-                    id: collection.localIdentifier, title: collection.localizedTitle ?? "Untitled",
-                    isSmart: isSmart, count: count, symbol: Self.symbol(for: collection.assetCollectionSubtype)))
+                result.append(
+                    PhotoCollection(
+                        id: collection.localIdentifier, title: collection.localizedTitle ?? "Untitled",
+                        isSmart: isSmart, count: count, symbol: Self.symbol(for: collection.assetCollectionSubtype)))
             }
         }
         return result
@@ -61,18 +62,21 @@ nonisolated struct PhotosLibrarySource: PhotoSource {
         if let end = scope.end { predicates.append(NSPredicate(format: "creationDate <= %@", end as NSDate)) }
         options.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: predicates)
 
-        let fetch = if let id = scope.collectionID,
-                       let collection = PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [id], options: nil).firstObject {
-            PHAsset.fetchAssets(in: collection, options: options)
-        } else {
-            PHAsset.fetchAssets(with: options)
-        }
+        let fetch =
+            if let id = scope.collectionID,
+                let collection = PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [id], options: nil).firstObject
+            {
+                PHAsset.fetchAssets(in: collection, options: options)
+            } else {
+                PHAsset.fetchAssets(with: options)
+            }
         var result: [PhotoAsset] = []
         result.reserveCapacity(fetch.count)
         fetch.enumerateObjects { asset, _, _ in
-            result.append(PhotoAsset(
-                id: asset.localIdentifier, creationDate: asset.creationDate, modificationDate: asset.modificationDate,
-                pixelWidth: asset.pixelWidth, pixelHeight: asset.pixelHeight, burstID: asset.burstIdentifier, isFavorite: asset.isFavorite))
+            result.append(
+                PhotoAsset(
+                    id: asset.localIdentifier, creationDate: asset.creationDate, modificationDate: asset.modificationDate,
+                    pixelWidth: asset.pixelWidth, pixelHeight: asset.pixelHeight, burstID: asset.burstIdentifier, isFavorite: asset.isFavorite))
         }
         return result
     }
@@ -116,7 +120,7 @@ nonisolated struct PhotosLibrarySource: PhotoSource {
     /// Photos moves these to Recently Deleted (recoverable for 30 days) after its own confirmation.
     func remove(_ ids: [String]) async throws {
         let assets = Self.fetch(ids)
-        guard assets.count > 0 else { return }
+        guard assets.firstObject != nil else { return }
         try await PHPhotoLibrary.shared().performChanges { PHAssetChangeRequest.deleteAssets(assets) }
     }
 
@@ -135,7 +139,7 @@ nonisolated struct PhotosLibrarySource: PhotoSource {
     }
 }
 
-private nonisolated final class ChangeObserver: NSObject, PHPhotoLibraryChangeObserver, Sendable {
+nonisolated private final class ChangeObserver: NSObject, PHPhotoLibraryChangeObserver, Sendable {
     let onChange: @Sendable () -> Void
     init(_ onChange: @escaping @Sendable () -> Void) { self.onChange = onChange }
     func photoLibraryDidChange(_ changeInstance: PHChange) { onChange() }

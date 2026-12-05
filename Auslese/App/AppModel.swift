@@ -42,24 +42,41 @@ final class AppModel {
     // MARK: Settings
 
     var grouping = GroupingMode(rawValue: UserDefaults.standard.string(forKey: "grouping") ?? "") ?? .balanced {
-        didSet { UserDefaults.standard.set(grouping.rawValue, forKey: "grouping"); regroup() }
+        didSet {
+            UserDefaults.standard.set(grouping.rawValue, forKey: "grouping")
+            regroup()
+        }
     }
     var downloadForAnalysis = UserDefaults.standard.object(forKey: "downloadForAnalysis") as? Bool ?? true {
         didSet { UserDefaults.standard.set(downloadForAnalysis, forKey: "downloadForAnalysis") }
     }
     // The last scan selection is remembered so later launches go straight to review.
     var collectionID = UserDefaults.standard.string(forKey: "collectionID") {
-        didSet { UserDefaults.standard.set(collectionID, forKey: "collectionID"); scheduleRescan() }
+        didSet {
+            UserDefaults.standard.set(collectionID, forKey: "collectionID")
+            scheduleRescan()
+        }
     }
     var dateRange = DateRange(rawValue: UserDefaults.standard.string(forKey: "dateRange") ?? "") ?? .any {
-        didSet { UserDefaults.standard.set(dateRange.rawValue, forKey: "dateRange"); scheduleRescan() }
+        didSet {
+            UserDefaults.standard.set(dateRange.rawValue, forKey: "dateRange")
+            scheduleRescan()
+        }
     }
-    var customStart = UserDefaults.standard.object(forKey: "customStart") as? Date
-        ?? Calendar.current.date(byAdding: .month, value: -1, to: .now) ?? .now {
-        didSet { UserDefaults.standard.set(customStart, forKey: "customStart"); scheduleRescan() }
+    var customStart =
+        UserDefaults.standard.object(forKey: "customStart") as? Date
+        ?? Calendar.current.date(byAdding: .month, value: -1, to: .now) ?? .now
+    {
+        didSet {
+            UserDefaults.standard.set(customStart, forKey: "customStart")
+            scheduleRescan()
+        }
     }
     var customEnd = UserDefaults.standard.object(forKey: "customEnd") as? Date ?? .now {
-        didSet { UserDefaults.standard.set(customEnd, forKey: "customEnd"); scheduleRescan() }
+        didSet {
+            UserDefaults.standard.set(customEnd, forKey: "customEnd")
+            scheduleRescan()
+        }
     }
     var hasCompletedOnboarding = UserDefaults.standard.bool(forKey: "hasCompletedOnboarding") {
         didSet { UserDefaults.standard.set(hasCompletedOnboarding, forKey: "hasCompletedOnboarding") }
@@ -126,8 +143,9 @@ final class AppModel {
         case .year:
             return ScanScope(collectionID: collectionID, start: calendar.date(byAdding: .year, value: -1, to: .now))
         case .custom:
-            return ScanScope(collectionID: collectionID, start: calendar.startOfDay(for: customStart),
-                             end: calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: customEnd)))
+            return ScanScope(
+                collectionID: collectionID, start: calendar.startOfDay(for: customStart),
+                end: calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: customEnd)))
         }
     }
     var pendingRemoval: [String] { decisions.filter { !$0.value.committed && !$0.value.keep }.map(\.key).sorted() }
@@ -301,7 +319,10 @@ final class AppModel {
                 analyses[id] = analysis
                 analyzedVersions[id] = assets[id]?.version
                 progress?.done += 1
-                if allowNetwork { availability[id] = .iCloud; progress?.remainingInCloud -= 1 }
+                if allowNetwork {
+                    availability[id] = .iCloud
+                    progress?.remainingInCloud -= 1
+                }
             case .inCloud(let asset):
                 inCloud.append(asset)
                 availability[asset.id] = .iCloud
@@ -309,7 +330,10 @@ final class AppModel {
                 availability[id] = .downloading(value)
             case .failed(let id):
                 progress?.done += 1
-                if allowNetwork { availability[id] = .failed; progress?.remainingInCloud -= 1 }
+                if allowNetwork {
+                    availability[id] = .failed
+                    progress?.remainingInCloud -= 1
+                }
             }
             if ContinuousClock.now - lastRegroup > .seconds(3) {
                 regroup()
@@ -336,7 +360,7 @@ final class AppModel {
 
     /// Groups that still contain a photo without a final decision, newest first.
     @concurrent
-    private nonisolated static func makeGroups(
+    nonisolated private static func makeGroups(
         assets: [String: PhotoAsset], analyses: [String: PhotoAnalysis], mode: GroupingMode,
         preferences: Preferences, settled: Set<String>
     ) async -> [PhotoGroup] {
@@ -347,8 +371,9 @@ final class AppModel {
             .filter { $0.ids.contains { !settled.contains($0) } }
             .map { cluster in
                 let members = cluster.ids.compactMap { id in assets[id].flatMap { a in analyses[id].map { (asset: a, signals: $0.signals) } } }
-                return PhotoGroup(id: cluster.ids[0], kind: cluster.kind, date: members.first?.asset.creationDate,
-                                  photos: Ranker.rank(members, weights: preferences.weights))
+                return PhotoGroup(
+                    id: cluster.ids[0], kind: cluster.kind, date: members.first?.asset.creationDate,
+                    photos: Ranker.rank(members, weights: preferences.weights))
             }
             .sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
     }
@@ -557,21 +582,21 @@ final class AppModel {
 }
 
 #if DEBUG
-extension AppModel {
-    /// A model showing `PreviewSource`'s groups, for SwiftUI previews. Never touches Photos or disk.
-    static func preview(staged: Bool = false, empty: Bool = false) -> AppModel {
-        let model = AppModel(source: PreviewSource())
-        model.isUpdating = false
-        guard !empty else { return model }
-        model.assets = Dictionary(uniqueKeysWithValues: PreviewSource.assets.map { ($0.id, $0) })
-        model.groups = PreviewSource.groups
-        model.sizes = Dictionary(uniqueKeysWithValues: PreviewSource.assets.map { ($0.id, 3_400_000) })
-        model.select(PreviewSource.groups.first?.id)
-        if staged {
-            for photo in PreviewSource.groups[0].photos { model.decisions[photo.id] = Decision(keep: photo.standing == .best, committed: false) }
+    extension AppModel {
+        /// A model showing `PreviewSource`'s groups, for SwiftUI previews. Never touches Photos or disk.
+        static func preview(staged: Bool = false, empty: Bool = false) -> AppModel {
+            let model = AppModel(source: PreviewSource())
+            model.isUpdating = false
+            guard !empty else { return model }
+            model.assets = Dictionary(uniqueKeysWithValues: PreviewSource.assets.map { ($0.id, $0) })
+            model.groups = PreviewSource.groups
+            model.sizes = Dictionary(uniqueKeysWithValues: PreviewSource.assets.map { ($0.id, 3_400_000) })
+            model.select(PreviewSource.groups.first?.id)
+            if staged {
+                for photo in PreviewSource.groups[0].photos { model.decisions[photo.id] = Decision(keep: photo.standing == .best, committed: false) }
+            }
+            Task { model.collections = await model.source.collections() }
+            return model
         }
-        Task { model.collections = await model.source.collections() }
-        return model
     }
-}
 #endif

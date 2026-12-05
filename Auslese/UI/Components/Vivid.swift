@@ -25,11 +25,13 @@ struct FlowingBackground: View {
     var body: some View {
         TimelineView(.animation(paused: still)) { context in
             let t = still ? 0 : context.date.timeIntervalSinceReferenceDate
-            MeshGradient(width: 3, height: 3, points: points(at: t), colors: [
-                colors[0], colors[1], colors[2],
-                colors[1], colors[2], colors[0],
-                colors[2], colors[0], colors[1],
-            ])
+            MeshGradient(
+                width: 3, height: 3, points: points(at: t),
+                colors: [
+                    colors[0], colors[1], colors[2],
+                    colors[1], colors[2], colors[0],
+                    colors[2], colors[0], colors[1],
+                ])
         }
     }
 
@@ -138,7 +140,11 @@ struct KeyCap: View {
             Button("Continue") {}.buttonStyle(VividButtonStyle())
             Button("Skip") {}.buttonStyle(ClearGlassButtonStyle())
         }
-        HStack { KeyCap("K"); KeyCap("D"); KeyCap("↩") }
+        HStack {
+            KeyCap("K")
+            KeyCap("D")
+            KeyCap("↩")
+        }
     }
     .vividBackground()
 }

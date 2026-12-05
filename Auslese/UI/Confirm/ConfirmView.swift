@@ -27,10 +27,12 @@ struct ConfirmView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(removing.isEmpty ? "Save Your Choices?" : "Delete \(removing.count) \(removing.count == 1 ? "Photo" : "Photos")?")
                     .font(.title2.weight(.bold).width(.expanded))
-                Text(removing.isEmpty
-                     ? "Nothing will be deleted."
-                     : "They move to Recently Deleted in Photos for 30 days · about \(model.bytes(removing).fileSize)")
-                    .foregroundStyle(.secondary)
+                Text(
+                    removing.isEmpty
+                        ? "Nothing will be deleted."
+                        : "They move to Recently Deleted in Photos for 30 days · about \(model.bytes(removing).fileSize)"
+                )
+                .foregroundStyle(.secondary)
             }
 
             if !candidates.isEmpty {

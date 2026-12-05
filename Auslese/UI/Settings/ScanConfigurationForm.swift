@@ -25,11 +25,15 @@ struct ScanConfigurationForm: View {
             section("Photos", systemImage: "photo.on.rectangle") {
                 let visible = showAllCollections ? model.collections : Array(model.collections.prefix(collapsedCount))
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 10)], spacing: 10) {
-                    ChoiceCard(title: "All Photos", subtitle: "Your whole library", symbol: "photo.on.rectangle.angled",
-                               selected: model.collectionID == nil, accent: accent) { model.collectionID = nil }
+                    ChoiceCard(
+                        title: "All Photos", subtitle: "Your whole library", symbol: "photo.on.rectangle.angled",
+                        selected: model.collectionID == nil, accent: accent
+                    ) { model.collectionID = nil }
                     ForEach(visible) { collection in
-                        ChoiceCard(title: collection.title, subtitle: "\(collection.count.formatted()) photos",
-                                   symbol: collection.symbol, selected: model.collectionID == collection.id, accent: accent) {
+                        ChoiceCard(
+                            title: collection.title, subtitle: "\(collection.count.formatted()) photos",
+                            symbol: collection.symbol, selected: model.collectionID == collection.id, accent: accent
+                        ) {
                             model.collectionID = collection.id
                         }
                     }
@@ -65,8 +69,10 @@ struct ScanConfigurationForm: View {
             section("Grouping", systemImage: "square.stack.3d.up") {
                 HStack(spacing: 10) {
                     ForEach(GroupingMode.allCases) { mode in
-                        ChoiceCard(title: mode.title, subtitle: mode.detail, symbol: mode.symbol,
-                                   selected: model.grouping == mode, accent: accent, minHeight: 84) { model.grouping = mode }
+                        ChoiceCard(
+                            title: mode.title, subtitle: mode.detail, symbol: mode.symbol,
+                            selected: model.grouping == mode, accent: accent, minHeight: 84
+                        ) { model.grouping = mode }
                     }
                 }
             }

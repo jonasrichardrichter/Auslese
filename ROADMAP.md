@@ -34,7 +34,7 @@ calm native UI, keyboard first.
 - [ ] README.md for public GitHub repo with header and shields
 - [x] Good, scalable, iOS/Swift-like repo structure and architecture, with Xcode Copyright headers and Previews for every view
 - [ ] Useful developer documentation
-- [ ] SwiftLint, SwiftFormat (the included in the toolchain)  setup
+- [x] SwiftLint, SwiftFormat (the included in the toolchain)  setup
 - [ ] Get Performance great, 120fps target for all animations, no delays in daily operation
 - [ ] Get all APIs used to their most modern form, use macOS 27 features if useful
 - [ ] Add a AGENTS.md with project specifics and general advice for coding agents

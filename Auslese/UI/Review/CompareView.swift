@@ -16,7 +16,8 @@ struct CompareView: View {
 
     var body: some View {
         let pick = group.photos.first { model.keeps($0.id, in: group) } ?? group.photos[0]
-        let other = group.photos.first { $0.id == model.focusedPhoto && $0.id != pick.id }
+        let other =
+            group.photos.first { $0.id == model.focusedPhoto && $0.id != pick.id }
             ?? group.photos.first { $0.id != pick.id } ?? pick
 
         VStack(spacing: 0) {

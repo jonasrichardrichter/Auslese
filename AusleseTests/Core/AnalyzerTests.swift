@@ -10,6 +10,7 @@
 import CoreImage
 import Foundation
 import Testing
+
 @testable import Auslese
 
 struct AnalyzerTests {
@@ -23,7 +24,8 @@ struct AnalyzerTests {
 
     @Test func editedCopiesStayCloseAndBlurIsNoticed() async throws {
         let original = try await Analyzer.analyze(load("Big Sur Road.heic"))
-        let cropped = try await Analyzer.analyze(load("Big Sur Road.heic") { $0.cropped(to: $0.extent.insetBy(dx: $0.extent.width * 0.075, dy: $0.extent.height * 0.075)) })
+        let cropped = try await Analyzer.analyze(
+            load("Big Sur Road.heic") { $0.cropped(to: $0.extent.insetBy(dx: $0.extent.width * 0.075, dy: $0.extent.height * 0.075)) })
         let blurred = try await Analyzer.analyze(load("Big Sur Road.heic") { $0.applyingGaussianBlur(sigma: 2).cropped(to: $0.extent) })
         let other = try await Analyzer.analyze(load("Catalina Rock.heic"))
 

@@ -25,10 +25,11 @@ struct Confetti: View {
     init(count: Int = 90) {
         let colors: [Color] = [.brand, .brandViolet, .gold, .green, .pink, .orange, Color(red: 0.02, green: 0.62, blue: 0.72)]
         pieces = (0..<count).map { _ in
-            Piece(x: .random(in: 0...1), delay: .random(in: 0...0.7), speed: .random(in: 160...320),
-                  drift: .random(in: -40...40), wobble: .random(in: 2...5), phase: .random(in: 0...(2 * .pi)),
-                  spin: .random(in: -7...7), size: CGSize(width: .random(in: 6...10), height: .random(in: 4...6)),
-                  color: colors.randomElement()!)
+            Piece(
+                x: .random(in: 0...1), delay: .random(in: 0...0.7), speed: .random(in: 160...320),
+                drift: .random(in: -40...40), wobble: .random(in: 2...5), phase: .random(in: 0...(2 * .pi)),
+                spin: .random(in: -7...7), size: CGSize(width: .random(in: 6...10), height: .random(in: 4...6)),
+                color: colors.randomElement()!)
         }
     }
 
@@ -110,11 +111,13 @@ struct CelebrationView: View {
                 VStack(spacing: 6) {
                     Text(summary.deleted > 0 ? "Nice Cleanup!" : "All Set!")
                         .font(.system(size: 28, weight: .bold).width(.expanded))
-                    Text(summary.deleted > 0
-                         ? "\(summary.deleted) \(summary.deleted == 1 ? "photo" : "photos") moved to Recently Deleted."
-                         : "Your choices are saved and won't be suggested again.")
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
+                    Text(
+                        summary.deleted > 0
+                            ? "\(summary.deleted) \(summary.deleted == 1 ? "photo" : "photos") moved to Recently Deleted."
+                            : "Your choices are saved and won't be suggested again."
+                    )
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
                 }
                 HStack(spacing: 10) {
                     if summary.bytes > 0 { stat(summary.bytes.fileSize, "freed", symbol: "internaldrive") }
@@ -126,7 +129,9 @@ struct CelebrationView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-                Button { model.celebration = nil } label: {
+                Button {
+                    model.celebration = nil
+                } label: {
                     Text("Done").fontWeight(.semibold).frame(minWidth: 120)
                 }
                 .buttonStyle(.glassProminent)

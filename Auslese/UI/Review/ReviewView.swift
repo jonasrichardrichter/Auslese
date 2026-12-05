@@ -30,7 +30,8 @@ struct ReviewView: View {
         }
         .overlay {
             if model.inspecting, let group = model.currentGroup,
-               let index = group.photos.firstIndex(where: { $0.id == model.focusedPhoto }) {
+                let index = group.photos.firstIndex(where: { $0.id == model.focusedPhoto })
+            {
                 InspectView(photo: group.photos[index], rank: index + 1, group: group)
                     .transition(.opacity)
             }

@@ -40,8 +40,9 @@ nonisolated enum Analyzer {
         let largest = faces.max { $0.boundingBox.width < $1.boundingBox.width }
         let eyes = faces.compactMap { face -> Float? in
             guard let l = face.landmarks,
-                  let left = eyeOpenness(l.leftEye.pointsInImageCoordinates(size)),
-                  let right = eyeOpenness(l.rightEye.pointsInImageCoordinates(size)) else { return nil }
+                let left = eyeOpenness(l.leftEye.pointsInImageCoordinates(size)),
+                let right = eyeOpenness(l.rightEye.pointsInImageCoordinates(size))
+            else { return nil }
             return (left + right) / 2
         }
 
@@ -61,9 +62,11 @@ nonisolated enum Analyzer {
     static func downscaled(_ image: CGImage, to side: Int) -> CGImage? {
         let scale = min(1, Double(side) / Double(max(image.width, image.height)))
         let (width, height) = (max(1, Int(Double(image.width) * scale)), max(1, Int(Double(image.height) * scale)))
-        guard let context = CGContext(
-            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+        guard
+            let context = CGContext(
+                data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+        else { return nil }
         context.interpolationQuality = .high
         context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
         return context.makeImage()
@@ -107,9 +110,11 @@ nonisolated struct GrayImage {
         let height = max(1, Int(Double(image.height) * scale))
         var pixels = [UInt8](repeating: 0, count: width * height)
         let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
-            guard let context = CGContext(
-                data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
-                space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
+            guard
+                let context = CGContext(
+                    data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+                    space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
+            else { return false }
             context.interpolationQuality = .medium
             context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
             return true

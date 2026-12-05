@@ -213,21 +213,30 @@ struct PhotoCard: View {
             Button("Keep") { model.setKeep(true, photo: photo.id) }
             Button("Delete") { model.setKeep(false, photo: photo.id) }
             Divider()
-            Button("Inspect") { model.focusedPhoto = photo.id; model.inspecting = true }
+            Button("Inspect") {
+                model.focusedPhoto = photo.id
+                model.inspecting = true
+            }
         }
     }
 }
 
 #Preview("Captions", traits: .fixedLayout(width: 420, height: 150)) {
     VStack(alignment: .leading, spacing: 14) {
-        Explanation(photo: RankedPhoto(id: "a", score: 3, standing: .best, reasons: [
-            Reason(signal: .eyesOpen, text: "Eyes open"), Reason(signal: .faceSharpness, text: "Sharper face"),
-            Reason(signal: .exposure, text: "Better exposure"),
-        ]))
+        Explanation(
+            photo: RankedPhoto(
+                id: "a", score: 3, standing: .best,
+                reasons: [
+                    Reason(signal: .eyesOpen, text: "Eyes open"), Reason(signal: .faceSharpness, text: "Sharper face"),
+                    Reason(signal: .exposure, text: "Better exposure"),
+                ]))
         Explanation(photo: RankedPhoto(id: "b", score: 2.8, standing: .good, reasons: []))
-        Explanation(photo: RankedPhoto(id: "c", score: 1, standing: .weaker, reasons: [
-            Reason(signal: .eyesOpen, text: "Eyes closed"), Reason(signal: .sharpness, text: "Less sharp"),
-        ]))
+        Explanation(
+            photo: RankedPhoto(
+                id: "c", score: 1, standing: .weaker,
+                reasons: [
+                    Reason(signal: .eyesOpen, text: "Eyes closed"), Reason(signal: .sharpness, text: "Less sharp"),
+                ]))
     }
     .padding()
 }

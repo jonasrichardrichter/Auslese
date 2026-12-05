@@ -50,7 +50,10 @@ nonisolated enum Grouper {
         var parent = Array(items.indices)
         func root(_ i: Int) -> Int {
             var i = i
-            while parent[i] != i { parent[i] = parent[parent[i]]; i = parent[i] }
+            while parent[i] != i {
+                parent[i] = parent[parent[i]]
+                i = parent[i]
+            }
             return i
         }
         func union(_ a: Int, _ b: Int) { parent[root(a)] = root(b) }
