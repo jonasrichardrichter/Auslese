@@ -102,11 +102,13 @@ struct RankBadge: View {
 }
 
 /// The one tag shape for captions: a capsule with an icon, as in the onboarding.
-/// All chips are Liquid Glass; the standing chip is glass tinted gold, green or orange.
+/// Chips are Liquid Glass; the standing chip is glass tinted gold, green or orange. `solid` chips
+/// sit on a plain fill instead, for places that are already glass, such as a popover.
 struct CaptionChip: View {
     let text: String
     let symbol: String
     var standing: Standing?
+    var solid = false
 
     var body: some View {
         let label = Label(text, systemImage: symbol)
@@ -120,6 +122,8 @@ struct CaptionChip: View {
             label
                 .foregroundStyle(standing == .best ? Color.black : .white)
                 .glassEffect(.regular.tint(standing.color), in: .capsule)
+        } else if solid {
+            label.background(.fill.secondary, in: .capsule)
         } else {
             label.glassEffect(in: .capsule)
         }
@@ -223,7 +227,7 @@ private struct MoreChip: View {
             .onHover { hovering = $0 }
             .popover(isPresented: $hovering, arrowEdge: .top) {
                 VStack(alignment: .leading, spacing: 6) {
-                    ForEach(hidden, id: \.text) { CaptionChip(text: $0.text, symbol: $0.symbol) }
+                    ForEach(hidden, id: \.text) { CaptionChip(text: $0.text, symbol: $0.symbol, solid: true) }
                 }
                 .padding(10)
             }
@@ -318,6 +322,14 @@ struct PhotoCard: View {
         .frame(width: 300, alignment: .leading)
     }
     .padding()
+}
+
+#Preview("Hidden reasons (popover)", traits: .fixedLayout(width: 240, height: 110)) {
+    VStack(alignment: .leading, spacing: 6) {
+        CaptionChip(text: String(localized: .reasonBetterExposure), symbol: "checkmark", solid: true)
+        CaptionChip(text: String(localized: .reasonLessSharp), symbol: "xmark", solid: true)
+    }
+    .padding(10)
 }
 
 #Preview("Photo card", traits: .fixedLayout(width: 460, height: 420)) {
