@@ -185,24 +185,53 @@ struct GroupDetail: View {
     }
 }
 
+/// Every photo of the group at its own aspect ratio, as large as the window allows.
+/// Very large groups keep a readable size and scroll.
 struct GroupGrid: View {
     let group: PhotoGroup
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 260, maximum: 460), spacing: 20)], spacing: 28) {
-                    ForEach(Array(group.photos.enumerated()), id: \.element.id) { index, photo in
-                        PhotoCard(photo: photo, rank: index + 1, group: group)
-                            .aspectRatio(0.95, contentMode: .fit)
-                            .id(photo.id)
+        MosaicView(photos: group.photos, group: group, minRowHeight: 120)
+    }
+}
+
+/// Positions photo cards using `Mosaic`; scrolls only when the photos can't fit.
+struct MosaicView: View {
+    let photos: [RankedPhoto]
+    let group: PhotoGroup
+    var minRowHeight: CGFloat = 0
+    var rowCounts: ClosedRange<Int>?
+    private let padding: CGFloat = 24
+    private let spacing: CGFloat = 20
+
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        GeometryReader { geometry in
+            let area = CGSize(width: max(0, geometry.size.width - padding * 2), height: max(0, geometry.size.height - padding * 2))
+            let frames = Mosaic.frames(
+                aspects: photos.map { model.aspectRatio(of: $0.id) }, in: area, spacing: spacing,
+                caption: PhotoCard.captionHeight, minRowHeight: minRowHeight, rowCounts: rowCounts)
+            let height = max(area.height, frames.map(\.maxY).max() ?? 0)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    ZStack(alignment: .topLeading) {
+                        ForEach(Array(zip(photos, frames)), id: \.0.id) { photo, frame in
+                            PhotoCard(photo: photo, rank: (group.photos.firstIndex { $0.id == photo.id } ?? 0) + 1, group: group,
+                                      maxPixel: max(frame.width, frame.height) > 600 ? AppModel.fullPixel : 1024)
+                                .frame(width: frame.width, height: frame.height)
+                                .id(photo.id)
+                                .position(x: frame.midX, y: frame.midY)
+                        }
                     }
+                    .frame(width: area.width, height: height, alignment: .topLeading)
+                    .padding(padding)
                 }
-                .padding(24)
-            }
-            .onChange(of: model.focusedPhoto) { _, id in
-                if let id { withAnimation { proxy.scrollTo(id) } }
+                .scrollDisabled(height <= area.height + 1)
+                .onChange(of: model.focusedPhoto) { _, id in
+                    if let id { withAnimation { proxy.scrollTo(id) } }
+                }
             }
         }
     }

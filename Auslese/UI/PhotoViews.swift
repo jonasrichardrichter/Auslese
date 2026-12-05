@@ -1,10 +1,12 @@
 import SwiftUI
 
-/// Loads a photo through the model (local first, iCloud when needed) and fits it in the frame.
+/// Loads a photo through the model (local first, iCloud when needed).
+/// `fill` is for frames that already have the photo's aspect ratio: no letterboxing, rounded cell.
 struct PhotoImage: View {
     let id: String
     let maxPixel: Int
     var cornerRadius: CGFloat = 6
+    var fill = false
 
     @Environment(AppModel.self) private var model
     @State private var image: CGImage?
@@ -16,15 +18,17 @@ struct PhotoImage: View {
                 if let image {
                     Image(decorative: image, scale: 1)
                         .resizable()
-                        .scaledToFit()
-                        .clipShape(.rect(cornerRadius: cornerRadius))
+                        .aspectRatio(contentMode: fill ? .fill : .fit)
+                        .clipShape(.rect(cornerRadius: fill ? 0 : cornerRadius))
                 } else if failed {
                     Image(systemName: "photo.badge.exclamationmark").foregroundStyle(.tertiary).font(.title2)
                 } else {
                     ProgressView().controlSize(.small)
                 }
             }
-            .task(id: id) {
+            .background(fill ? Color.secondary.opacity(0.08) : .clear)
+            .clipShape(.rect(cornerRadius: fill ? cornerRadius : 0))
+            .task(id: "\(id)@\(maxPixel)") {
                 (image, failed) = (nil, false)
                 image = await model.image(id, maxPixel: maxPixel)
                 failed = image == nil
@@ -160,29 +164,31 @@ struct Explanation: View {
     }
 }
 
-/// A photo with its rank, verdict, iCloud status and reasons. Used in grid and compare layouts.
+/// A photo at its own aspect ratio with rank, verdict, iCloud status and reasons.
+/// The parent sizes it from `Mosaic`: image height plus `captionHeight`.
 struct PhotoCard: View {
+    static let captionHeight: CGFloat = 34
+
     let photo: RankedPhoto
     let rank: Int
     let group: PhotoGroup
-    var maxPixel = 800
+    var maxPixel = 1024
 
     @Environment(AppModel.self) private var model
 
     var body: some View {
         let keep = model.keeps(photo.id, in: group)
         let focused = model.focusedPhoto == photo.id
-        VStack(alignment: .leading, spacing: 10) {
-            PhotoImage(id: photo.id, maxPixel: maxPixel)
+        VStack(alignment: .leading, spacing: 8) {
+            PhotoImage(id: photo.id, maxPixel: maxPixel, cornerRadius: 10, fill: true)
                 .opacity(keep ? 1 : 0.35)
-                .padding(6)
-                .overlay(alignment: .topLeading) { RankBadge(rank: rank).padding(14) }
-                .overlay(alignment: .topTrailing) { AvailabilityBadge(id: photo.id).padding(14) }
+                .overlay(alignment: .topLeading) { RankBadge(rank: rank).padding(10) }
+                .overlay(alignment: .topTrailing) { AvailabilityBadge(id: photo.id).padding(10) }
                 .overlay(alignment: .bottomTrailing) {
-                    VerdictBadge(keep: keep) { model.setKeep(!keep, photo: photo.id) }.padding(14)
+                    VerdictBadge(keep: keep) { model.setKeep(!keep, photo: photo.id) }.padding(10)
                 }
-                .background(.quinary, in: .rect(cornerRadius: 12))
-                .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(.tint, lineWidth: focused ? 3 : 0) }
+                .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(Color.brand, lineWidth: focused ? 3 : 0) }
+                .shadow(color: .black.opacity(focused ? 0.25 : 0.1), radius: focused ? 12 : 5, y: 3)
                 .contentShape(.rect)
                 .onTapGesture(count: 2) {
                     model.focusedPhoto = photo.id
@@ -190,7 +196,7 @@ struct PhotoCard: View {
                 }
                 .onTapGesture { model.focusedPhoto = photo.id }
             Explanation(photo: photo)
-                .padding(.horizontal, 4)
+                .frame(height: Self.captionHeight - 8)
         }
         .animation(.snappy(duration: 0.2), value: keep)
         .contextMenu {

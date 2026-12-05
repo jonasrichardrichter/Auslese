@@ -118,6 +118,12 @@ final class AppModel {
 
     func bytes(_ ids: some Sequence<String>) -> Int64 { ids.reduce(0) { $0 + (sizes[$1] ?? 0) } }
 
+    /// Width over height of the photo as it appears (edits included); 4:3 until known.
+    func aspectRatio(of id: String) -> CGFloat {
+        guard let asset = assets[id], asset.pixelWidth > 0, asset.pixelHeight > 0 else { return 4 / 3 }
+        return CGFloat(asset.pixelWidth) / CGFloat(asset.pixelHeight)
+    }
+
     // MARK: Lifecycle
 
     func start() async {
