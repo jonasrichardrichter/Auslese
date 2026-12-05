@@ -10,19 +10,21 @@
 import SwiftUI
 
 /// The current pick next to the focused photo, both undimmed and as large as possible, and a filmstrip
-/// for the rest when the group has more than these two.
+/// for the rest when the group has more than these two. Both photos zoom and pan together.
 struct CompareView: View {
     let group: PhotoGroup
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        @Bindable var model = model
         let pick = group.photos.first { model.keeps($0.id, in: group) } ?? group.photos[0]
         let other =
             group.photos.first { $0.id == model.focusedPhoto && $0.id != pick.id }
             ?? group.photos.first { $0.id != pick.id } ?? pick
 
         VStack(spacing: 0) {
-            MosaicView(photos: pick.id == other.id ? [pick] : [pick, other], group: group, rowCounts: 1...1, dims: false)
+            MosaicView(
+                photos: pick.id == other.id ? [pick] : [pick, other], group: group, rowCounts: 1...1, dims: false, zoom: $model.zoom)
 
             if group.photos.count > 2 { filmstrip }
         }

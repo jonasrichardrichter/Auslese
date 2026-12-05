@@ -42,7 +42,7 @@ calm native UI, keyboard first.
 
 ### Smarter review
 
-- [ ] Synchronized zoom and pan in compare
+- [x] Synchronized zoom and pan in compare
 - [x] "Hide reviewed groups" filter and a "Needs a look" view for close calls
 - [ ] Global near-duplicate pass across the whole timeline (re-imported or exported copies)
 - [ ] Per-person preferences: learn which faces matter most to you

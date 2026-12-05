@@ -146,6 +146,8 @@ final class AppModel {
     private(set) var selection: String?
     var focusedPhoto: String?
     var layout = Layout.grid
+    /// Compare: both photos zoom and pan together. Starts over with every group.
+    var zoom = Zoom()
     var inspecting = false
     var confirming = false
     var errorMessage: String?
@@ -683,6 +685,7 @@ extension AppModel {
     func select(_ id: String?) {
         selection = id
         focusedPhoto = currentGroup?.photos.first?.id
+        zoom = Zoom()
     }
 
     func moveGroup(_ delta: Int) {

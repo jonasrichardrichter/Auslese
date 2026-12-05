@@ -19,6 +19,7 @@ struct PhotoImage: View {
 
     @Environment(AppModel.self) private var model
     @State private var image: CGImage?
+    @State private var shown: String?
     @State private var failed = false
 
     var body: some View {
@@ -38,8 +39,8 @@ struct PhotoImage: View {
             .background(fill ? Color.secondary.opacity(0.08) : .clear)
             .clipShape(.rect(cornerRadius: fill ? cornerRadius : 0))
             .task(id: "\(id)@\(maxPixel)") {
-                (image, failed) = (nil, false)
-                image = await model.image(id, maxPixel: maxPixel)
+                if shown != id { (image, failed) = (nil, false) }  // a sharper copy of the same photo replaces it without a flash
+                if let loaded = await model.image(id, maxPixel: maxPixel) { (image, shown) = (loaded, id) }
                 failed = image == nil && !Task.isCancelled  // scrolled away: the request was cancelled, not failed
             }
     }
@@ -258,6 +259,46 @@ private struct MoreChip: View {
     }
 }
 
+/// Pinch to zoom, drag to move around; the photo always fills its frame.
+private struct ZoomPan: ViewModifier {
+    @Binding var zoom: Zoom
+    @State private var start: Zoom?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        GeometryReader { geometry in
+            content
+                .scaleEffect(zoom.scale)
+                .offset(zoom.offset(in: geometry.size))
+                .frame(width: geometry.size.width, height: geometry.size.height)
+                .contentShape(.rect)
+                .gesture(
+                    DragGesture()
+                        .onChanged { value in
+                            var next = start ?? zoom
+                            if start == nil { start = zoom }
+                            next.pan(by: value.translation, in: geometry.size)
+                            zoom = next
+                        }
+                        .onEnded { _ in start = nil },
+                    isEnabled: zoom.isZoomed
+                )
+                .simultaneousGesture(
+                    MagnifyGesture()
+                        .onChanged { value in
+                            var next = start ?? zoom
+                            if start == nil { start = zoom }
+                            next.zoom(to: next.scale * value.magnification, around: CGPoint(x: value.startAnchor.x, y: value.startAnchor.y))
+                            zoom = next
+                        }
+                        .onEnded { _ in start = nil })
+        }
+        .clipShape(.rect(cornerRadius: 10))
+        // Steps from the menu glide; a pinch or drag follows the fingers directly.
+        .animation(start == nil && !reduceMotion ? .snappy(duration: 0.25) : nil, value: zoom)
+    }
+}
+
 /// A photo at its own aspect ratio with rank, verdict, iCloud status and reasons, all inside the image.
 /// The parent sizes it from `Mosaic`.
 struct PhotoCard: View {
@@ -267,51 +308,57 @@ struct PhotoCard: View {
     var maxPixel = 1024
     /// Dims a photo marked for deletion; off in Compare, where both photos are judged side by side.
     var dims = true
+    /// Compare: zoom and pan shared with the other photo.
+    var zoom: Binding<Zoom>?
 
     @Environment(AppModel.self) private var model
 
     var body: some View {
         let keep = model.keeps(photo.id, in: group)
         let focused = model.focusedPhoto == photo.id
-        PhotoImage(id: photo.id, maxPixel: maxPixel, cornerRadius: 10, fill: true)
-            .dimmed(dims && !keep)
-            .overlay(alignment: .topLeading) { RankBadge(rank: rank).padding(10) }
-            .overlay(alignment: .topTrailing) { AvailabilityBadge(id: photo.id).padding(10) }
-            .overlay(alignment: .bottom) {
-                HStack {
-                    Explanation(photo: photo)
-                    VerdictBadge(keep: keep) { model.setKeep(!keep, photo: photo.id) }
-                }
-                .padding(10)
+        let image = PhotoImage(
+            id: photo.id, maxPixel: zoom?.wrappedValue.isZoomed == true ? AppModel.inspectPixel : maxPixel, cornerRadius: 10, fill: true)
+        Group {
+            if let zoom { image.modifier(ZoomPan(zoom: zoom)) } else { image }
+        }
+        .dimmed(dims && !keep)
+        .overlay(alignment: .topLeading) { RankBadge(rank: rank).padding(10) }
+        .overlay(alignment: .topTrailing) { AvailabilityBadge(id: photo.id).padding(10) }
+        .overlay(alignment: .bottom) {
+            HStack {
+                Explanation(photo: photo)
+                VerdictBadge(keep: keep) { model.setKeep(!keep, photo: photo.id) }
             }
-            .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(Color.brand, lineWidth: focused ? 3 : 0) }
-            .shadow(color: .black.opacity(focused ? 0.25 : 0.1), radius: focused ? 12 : 5, y: 3)
-            .contentShape(.rect)
-            .onTapGesture(count: 2) {
+            .padding(10)
+        }
+        .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(Color.brand, lineWidth: focused ? 3 : 0) }
+        .shadow(color: .black.opacity(focused ? 0.25 : 0.1), radius: focused ? 12 : 5, y: 3)
+        .contentShape(.rect)
+        .onTapGesture(count: 2) {
+            model.focusedPhoto = photo.id
+            model.inspecting = true
+        }
+        .onTapGesture { model.focusedPhoto = photo.id }
+        .animation(.snappy(duration: 0.2), value: keep)
+        // One element for VoiceOver; the badges and chips are spoken in the label, clicks become actions.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(photo.spokenDescription(rank: rank, of: group.photos.count, keep: keep))
+        .accessibilityAddTraits(focused ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction { model.focusedPhoto = photo.id }
+        .accessibilityAction(named: keep ? .actionDelete : .actionKeep) { model.setKeep(!keep, photo: photo.id) }
+        .accessibilityAction(named: .actionInspect) {
+            model.focusedPhoto = photo.id
+            model.inspecting = true
+        }
+        .contextMenu {
+            Button(.actionKeep) { model.setKeep(true, photo: photo.id) }
+            Button(.actionDelete) { model.setKeep(false, photo: photo.id) }
+            Divider()
+            Button(.actionInspect) {
                 model.focusedPhoto = photo.id
                 model.inspecting = true
             }
-            .onTapGesture { model.focusedPhoto = photo.id }
-            .animation(.snappy(duration: 0.2), value: keep)
-            // One element for VoiceOver; the badges and chips are spoken in the label, clicks become actions.
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(photo.spokenDescription(rank: rank, of: group.photos.count, keep: keep))
-            .accessibilityAddTraits(focused ? [.isButton, .isSelected] : .isButton)
-            .accessibilityAction { model.focusedPhoto = photo.id }
-            .accessibilityAction(named: keep ? .actionDelete : .actionKeep) { model.setKeep(!keep, photo: photo.id) }
-            .accessibilityAction(named: .actionInspect) {
-                model.focusedPhoto = photo.id
-                model.inspecting = true
-            }
-            .contextMenu {
-                Button(.actionKeep) { model.setKeep(true, photo: photo.id) }
-                Button(.actionDelete) { model.setKeep(false, photo: photo.id) }
-                Divider()
-                Button(.actionInspect) {
-                    model.focusedPhoto = photo.id
-                    model.inspecting = true
-                }
-            }
+        }
     }
 }
 

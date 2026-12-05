@@ -36,6 +36,13 @@ struct ReviewCommands: Commands {
             Button(.menuGrid) { model.layout = .grid }.keyboardShortcut("1")
             Button(.menuCompare) { model.layout = .compare }.keyboardShortcut("2")
             Divider()
+            Group {
+                Button(.menuZoomIn) { model.zoom.zoom(to: model.zoom.scale * 2) }.keyboardShortcut("+")
+                Button(.menuZoomOut) { model.zoom.zoom(to: model.zoom.scale / 2) }.keyboardShortcut("-")
+                Button(.menuZoomToFit) { model.zoom = Zoom() }.keyboardShortcut("0")
+            }
+            .disabled(model.layout != .compare || !model.canReview)
+            Divider()
             Picker(.groupFilterLabel, selection: Bindable(model).groupFilter) {
                 ForEach(AppModel.GroupFilter.allCases) { Text($0.title).tag($0) }
             }
