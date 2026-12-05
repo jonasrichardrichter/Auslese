@@ -37,6 +37,8 @@ calm native UI, keyboard first.
 - [ ] SwiftLint, SwiftFormat (the included in the toolchain)  setup
 - [ ] Get Performance great, 120fps target for all animations, no delays in daily operation
 - [ ] Get all APIs used to their most modern form, use macOS 27 features if useful
+- [ ] Add a AGENTS.md with project specifics and general advice for coding agents
+- [ ] Check wheter our data is stored correctly, e.g. UserDefaults for preferences, Keys/Secrets in Keychain, Cache/other in SwiftData
 
 ### Smarter review
 
@@ -48,6 +50,7 @@ calm native UI, keyboard first.
 - [ ] Optional review album instead of Recently Deleted, for people who want a staging area
 - [ ] Improve scoring algorithm by examinig other factors like contrast, etc. which learns from user prefrences ("Personal Style") and also technical parameters like horizon, golden cut, etc.
 - [ ] Improve the learning algorithm to make it more like machine learning, e.g. with CoreML 
+- [ ] Prepare Statistics UI with collecting statistics data but no UI
 
 ## 1.1: Import from Camera and other QoL improvements
 
