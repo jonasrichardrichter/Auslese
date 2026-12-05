@@ -442,11 +442,18 @@ final class AppModel {
     // MARK: Images
 
     /// Local first; downloads from iCloud only when the user is looking at the photo.
+    /// Returns `nil` when the photo can't be loaded or the caller's task was cancelled.
     func image(_ id: String, maxPixel: Int) async -> CGImage? {
-        if case .image(let image) = await source.image(for: id, maxPixel: maxPixel, allowNetwork: false, progress: nil) {
+        switch await source.image(for: id, maxPixel: maxPixel, allowNetwork: false, progress: nil) {
+        case .image(let image):
             if maxPixel >= Self.fullPixel { availability[id] = .local }
             return image
+        case .cancelled:
+            return nil
+        case .inCloud, .failed:
+            break
         }
+        guard !Task.isCancelled else { return nil }
         availability[id] = .downloading(0)
         let result = await source.image(for: id, maxPixel: maxPixel, allowNetwork: true) { value in
             Task { @MainActor in
@@ -454,7 +461,7 @@ final class AppModel {
             }
         }
         guard case .image(let image) = result else {
-            availability[id] = .failed
+            if case .cancelled = result { availability[id] = .iCloud } else { availability[id] = .failed }  // scrolling away isn't failing
             return nil
         }
         availability[id] = maxPixel >= Self.fullPixel ? .local : .iCloud

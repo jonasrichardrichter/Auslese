@@ -24,7 +24,7 @@ struct CompareView: View {
             MosaicView(photos: pick.id == other.id ? [pick] : [pick, other], group: group, rowCounts: 1...1)
 
             ScrollView(.horizontal) {
-                HStack(spacing: 8) {
+                LazyHStack(spacing: 8) {  // large groups: thumbnails load and cancel as they scroll
                     ForEach(group.photos) { photo in
                         let keep = model.keeps(photo.id, in: group)
                         PhotoImage(id: photo.id, maxPixel: 200, cornerRadius: 5, fill: true)

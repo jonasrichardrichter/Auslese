@@ -41,6 +41,8 @@ nonisolated enum Pipeline {
                         continuation.yield(.inCloud(asset))
                     case .failed:
                         continuation.yield(.failed(asset.id))
+                    case .cancelled:
+                        break
                     }
                 }
 

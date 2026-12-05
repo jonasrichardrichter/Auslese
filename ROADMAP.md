@@ -19,7 +19,7 @@ calm native UI, keyboard first.
 ### Hardening
 
 - [ ] Calibrate grouping thresholds on labeled real libraries (today: synthetic edits)
-- [ ] Cancel image requests for tiles that scroll away
+- [x] Cancel image requests for tiles that scroll away
 - [x] React to Photos library changes live (`PHPhotoLibraryChangeObserver`)
 - [x] Prune cached analyses of photos that no longer exist
 - [ ] Measure and tune a 50 000-photo library (memory, scan time, regroup time)

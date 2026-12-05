@@ -40,7 +40,7 @@ struct PhotoImage: View {
             .task(id: "\(id)@\(maxPixel)") {
                 (image, failed) = (nil, false)
                 image = await model.image(id, maxPixel: maxPixel)
-                failed = image == nil
+                failed = image == nil && !Task.isCancelled  // scrolled away: the request was cancelled, not failed
             }
     }
 }

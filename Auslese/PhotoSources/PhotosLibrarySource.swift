@@ -9,6 +9,7 @@
 
 import AppKit
 import Photos
+import Synchronization
 
 /// The Apple Photos library, including iCloud Photos, via PhotoKit.
 nonisolated struct PhotosLibrarySource: PhotoSource {
@@ -81,7 +82,6 @@ nonisolated struct PhotosLibrarySource: PhotoSource {
         return result
     }
 
-    // shortcut: requests aren't cancelled when a view disappears; add PHImageManager cancellation if scrolling large grids stalls.
     func image(for id: String, maxPixel: Int, allowNetwork: Bool, progress: (@Sendable (Double) -> Void)?) async -> ImageLoad {
         guard let asset = Self.fetch([id]).firstObject else { return .failed }
         let options = PHImageRequestOptions()
@@ -89,17 +89,39 @@ nonisolated struct PhotosLibrarySource: PhotoSource {
         options.resizeMode = .fast
         options.isNetworkAccessAllowed = allowNetwork
         if let progress { options.progressHandler = { value, _, _, _ in progress(value) } }
-        return await withCheckedContinuation { continuation in
-            PHImageManager.default().requestImage(
-                for: asset, targetSize: CGSize(width: maxPixel, height: maxPixel), contentMode: .aspectFit, options: options
-            ) { image, info in
-                if let cgImage = image?.cgImage(forProposedRect: nil, context: nil, hints: nil) {
-                    continuation.resume(returning: .image(cgImage))
-                } else if (info?[PHImageResultIsInCloudKey] as? Bool) == true {
-                    continuation.resume(returning: .inCloud)
-                } else {
-                    continuation.resume(returning: .failed)
+
+        // The cancel handler runs concurrently with the request; the lock orders "request started" and "cancelled".
+        let request = Mutex<(id: PHImageRequestID?, cancelled: Bool)>((nil, false))
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                let id = PHImageManager.default().requestImage(
+                    for: asset, targetSize: CGSize(width: maxPixel, height: maxPixel), contentMode: .aspectFit, options: options
+                ) { image, info in
+                    // Exactly one call: the image, or the reason there is none (cancelling calls back too).
+                    if let cgImage = image?.cgImage(forProposedRect: nil, context: nil, hints: nil) {
+                        continuation.resume(returning: .image(cgImage))
+                    } else if (info?[PHImageCancelledKey] as? Bool) == true {
+                        continuation.resume(returning: .cancelled)
+                    } else if (info?[PHImageResultIsInCloudKey] as? Bool) == true {
+                        continuation.resume(returning: .inCloud)
+                    } else {
+                        Log.photos.debug("Image request failed: \(String(describing: info?[PHImageErrorKey]))")
+                        continuation.resume(returning: .failed)
+                    }
                 }
+                if request.withLock({
+                    $0.id = id
+                    return $0.cancelled
+                }) {
+                    PHImageManager.default().cancelImageRequest(id)
+                }
+            }
+        } onCancel: {
+            if let id = request.withLock({
+                $0.cancelled = true
+                return $0.id
+            }) {
+                PHImageManager.default().cancelImageRequest(id)
             }
         }
     }

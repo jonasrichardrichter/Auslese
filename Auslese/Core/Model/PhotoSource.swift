@@ -16,6 +16,7 @@ nonisolated protocol PhotoSource: Sendable {
     func assets(in scope: ScanScope) async -> [PhotoAsset]
     /// An oriented image no larger than `maxPixel` on its long side.
     /// With `allowNetwork == false` this never downloads and returns `.inCloud` instead.
+    /// Cancelling the calling task cancels the request and returns `.cancelled`.
     func image(for id: String, maxPixel: Int, allowNetwork: Bool, progress: (@Sendable (Double) -> Void)?) async -> ImageLoad
     func fileSizes(for ids: [String]) async -> [String: Int64]
     /// The given photos that still exist in the source, so caches can forget the rest.
@@ -30,4 +31,6 @@ nonisolated enum ImageLoad: Sendable {
     case image(CGImage)
     case inCloud
     case failed
+    /// The calling task was cancelled (a tile scrolled away, a scan stopped); not an error.
+    case cancelled
 }
