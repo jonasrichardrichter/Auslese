@@ -12,8 +12,13 @@ import SwiftUI
 /// Every shortcut lives in the menu bar, so it works regardless of focus and stays discoverable.
 struct ReviewCommands: Commands {
     let model: AppModel
+    @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
+        CommandGroup(replacing: .appInfo) {
+            Button("About Auslese") { openWindow(id: "about") }
+        }
+
         CommandGroup(replacing: .newItem) {}  // no documents; scanning is configured in Settings
 
         CommandGroup(replacing: .undoRedo) {
