@@ -29,16 +29,16 @@ struct SettingsView: View {
 }
 
 extension View {
-    /// The shared look of a settings pane: a grouped form at a fixed width, as tall as its content.
+    /// The shared look of a settings pane: a grouped form at one fixed size, so the window keeps
+    /// its size when switching tabs; a pane taller than that scrolls.
     func settingsPane() -> some View {
         formStyle(.grouped)
-            .frame(width: SettingsView.paneWidth)
-            .fixedSize(horizontal: false, vertical: true)
+            .frame(width: SettingsView.paneSize.width, height: SettingsView.paneSize.height)
     }
 }
 
 extension SettingsView {
-    static let paneWidth: CGFloat = 600
+    static let paneSize = CGSize(width: 620, height: 560)
 }
 
 /// Opens Settings on the Scanning pane.
