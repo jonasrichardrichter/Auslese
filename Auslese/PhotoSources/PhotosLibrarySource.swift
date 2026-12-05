@@ -1,0 +1,98 @@
+import AppKit
+import Photos
+
+/// The Apple Photos library, including iCloud Photos, via PhotoKit.
+nonisolated struct PhotosLibrarySource: PhotoSource {
+    static var isAuthorized: Bool {
+        [.authorized, .limited].contains(PHPhotoLibrary.authorizationStatus(for: .readWrite))
+    }
+
+    @concurrent
+    func collections() async -> [PhotoCollection] {
+        let images = PHFetchOptions()
+        images.predicate = NSPredicate(format: "mediaType == %d", PHAssetMediaType.image.rawValue)
+        var result: [PhotoCollection] = []
+        for (type, isSmart) in [(PHAssetCollectionType.smartAlbum, true), (.album, false)] {
+            PHAssetCollection.fetchAssetCollections(with: type, subtype: .any, options: nil).enumerateObjects { collection, _, _ in
+                guard PHAsset.fetchAssets(in: collection, options: images).count > 0 else { return }
+                result.append(PhotoCollection(id: collection.localIdentifier, title: collection.localizedTitle ?? "Untitled", isSmart: isSmart))
+            }
+        }
+        return result
+    }
+
+    @concurrent
+    func assets(in scope: ScanScope) async -> [PhotoAsset] {
+        let options = PHFetchOptions()
+        options.includeAllBurstAssets = true
+        options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
+        var predicates = [NSPredicate(format: "mediaType == %d", PHAssetMediaType.image.rawValue)]
+        if let start = scope.start { predicates.append(NSPredicate(format: "creationDate >= %@", start as NSDate)) }
+        if let end = scope.end { predicates.append(NSPredicate(format: "creationDate <= %@", end as NSDate)) }
+        options.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: predicates)
+
+        let fetch = if let id = scope.collectionID,
+                       let collection = PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [id], options: nil).firstObject {
+            PHAsset.fetchAssets(in: collection, options: options)
+        } else {
+            PHAsset.fetchAssets(with: options)
+        }
+        var result: [PhotoAsset] = []
+        result.reserveCapacity(fetch.count)
+        fetch.enumerateObjects { asset, _, _ in
+            result.append(PhotoAsset(
+                id: asset.localIdentifier, creationDate: asset.creationDate, modificationDate: asset.modificationDate,
+                pixelWidth: asset.pixelWidth, pixelHeight: asset.pixelHeight, burstID: asset.burstIdentifier, isFavorite: asset.isFavorite))
+        }
+        return result
+    }
+
+    // shortcut: requests aren't cancelled when a view disappears; add PHImageManager cancellation if scrolling large grids stalls.
+    func image(for id: String, maxPixel: Int, allowNetwork: Bool, progress: (@Sendable (Double) -> Void)?) async -> ImageLoad {
+        guard let asset = Self.fetch([id]).firstObject else { return .failed }
+        let options = PHImageRequestOptions()
+        options.deliveryMode = .highQualityFormat  // exactly one callback
+        options.resizeMode = .fast
+        options.isNetworkAccessAllowed = allowNetwork
+        if let progress { options.progressHandler = { value, _, _, _ in progress(value) } }
+        return await withCheckedContinuation { continuation in
+            PHImageManager.default().requestImage(
+                for: asset, targetSize: CGSize(width: maxPixel, height: maxPixel), contentMode: .aspectFit, options: options
+            ) { image, info in
+                if let cgImage = image?.cgImage(forProposedRect: nil, context: nil, hints: nil) {
+                    continuation.resume(returning: .image(cgImage))
+                } else if (info?[PHImageResultIsInCloudKey] as? Bool) == true {
+                    continuation.resume(returning: .inCloud)
+                } else {
+                    continuation.resume(returning: .failed)
+                }
+            }
+        }
+    }
+
+    @concurrent
+    func fileSizes(for ids: [String]) async -> [String: Int64] {
+        let key = "fileSize"
+        var sizes: [String: Int64] = [:]
+        Self.fetch(ids).enumerateObjects { asset, _, _ in
+            // shortcut: PhotoKit has no public file size; this KVC key is undocumented, guarded, and counts 0 if it ever disappears.
+            sizes[asset.localIdentifier] = PHAssetResource.assetResources(for: asset).reduce(0) { total, resource in
+                total + ((resource.responds(to: NSSelectorFromString(key)) ? resource.value(forKey: key) as? Int64 : nil) ?? 0)
+            }
+        }
+        return sizes
+    }
+
+    /// Photos moves these to Recently Deleted (recoverable for 30 days) after its own confirmation.
+    func remove(_ ids: [String]) async throws {
+        let assets = Self.fetch(ids)
+        guard assets.count > 0 else { return }
+        try await PHPhotoLibrary.shared().performChanges { PHAssetChangeRequest.deleteAssets(assets) }
+    }
+
+    private static func fetch(_ ids: [String]) -> PHFetchResult<PHAsset> {
+        let options = PHFetchOptions()
+        options.includeAllBurstAssets = true
+        return PHAsset.fetchAssets(withLocalIdentifiers: ids, options: options)
+    }
+}
