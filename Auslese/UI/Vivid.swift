@@ -92,7 +92,7 @@ struct VividButtonStyle: ButtonStyle {
     }
 }
 
-/// A key as printed on the keyboard. Shown only in the decision flow (decision bar, confirmation).
+/// A key as printed on the keyboard. Shown only in the review decision bar.
 struct KeyCap: View {
     let key: String
     init(_ key: String) { self.key = key }

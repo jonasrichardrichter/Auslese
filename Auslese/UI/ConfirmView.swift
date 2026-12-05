@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The only place anything leaves the library: a final look before photos move to Recently Deleted.
-/// Fully keyboard driven: arrows move, Space flips, K keeps, D deletes, Return confirms, Escape cancels.
+/// Works from the keyboard too (arrows, Space, K, D, Return, Escape); hints are shown only in the decision bar.
 struct ConfirmView: View {
     private static let columns = 6
 
@@ -67,25 +67,15 @@ struct ConfirmView: View {
                 .onKeyPress(characters: CharacterSet(charactersIn: "kK")) { _ in decide(true) }
                 .onKeyPress(characters: CharacterSet(charactersIn: "dD")) { _ in decide(false) }
 
-                HStack(spacing: 16) {
-                    KeyHint(keys: ["←", "→", "↑", "↓"], action: "Move")
-                    KeyHint(keys: ["Space"], action: "Keep or delete")
-                    KeyHint(keys: ["K"], action: "Keep")
-                    KeyHint(keys: ["D"], action: "Delete")
-                }
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                Text("Click a photo to keep it instead.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
 
             HStack {
                 if working { ProgressView().controlSize(.small) }
                 Spacer()
-                Button(role: .cancel) { dismiss() } label: {
-                    HStack(spacing: 8) {
-                        Text("Cancel")
-                        KeyCap("esc")
-                    }
-                }
+                Button("Cancel", role: .cancel) { dismiss() }
                 .keyboardShortcut(.cancelAction)
                 Button(role: removing.isEmpty ? nil : .destructive) {
                     working = true
@@ -94,10 +84,7 @@ struct ConfirmView: View {
                         working = false
                     }
                 } label: {
-                    HStack(spacing: 8) {
-                        Label(removing.isEmpty ? "Finish" : "Move to Recently Deleted", systemImage: removing.isEmpty ? "checkmark" : "trash")
-                        KeyCap("↩")
-                    }
+                    Label(removing.isEmpty ? "Finish" : "Move to Recently Deleted", systemImage: removing.isEmpty ? "checkmark" : "trash")
                 }
                 .keyboardShortcut(.defaultAction)
                 .buttonStyle(.borderedProminent)
@@ -128,7 +115,7 @@ struct ConfirmView: View {
             .padding(3)
             .overlay { RoundedRectangle(cornerRadius: 7).strokeBorder(Color.brand, lineWidth: focused ? 3 : 0) }
             .contentShape(.rect)
-            .help(keep ? "Keeping. Click or press D to delete." : "Click or press K to keep this photo instead.")
+            .help(keep ? "Keeping. Click to delete." : "Click to keep this photo instead.")
             .accessibilityLabel(keep ? "Keeping" : "Deleting")
             .accessibilityAddTraits(.isButton)
     }
