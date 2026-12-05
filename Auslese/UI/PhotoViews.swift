@@ -60,18 +60,21 @@ struct RankBadge: View {
     }
 }
 
-/// "★ Best", "👍 Good" or "↘ Weaker" as a colored tag.
-struct StandingTag: View {
-    let standing: Standing
-    let title: String
+/// The one tag style for captions: a glass capsule with an icon, as in the onboarding.
+struct CaptionChip: View {
+    let text: String
+    let symbol: String
+    var emphasized = false
 
     var body: some View {
-        Label(title, systemImage: standing.symbol)
-            .font(.caption.weight(.bold))
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .foregroundStyle(standing == .best ? Color.black : standing.color)
-            .background(standing == .best ? standing.color : standing.color.opacity(0.18), in: .capsule)
+        Label(text, systemImage: symbol)
+            .font(.caption.weight(emphasized ? .bold : .medium))
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .glassEffect(in: .capsule)
+            .help(text)
     }
 }
 
@@ -125,43 +128,33 @@ struct VerdictBadge: View {
     }
 }
 
-/// Standing tag plus reasons as glass chips (the onboarding's design). Chips drop from the end when space is tight.
+/// Standing plus reasons, all as the same glass chips. Reasons drop from the end when space is tight.
 struct Explanation: View {
     let photo: RankedPhoto
 
     var body: some View {
-        HStack(spacing: 8) {
-            StandingTag(standing: photo.standing, title: photo.standingTitle)
-            if photo.reasons.isEmpty {
-                Text(photo.fallbackReason).font(.callout).foregroundStyle(.secondary).lineLimit(1)
-            } else {
+        GlassEffectContainer(spacing: 6) {
+            HStack(spacing: 6) {
+                CaptionChip(text: photo.standingTitle, symbol: photo.standing.symbol, emphasized: true)
                 ViewThatFits(in: .horizontal) {
-                    ForEach((1...photo.reasons.count).reversed(), id: \.self) { count in
-                        chips(Array(photo.reasons.prefix(count)))
+                    ForEach((0...reasons.count).reversed(), id: \.self) { count in
+                        HStack(spacing: 6) {
+                            ForEach(reasons.prefix(count), id: \.text) { CaptionChip(text: $0.text, symbol: $0.symbol) }
+                        }
                     }
-                    Color.clear.frame(width: 0, height: 0)
                 }
+                Spacer(minLength: 0)
             }
-            Spacer(minLength: 0)
         }
         .accessibilityElement(children: .combine)
     }
 
-    private func chips(_ reasons: [Reason]) -> some View {
-        GlassEffectContainer(spacing: 6) {
-            HStack(spacing: 6) {
-                ForEach(reasons, id: \.self) { reason in
-                    Label(reason.text, systemImage: photo.standing == .best ? "checkmark" : "xmark")
-                        .font(.caption.weight(.medium))
-                        .lineLimit(1)
-                        .fixedSize()
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .glassEffect(in: .capsule)
-                        .help(reason.text)
-                }
-            }
+    /// Reasons, or one chip saying how close the call is.
+    private var reasons: [(text: String, symbol: String)] {
+        guard !photo.reasons.isEmpty else {
+            return [(photo.fallbackReason, photo.standing == .weaker ? "minus" : "equal")]
         }
+        return photo.reasons.map { ($0.text, photo.standing == .best ? "checkmark" : "xmark") }
     }
 }
 
