@@ -11,17 +11,11 @@ struct ReviewView: View {
         } detail: {
             if let group = model.currentGroup {
                 GroupDetail(group: group)
-            } else if model.progress != nil {
+            } else if model.groups.isEmpty, model.isUpdating || model.progress != nil {
                 ContentUnavailableView("Looking for Similar Photos", systemImage: "sparkle.magnifyingglass",
                                        description: Text("Groups appear here as they're found."))
             } else if model.groups.isEmpty {
-                ContentUnavailableView {
-                    Label("No Similar Photos", systemImage: "checkmark.circle")
-                } description: {
-                    Text("Nothing here needs review. Try another album or a broader grouping.")
-                } actions: {
-                    Button("Configure Scanning", systemImage: "slider.horizontal.3") { model.showingScanSetup = true }
-                }
+                AllClearView()
             } else {
                 ContentUnavailableView("Select a Group", systemImage: "square.stack")
             }
@@ -33,7 +27,13 @@ struct ReviewView: View {
                     .transition(.opacity)
             }
         }
+        .overlay {
+            if let summary = model.celebration {
+                CelebrationView(summary: summary).transition(.opacity.combined(with: .scale(scale: 0.96)))
+            }
+        }
         .animation(.easeOut(duration: 0.15), value: model.inspecting)
+        .animation(.easeOut(duration: 0.2), value: model.celebration)
         .sheet(isPresented: $model.confirming) { ConfirmView() }
     }
 }

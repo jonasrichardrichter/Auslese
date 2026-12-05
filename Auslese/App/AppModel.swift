@@ -11,6 +11,14 @@ final class AppModel {
         var id: Self { self }
     }
 
+    /// What a finished cleanup achieved, for the celebration.
+    struct CleanupSummary: Equatable {
+        let deleted: Int
+        let bytes: Int64
+        let groups: Int
+        let kept: Int
+    }
+
     struct ScanProgress: Equatable {
         var total = 0
         var done = 0
@@ -72,6 +80,9 @@ final class AppModel {
     var inspecting = false
     var confirming = false
     var errorMessage: String?
+    var celebration: CleanupSummary?
+    /// True while the library is read or analyzed; the empty state waits for it.
+    private(set) var isUpdating = false
 
     @ObservationIgnored let undoManager = UndoManager()
     @ObservationIgnored let source: any PhotoSource = PhotosLibrarySource()
@@ -93,7 +104,7 @@ final class AppModel {
         !hasCompletedOnboarding ? .onboarding : !hasAccess ? .access : showingScanSetup ? .setup : .review
     }
     var canResume: Bool { !groups.isEmpty || progress != nil }
-    var canReview: Bool { screen == .review && !confirming && currentGroup != nil }
+    var canReview: Bool { screen == .review && !confirming && celebration == nil && currentGroup != nil }
     var currentGroup: PhotoGroup? { groups.first { $0.id == selection } }
 
     var scope: ScanScope {
@@ -183,6 +194,7 @@ final class AppModel {
     func stopScan() {
         scanTask?.cancel()
         scanTask = nil
+        isUpdating = false
         progress = nil
         regroup()
     }
@@ -192,10 +204,12 @@ final class AppModel {
         updateGeneration += 1
         let generation = updateGeneration
         let scope = scope
+        isUpdating = true
         scanTask = Task {
             await runUpdate(scope: scope)
             guard generation == updateGeneration else { return }
             scanTask = nil
+            isUpdating = false
             if refreshQueued {
                 refreshQueued = false
                 refresh()
@@ -415,6 +429,8 @@ final class AppModel {
     /// Moves staged deletions to Recently Deleted, then learns from every finished group.
     func commit() async {
         let removal = pendingRemoval
+        let freed = bytes(removal)
+        let kept = decisions.values.count { !$0.committed && $0.keep }
         do {
             try await source.remove(removal)
         } catch {
@@ -424,7 +440,8 @@ final class AppModel {
             return
         }
 
-        for group in groups where isDone(group) && group.photos.contains(where: { decisions[$0.id]?.committed == false }) {
+        let finished = groups.filter { isDone($0) && $0.photos.contains { decisions[$0.id]?.committed == false } }
+        for group in finished {
             let members = group.photos.compactMap { photo in
                 assets[photo.id].flatMap { asset in analyses[photo.id].map { (asset: asset, signals: $0.signals) } }
             }
@@ -439,6 +456,7 @@ final class AppModel {
         Task { await store?.save(preferences) }
         undoManager.removeAllActions()
         confirming = false
+        celebration = CleanupSummary(deleted: removal.count, bytes: freed, groups: finished.count, kept: kept)
         regroup()
     }
 
