@@ -474,8 +474,9 @@ final class AppModel {
         }
     }
 
-    private func loadSizes() {
-        let wanted = groups.flatMap { group in group.photos.filter { !keeps($0.id, in: group) }.map(\.id) } + pendingRemoval
+    /// File sizes of `ids`, or of every photo set to go; each is asked for once.
+    private func loadSizes(_ ids: [String]? = nil) {
+        let wanted = ids ?? groups.flatMap { group in group.photos.filter { !keeps($0.id, in: group) }.map(\.id) } + pendingRemoval
         let missing = Set(wanted).subtracting(requestedSizes)
         guard !missing.isEmpty else { return }
         requestedSizes.formUnion(missing)
@@ -537,7 +538,7 @@ final class AppModel {
         } else {
             overrides[id] = keep
         }
-        loadSizes()
+        loadSizes([id])
     }
 
     /// Marks the current group as reviewed with its current choices and moves on.

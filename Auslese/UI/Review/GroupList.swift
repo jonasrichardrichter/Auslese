@@ -18,7 +18,9 @@ struct GroupList: View {
         let groups = model.visibleGroups
         ScrollViewReader { proxy in
             List(selection: Binding(get: { model.selection }, set: { model.select($0) })) {
-                ForEach(groups) { GroupRow(group: $0) }
+                // Letters are review shortcuts (K, D, R), not a search: without an empty equivalent, type select
+                // reads the text of every row before the key reaches the menu, over a second in a large library.
+                ForEach(groups) { GroupRow(group: $0).typeSelectEquivalent("") }
             }
             .animation(reduceMotion ? nil : .snappy, value: groups.map(\.id))
             .overlay {
@@ -116,20 +118,7 @@ struct ScanStatus: View {
                     Text(.scanStatusLoading).font(.callout.weight(.medium))
                 }
             } else {
-                HStack(spacing: 8) {
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-                    Text(.scanStatusReviewed(reviewed: model.reviewedCount.formatted(), total: model.groups.count.formatted()))
-                        .font(.callout.weight(.medium))
-                        .contentTransition(.numericText())
-                }
-                ProgressView(value: Double(model.reviewedCount), total: Double(max(model.groups.count, 1)))
-                    .tint(.green)
-                if model.reclaimableBytes > 0 {
-                    Label(.scanStatusReclaimable(size: model.reclaimableBytes.fileSize), systemImage: "internaldrive")
-                        .contentTransition(.numericText())
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+                ReviewedSummary()
                 if model.skippedInCloud > 0 {
                     Label(.scanStatusSkippedInCloud(count: model.skippedInCloud), systemImage: "icloud.slash")
                         .font(.caption)
@@ -137,11 +126,37 @@ struct ScanStatus: View {
                 }
             }
         }
-        .animation(.snappy(duration: 0.3), value: model.reviewedCount)
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .glassEffect(in: .rect(cornerRadius: 14))
         .padding(10)
+    }
+}
+
+/// How far the review is. Its own view, so scan progress doesn't count reviewed groups on every photo,
+/// and a decision counts them only once.
+private struct ReviewedSummary: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let (reviewed, reclaimable) = (model.reviewedCount, model.reclaimableBytes)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                Text(.scanStatusReviewed(reviewed: reviewed.formatted(), total: model.groups.count.formatted()))
+                    .font(.callout.weight(.medium))
+                    .contentTransition(.numericText())
+            }
+            ProgressView(value: Double(reviewed), total: Double(max(model.groups.count, 1)))
+                .tint(.green)
+            if reclaimable > 0 {
+                Label(.scanStatusReclaimable(size: reclaimable.fileSize), systemImage: "internaldrive")
+                    .contentTransition(.numericText())
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .animation(.snappy(duration: 0.3), value: reviewed)
     }
 }
 
