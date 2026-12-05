@@ -436,47 +436,89 @@ private struct BestPickIllustration: View {
     }
 }
 
-/// Signal weights shift toward what the user keeps choosing, and the personal style grows in.
+/// The photos the user keeps become a personal style, which then picks the matching shot of a new group.
 private struct LearningIllustration: View {
-    private let signals: [(signal: Signal, before: Double, after: Double)] = [
-        (.faceSharpness, 0.55, 0.92), (.eyesOpen, 0.6, 0.85), (.exposure, 0.7, 0.45), (.style, 0.08, 0.9),
-    ]
+    private enum Phase: CaseIterable { case kept, learning, picking }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        PhaseAnimator(reduceMotion ? [true] : [false, true]) { learned in
-            VStack(alignment: .leading, spacing: 16) {
-                Label(learned ? .onboardingDemoLearned : .onboardingDemoDefaultPreferences, systemImage: "sparkles")
-                    .font(.headline)
-                    .contentTransition(.opacity)
-                    .symbolEffect(.bounce, value: learned)
-                Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 16) {  // names size the column
-                    ForEach(signals.indices, id: \.self) { index in
-                        let signal = signals[index]
-                        let value = learned ? signal.after : signal.before
-                        GridRow {
-                            Text(signal.signal.title)
-                            Capsule()
-                                .fill(.white.opacity(0.18))
-                                .frame(width: 200, height: 8)
-                                .overlay(alignment: .leading) {
-                                    Capsule().fill(.white).frame(width: 200 * value)
-                                }
-                            Image(systemName: signal.after > signal.before ? "arrow.up" : "arrow.down")
-                                .frame(width: 18)
-                                .opacity(learned ? 1 : 0)
-                                .scaleEffect(learned ? 1 : 0.5)
+        PhaseAnimator(reduceMotion ? [Phase.picking] : Phase.allCases) { phase in
+            let learned = phase != .kept
+            let picked = phase == .picking
+            HStack(alignment: .top, spacing: 22) {
+                column {
+                    ZStack {
+                        ForEach(0..<3, id: \.self) { index in
+                            MockPhoto(hue: [0.02, 0.06, 0.1][index], width: 104)
+                                .rotationEffect(.degrees(Double(index - 1) * 8))
+                                .offset(x: CGFloat(index - 1) * 18)
                         }
-                        .font(.callout)
                     }
+                    .scaleEffect(learned ? 0.9 : 1)
+                    .opacity(learned ? 0.7 : 1)
+                } caption: {
+                    Label(.actionKeep, systemImage: "checkmark.circle.fill")
+                }
+                arrow(lit: learned)
+                column {
+                    ZStack {
+                        Circle().stroke(.white.opacity(0.2), lineWidth: 5)
+                        Circle()
+                            .trim(from: 0, to: learned ? 1 : 0.12)
+                            .stroke(.white, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                            .rotationEffect(.degrees(-90))
+                        Image(systemName: Signal.style.symbol)
+                            .font(.system(size: 34, weight: .semibold))
+                            .symbolEffect(.bounce, value: learned)
+                    }
+                    .frame(width: 96, height: 96)
+                    .glassEffect(in: .circle)
+                    .scaleEffect(learned ? 1.08 : 1)
+                } caption: {
+                    Text(.signalStyle).fontWeight(.bold)
+                }
+                arrow(lit: picked)
+                column {
+                    HStack(spacing: -22) {
+                        MockPhoto(hue: 0.58, width: 100)
+                            .scaleEffect(0.88)
+                            .opacity(picked ? 0.45 : 0.9)
+                        MockPhoto(hue: 0.05, width: 100)
+                            .scaleEffect(picked ? 1.1 : 0.88)
+                            .zIndex(1)
+                    }
+                    .opacity(learned ? 1 : 0.3)
+                } caption: {
+                    Label(.reasonMatchesYourStyle, systemImage: Signal.style.symbol)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .glassEffect(in: .capsule)
+                        .opacity(picked ? 1 : 0)
+                        .scaleEffect(picked ? 1 : 0.8)
                 }
             }
-            .padding(20)
-            .glassEffect(in: .rect(cornerRadius: 22))
-        } animation: { learned in
-            .spring(duration: 1.2, bounce: 0.2).delay(learned ? 1.2 : 2.6)
+        } animation: { phase in
+            switch phase {
+            case .kept: .smooth(duration: 0.6).delay(2.6)
+            case .learning: .spring(duration: 1, bounce: 0.2).delay(1)
+            case .picking: .spring(duration: 0.7, bounce: 0.3).delay(0.8)
+            }
         }
         .accessibilityHidden(true)
+    }
+
+    private func column(@ViewBuilder _ content: () -> some View, @ViewBuilder caption: () -> some View) -> some View {
+        VStack(spacing: 18) {
+            content().frame(height: 120)
+            caption().font(.callout.weight(.medium))
+        }
+    }
+
+    private func arrow(lit: Bool) -> some View {
+        Image(systemName: "arrow.right")
+            .font(.title3.weight(.semibold))
+            .opacity(lit ? 1 : 0.35)
+            .frame(height: 120)
     }
 }
 

@@ -3848,64 +3848,6 @@
         }
       }
     },
-    "onboarding.demo.default_preferences" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Default preferences"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Standardeinstellungen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Préférences par défaut"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Preferencias predeterminadas"
-          }
-        }
-      }
-    },
-    "onboarding.demo.learned" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Learned from your choices"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aus deinen Entscheidungen gelernt"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Appris de vos choix"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aprendido de tus decisiones"
-          }
-        }
-      }
-    },
     "onboarding.demo.same_moment" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3999,25 +3941,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Every group you finish shows Auslese which details matter to you. Soon it knows your personal style, what the photos you keep look like, and tells you when that tips the choice."
+            "value" : "Auslese learns what the photos you keep look like, beyond sharpness and open eyes. After a few finished groups it picks in your style and tells you when that tips the choice. Only on this Mac."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jede Gruppe, die du abschließt, zeigt Auslese, welche Details dir wichtig sind. Bald kennt es deinen persönlichen Stil, wie die Fotos aussehen, die du behältst, und sagt dir, wenn das den Ausschlag gibt."
+            "value" : "Auslese lernt, wie die Fotos aussehen, die du behältst – über Schärfe und offene Augen hinaus. Nach ein paar abgeschlossenen Gruppen wählt es in deinem Stil und sagt dir, wenn das den Ausschlag gibt. Nur auf diesem Mac."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chaque groupe terminé montre à Auslese quels détails comptent pour vous. Bientôt, il connaît votre style personnel, l’allure des photos que vous gardez, et vous le dit quand cela fait pencher la balance."
+            "value" : "Auslese apprend à quoi ressemblent les photos que vous gardez, au-delà de la netteté et des yeux ouverts. Après quelques groupes terminés, il choisit selon votre style et vous dit quand cela fait pencher la balance. Uniquement sur ce Mac."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cada grupo que terminas le muestra a Auslese qué detalles te importan. Pronto conoce tu estilo personal, cómo son las fotos que conservas, y te lo dice cuando eso inclina la balanza."
+            "value" : "Auslese aprende cómo son las fotos que conservas, más allá de la nitidez y los ojos abiertos. Tras unos cuantos grupos terminados, elige a tu estilo y te dice cuándo eso inclina la balanza. Solo en este Mac."
           }
         }
       }
