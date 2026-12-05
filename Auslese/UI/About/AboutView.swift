@@ -70,9 +70,12 @@ struct AboutView: View {
                 .entrance(delay: 0.5)
         }
         .foregroundStyle(.white)
-        .padding(.horizontal, 40)
+        .fixedSize()  // every line at its natural width, so longer languages widen the window
+        .padding(.horizontal, 48)
+        .padding(.vertical, 40)
+        .frame(minWidth: 600, minHeight: 580)
         .vividBackground()
-        .frame(width: 600, height: 580)  // fixed: the window sizes to its content
+        .fixedSize()  // the window sizes to its content and doesn't resize
         .onAppear { withAnimation(.spring(duration: 0.9, bounce: 0.45)) { appeared = true } }
     }
 }
