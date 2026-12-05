@@ -106,13 +106,10 @@ nonisolated struct PhotosLibrarySource: PhotoSource {
 
     @concurrent
     func fileSizes(for ids: [String]) async -> [String: Int64] {
-        let key = "fileSize"
         var sizes: [String: Int64] = [:]
         Self.fetch(ids).enumerateObjects { asset, _, _ in
-            // shortcut: PhotoKit has no public file size; this KVC key is undocumented, guarded, and counts 0 if it ever disappears.
-            sizes[asset.localIdentifier] = PHAssetResource.assetResources(for: asset).reduce(0) { total, resource in
-                total + ((resource.responds(to: NSSelectorFromString(key)) ? resource.value(forKey: key) as? Int64 : nil) ?? 0)
-            }
+            // All resources count (original, edits, Live Photo video); a size Photos doesn't know yet counts as 0.
+            sizes[asset.localIdentifier] = PHAssetResource.assetResources(for: asset).reduce(0) { $0 + Int64($1.dataSize ?? 0) }
         }
         return sizes
     }
