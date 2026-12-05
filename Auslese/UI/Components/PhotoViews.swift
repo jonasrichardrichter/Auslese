@@ -103,7 +103,7 @@ struct RankBadge: View {
 
 /// The one tag shape for captions: a capsule with an icon, as in the onboarding.
 /// Chips are Liquid Glass; the standing chip is glass tinted gold, green or orange. `solid` chips
-/// sit on a plain fill instead, for places that are already glass, such as a popover.
+/// sit on an opaque fill instead, for places that are already glass, such as a popover.
 struct CaptionChip: View {
     let text: String
     let symbol: String
@@ -123,7 +123,10 @@ struct CaptionChip: View {
                 .foregroundStyle(standing == .best ? Color.black : .white)
                 .glassEffect(.regular.tint(standing.color), in: .capsule)
         } else if solid {
-            label.background(.fill.secondary, in: .capsule)
+            // Opaque: a translucent fill would let the popover's glass show through.
+            label
+                .background(Color(nsColor: .controlBackgroundColor), in: .capsule)
+                .overlay { Capsule().strokeBorder(.separator) }
         } else {
             label.glassEffect(in: .capsule)
         }
@@ -324,12 +327,16 @@ struct PhotoCard: View {
     .padding()
 }
 
-#Preview("Hidden reasons (popover)", traits: .fixedLayout(width: 240, height: 110)) {
+#Preview("Hidden reasons (popover)", traits: .fixedLayout(width: 260, height: 150)) {
+    // Glass over a photo-like backdrop, as the popover appears over the grid.
     VStack(alignment: .leading, spacing: 6) {
         CaptionChip(text: String(localized: .reasonBetterExposure), symbol: "checkmark", solid: true)
         CaptionChip(text: String(localized: .reasonLessSharp), symbol: "xmark", solid: true)
     }
     .padding(10)
+    .glassEffect(in: .rect(cornerRadius: 14))
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .background(.linearGradient(colors: [.orange, .pink, .brand], startPoint: .topLeading, endPoint: .bottomTrailing))
 }
 
 #Preview("Photo card", traits: .fixedLayout(width: 460, height: 420)) {
