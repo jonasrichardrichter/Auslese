@@ -26,6 +26,7 @@ struct ContentView: View {
         .onChange(of: model.screen == .onboarding) { _, onboarding in
             NSApp.keyWindow?.animateResize(to: onboarding ? WindowSize.onboarding : WindowSize.app)
         }
+        .logExporter(isPresented: $model.exportingLogs)
         .alert("Something Went Wrong", item: $model.errorMessage) { _ in
         } message: { message in
             Text(message)

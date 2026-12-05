@@ -26,7 +26,7 @@ calm native UI, keyboard first.
 - [x] Public file sizes if PhotoKit ever offers them (today: guarded undocumented key)
 - [ ] VoiceOver pass: describe photos by rank, verdict and reasons
 - [ ] German, French, Spanish localization (String Catalog)
-- [ ] Logging to console and file, with export option
+- [x] Logging to console and file, with export option
 - [ ] UI Screenshots for App Store
 - [ ] Improved settings in style of Apple and better customazation options
 - [ ] Vivid "About the App" Screen

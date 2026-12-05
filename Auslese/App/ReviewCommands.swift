@@ -24,6 +24,7 @@ struct ReviewCommands: Commands {
         CommandGroup(after: .help) {
             Button("Welcome to Auslese") { model.hasCompletedOnboarding = false }
                 .disabled(model.confirming)
+            Button("Export Logs…") { model.exportingLogs = true }
         }
 
         CommandGroup(before: .toolbar) {

@@ -101,6 +101,7 @@ final class AppModel {
     var inspecting = false
     var confirming = false
     var errorMessage: String?
+    var exportingLogs = false
     var celebration: CleanupSummary?
     /// True while the library is read or analyzed; the empty state waits for it.
     /// Starts true after onboarding because launch immediately loads the library.
@@ -174,14 +175,18 @@ final class AppModel {
         activation = NotificationCenter.default.addObserver(of: NSApp, for: .didBecomeActive) { [weak self] _ in
             self?.refreshAccess()
         }
+        let info = Bundle.main.infoDictionary
+        Log.app.info("Auslese \(info?["CFBundleShortVersionString"] as? String ?? "?") (\(info?["CFBundleVersion"] as? String ?? "?")) started")
         do {
             let store = try Store(directory: Store.defaultDirectory)
             self.store = store
             decisions = await store.decisions()
             preferences = await store.preferences()
         } catch {
+            Log.store.error("Opening the database failed: \(error)")
             errorMessage = "Auslese couldn't open its local database. Decisions won't be remembered.\n\(error)"
         }
+        Log.app.info("Photos access: \(access.logName)")
         guard hasAccess else { return }
         collections = await source.collections()
         if let id = collectionID, !collections.contains(where: { $0.id == id }) { collectionID = nil }
@@ -191,6 +196,7 @@ final class AppModel {
 
     func requestAccess() async {
         access = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
+        Log.app.notice("Photos access answered: \(access.logName)")
         if hasAccess { collections = await source.collections() }
     }
 
@@ -198,6 +204,7 @@ final class AppModel {
         let wasAllowed = hasAccess
         access = PHPhotoLibrary.authorizationStatus(for: .readWrite)
         if hasAccess, !wasAllowed {
+            Log.app.notice("Photos access granted in System Settings: \(access.logName)")
             Task { collections = await source.collections() }
             observeLibrary()
             if hasCompletedOnboarding { update() }
@@ -208,6 +215,8 @@ final class AppModel {
 
     /// Applies the configuration from the setup screen and starts over.
     func scan() {
+        Log.scan.info(
+            "Scan configured: \(collectionID == nil ? "all photos" : "one album"), \(dateRange.rawValue) time, \(grouping.rawValue) grouping")
         scanTask?.cancel()
         undoManager.removeAllActions()
         (groups, selection, focusedPhoto, skippedInCloud) = ([], nil, nil, 0)
@@ -265,6 +274,7 @@ final class AppModel {
     }
 
     private func runUpdate(scope: ScanScope) async {
+        let started = ContinuousClock.now
         let list = await source.assets(in: scope)
         guard !Task.isCancelled else { return }
         assets = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -281,6 +291,7 @@ final class AppModel {
             }
         }
         guard !Task.isCancelled else { return }
+        Log.scan.info("Library read: \(list.count) photos, \(list.count - todo.count) cached, \(todo.count) to analyze (\(started.elapsed))")
         if !todo.isEmpty { progress = ScanProgress(total: list.count, done: list.count - todo.count) }
         await rebuildGroups()  // cached groups show before new photos are analyzed
         guard !todo.isEmpty else { return }
@@ -294,6 +305,9 @@ final class AppModel {
         }
         guard !Task.isCancelled else { return }
         skippedInCloud = inCloud.count { analyses[$0.id] == nil }
+        let failed = todo.count { analyses[$0.id] == nil } - skippedInCloud
+        let analyzed = todo.count - failed - skippedInCloud
+        Log.scan.info("Analyzed \(analyzed) (\(inCloud.count) in iCloud, \(skippedInCloud) skipped, \(failed) failed) in \(started.elapsed)")
         progress = nil
         await rebuildGroups()  // finish only once groups are on screen
     }
@@ -304,6 +318,7 @@ final class AppModel {
         libraryTask = Task {
             var settle: Task<Void, Never>?
             for await _ in source.changes() {
+                Log.photos.debug("Library changed")
                 settle?.cancel()
                 settle = Task {
                     try? await Task.sleep(for: .seconds(2))
@@ -354,10 +369,12 @@ final class AppModel {
     }
 
     private func rebuildGroups() async {
+        let started = ContinuousClock.now
         let (assets, analyses, mode, preferences) = (assets, analyses, grouping, preferences)
         let settled = Set(decisions.filter(\.value.committed).keys)
         let groups = await Self.makeGroups(assets: assets, analyses: analyses, mode: mode, preferences: preferences, settled: settled)
         guard !Task.isCancelled else { return }
+        Log.scan.debug("Grouped \(analyses.count) photos into \(groups.count) groups in \(started.elapsed)")
         self.groups = groups
         repairSelection()
         loadSizes()
@@ -490,6 +507,7 @@ final class AppModel {
         do {
             try await source.remove(removal)
         } catch {
+            Log.review.error("Deleting \(removal.count) photos failed: \(error)")
             if (error as? PHPhotosError)?.code != .userCancelled {
                 errorMessage = "Photos couldn't delete the selected photos. Nothing was changed.\n\(error.localizedDescription)"
             }
@@ -511,6 +529,7 @@ final class AppModel {
         let preferences = preferences
         Task { await store?.save(preferences) }
         undoManager.removeAllActions()
+        Log.review.info("Applied: \(removal.count) photos to Recently Deleted, \(kept) kept, learned from \(finished.count) groups")
         confirming = false
         celebration = CleanupSummary(deleted: removal.count, bytes: freed, groups: finished.count, kept: kept)
         regroup()
@@ -583,6 +602,27 @@ final class AppModel {
             await store?.forgetDecisions()
         }
         regroup()
+    }
+}
+
+extension PHAuthorizationStatus {
+    /// A stable name for logs.
+    var logName: String {
+        switch self {
+        case .notDetermined: "not determined"
+        case .restricted: "restricted"
+        case .denied: "denied"
+        case .authorized: "full"
+        case .limited: "limited"
+        @unknown default: "unknown"
+        }
+    }
+}
+
+extension ContinuousClock.Instant {
+    /// Time since this instant, for logs ("1.24 sec").
+    var elapsed: String {
+        (.now - self).formatted(.units(allowed: [.seconds, .milliseconds], width: .abbreviated, fractionalPart: .show(length: 0)))
     }
 }
 
