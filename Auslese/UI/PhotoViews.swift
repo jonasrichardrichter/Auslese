@@ -60,21 +60,28 @@ struct RankBadge: View {
     }
 }
 
-/// The one tag style for captions: a glass capsule with an icon, as in the onboarding.
+/// The one tag shape for captions: a capsule with an icon, as in the onboarding.
+/// Plain chips are glass; the standing chip keeps its color (gold, green, orange).
 struct CaptionChip: View {
     let text: String
     let symbol: String
-    var emphasized = false
+    var standing: Standing?
 
     var body: some View {
-        Label(text, systemImage: symbol)
-            .font(.caption.weight(emphasized ? .bold : .medium))
+        let label = Label(text, systemImage: symbol)
+            .font(.caption.weight(standing == nil ? .medium : .bold))
             .lineLimit(1)
             .fixedSize()
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
-            .glassEffect(in: .capsule)
             .help(text)
+        if let standing {
+            label
+                .foregroundStyle(standing == .best ? Color.black : standing.color)
+                .background(standing == .best ? standing.color : standing.color.opacity(0.18), in: .capsule)
+        } else {
+            label.glassEffect(in: .capsule)
+        }
     }
 }
 
@@ -135,7 +142,7 @@ struct Explanation: View {
     var body: some View {
         GlassEffectContainer(spacing: 6) {
             HStack(spacing: 6) {
-                CaptionChip(text: photo.standingTitle, symbol: photo.standing.symbol, emphasized: true)
+                CaptionChip(text: photo.standingTitle, symbol: photo.standing.symbol, standing: photo.standing)
                 ViewThatFits(in: .horizontal) {
                     ForEach((0...reasons.count).reversed(), id: \.self) { count in
                         HStack(spacing: 6) {

@@ -85,6 +85,13 @@ extension Standing {
         }
     }
 
+    var color: Color {
+        switch self {
+        case .best: .gold
+        case .good: .green
+        case .weaker: .orange
+        }
+    }
 }
 
 extension RankedPhoto {
