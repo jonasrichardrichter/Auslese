@@ -10,19 +10,29 @@
 import SwiftUI
 
 /// What Auslese scans: album, time range and grouping, as cards on onboarding's vivid gradient.
-/// Settings → Scanning shows the same choices as a grouped form. Changes apply on their own.
+/// Album and time range start folded to their current choice (all photos, any time), so the step fits
+/// without scrolling; only grouping is open. Settings → Scanning shows the same choices as a grouped form.
+/// Changes apply on their own.
 struct ScanConfigurationForm: View {
+    private enum Part { case photos, time }
+
     /// Selection color: white on the onboarding gradient, brand indigo elsewhere.
     var accent = Color.brand
     var collapsedCount = 7
 
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showAllCollections = false
+    @State private var expanded: Set<Part> = []
 
     var body: some View {
         @Bindable var model = model
         VStack(alignment: .leading, spacing: 26) {
-            section(.scanOptionsSectionPhotos, systemImage: "photo.on.rectangle") {
+            let album = model.collectionID.flatMap { id in model.collections.first { $0.id == id }?.title }
+            section(
+                .scanOptionsSectionPhotos, systemImage: "photo.on.rectangle", folding: .photos,
+                choice: album ?? String(localized: .scanOptionsAllPhotos)
+            ) {
                 let visible = showAllCollections ? model.collections : Array(model.collections.prefix(collapsedCount))
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 10)], spacing: 10) {
                     ChoiceCard(
@@ -40,7 +50,7 @@ struct ScanConfigurationForm: View {
                 }
                 if model.collections.count > collapsedCount {
                     Button(showAllCollections ? .scanOptionsAlbumsShowFewer : .scanOptionsAlbumsShowAll(count: model.collections.count)) {
-                        withAnimation(.snappy) { showAllCollections.toggle() }
+                        withAnimation(reduceMotion ? nil : .snappy) { showAllCollections.toggle() }
                     }
                     .buttonStyle(.glass)
                     .tint(nil)
@@ -48,11 +58,11 @@ struct ScanConfigurationForm: View {
                 }
             }
 
-            section(.scanOptionsSectionTime, systemImage: "calendar") {
+            section(.scanOptionsSectionTime, systemImage: "calendar", folding: .time, choice: String(localized: model.dateRange.title)) {
                 HStack(spacing: 8) {
                     ForEach(AppModel.DateRange.allCases) { range in
                         Chip(title: range.title, selected: model.dateRange == range, accent: accent) {
-                            withAnimation(.snappy) { model.dateRange = range }
+                            withAnimation(reduceMotion ? nil : .snappy) { model.dateRange = range }
                         }
                     }
                 }
@@ -79,12 +89,41 @@ struct ScanConfigurationForm: View {
         }
     }
 
-    private func section(_ title: LocalizedStringResource, systemImage: String, @ViewBuilder content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label(title, systemImage: systemImage)
-                .font(.headline.width(.expanded))
-                .foregroundStyle(accent)
-            content()
+    /// A titled section; with `folding`, a row with the current `choice` that opens to the choices.
+    private func section(
+        _ title: LocalizedStringResource, systemImage: String, folding part: Part? = nil, choice: String = "",
+        @ViewBuilder content: () -> some View
+    ) -> some View {
+        let open = part.map(expanded.contains) ?? true
+        let header = Label(title, systemImage: systemImage)
+            .font(.headline.width(.expanded))
+            .foregroundStyle(accent)
+        return VStack(alignment: .leading, spacing: 12) {
+            if let part {
+                Button {
+                    withAnimation(reduceMotion ? nil : .snappy) { expanded.formSymmetricDifference([part]) }
+                } label: {
+                    HStack(spacing: 10) {
+                        header
+                        Spacer(minLength: 12)
+                        Text(verbatim: choice)
+                            .lineLimit(1)
+                            .foregroundStyle(.secondary)
+                        Image(systemName: "chevron.right")
+                            .foregroundStyle(.secondary)
+                            .rotationEffect(.degrees(open ? 90 : 0))
+                    }
+                    .padding(12)
+                    .background(Color.secondary.opacity(0.08), in: .rect(cornerRadius: 12))
+                    .contentShape(.rect(cornerRadius: 12))
+                }
+                .buttonStyle(.plain)
+            } else {
+                header
+            }
+            if open {
+                content().transition(.opacity.combined(with: .move(edge: .top)))
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -109,7 +148,7 @@ private struct ChoiceCard: View {
                     .frame(width: 26)
                 VStack(alignment: .leading, spacing: 2) {
                     title.font(.headline).lineLimit(1)
-                    subtitle.font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                    subtitle.font(.caption).foregroundStyle(.secondary).lineLimit(3)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
@@ -152,6 +191,6 @@ private struct Chip: View {
     }
 }
 
-#Preview("Scan configuration", traits: .fixedLayout(width: 640, height: 560)) {
+#Preview("Scan configuration", traits: .fixedLayout(width: 640, height: 400)) {
     ScanConfigurationForm().padding(24).environment(AppModel.preview())
 }

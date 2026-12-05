@@ -197,6 +197,7 @@ private struct PageContent: View {
 /// The last step: the same scan configuration as in Settings, on clear glass.
 private struct ConfigureStep: View {
     private let page = OnboardingView.Page.configure
+    private var form: some View { ScanConfigurationForm(accent: .white, collapsedCount: 5).padding(20) }
 
     var body: some View {
         VStack(spacing: 18) {
@@ -210,11 +211,11 @@ private struct ConfigureStep: View {
                     .multilineTextAlignment(.center)
                     .entrance(delay: 0.18)
             }
-            ScrollView {
-                ScanConfigurationForm(accent: .white, collapsedCount: 5)
-                    .padding(20)
+            // Folded, the form fits as it is; an opened album list scrolls.
+            ViewThatFits(in: .vertical) {
+                form
+                ScrollView { form }.scrollIndicators(.hidden)
             }
-            .scrollIndicators(.hidden)
             .glassEffect(.clear, in: .rect(cornerRadius: 24))
             .frame(maxWidth: 680)
             .entrance(delay: 0.26)
