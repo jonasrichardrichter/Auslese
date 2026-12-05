@@ -11,12 +11,20 @@ import SwiftUI
 
 struct GroupList: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        List(selection: Binding(get: { model.selection }, set: { model.select($0) })) {
-            ForEach(model.groups) { GroupRow(group: $0) }
+        ScrollViewReader { proxy in
+            List(selection: Binding(get: { model.selection }, set: { model.select($0) })) {
+                ForEach(model.groups) { GroupRow(group: $0) }
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) { ScanStatus() }
+            // Keyboard moves the selection from the detail; scroll just enough to keep it in view.
+            .onChange(of: model.selection) { _, id in
+                guard let id else { return }
+                withAnimation(reduceMotion ? nil : .snappy) { proxy.scrollTo(id) }
+            }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { ScanStatus() }
     }
 }
 
