@@ -71,7 +71,7 @@ private struct VividScreen: ViewModifier {
                 }
                 .ignoresSafeArea()
             }
-            .preferredColorScheme(.dark)  // window-level, so AppKit-backed pop-ups turn dark too
+            .environment(\.colorScheme, .dark)  // view-scoped; preferredColorScheme would stick to the window
             .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
             .toolbar(removing: .title)
     }

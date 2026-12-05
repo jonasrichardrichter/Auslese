@@ -98,7 +98,7 @@ struct OnboardingView: View {
             .padding(.vertical, 28)
         }
         .foregroundStyle(.white)
-        .preferredColorScheme(.dark)
+        .environment(\.colorScheme, .dark)  // view-scoped: preferredColorScheme sticks to the window after onboarding
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         .toolbar(removing: .title)
     }
