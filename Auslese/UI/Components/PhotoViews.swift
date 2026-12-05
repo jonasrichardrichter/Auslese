@@ -108,6 +108,8 @@ struct RankBadge: View {
 struct CaptionChip: View {
     let text: String
     let symbol: String
+    /// Tooltip and VoiceOver hint, when there is more to say than the text.
+    var help: String?
     var standing: Standing?
     var solid = false
     /// Icon only; the text stays in the tooltip.
@@ -126,7 +128,8 @@ struct CaptionChip: View {
         .fixedSize()
         .padding(.horizontal, compact ? 7 : 10)
         .padding(.vertical, 5)
-        .help(text)
+        .help(help ?? text)
+        .accessibilityHint(help ?? "")
         if let standing {
             label
                 .foregroundStyle(standing == .best ? Color.black : .white)
@@ -195,9 +198,10 @@ struct VerdictBadge: View {
 
 /// Standing plus reasons, all as the same glass chips, never wider than offered. When space is tight,
 /// reasons from the end fold into a "…" chip that shows them on hover, then the standing drops its
-/// text, then the "…" goes.
+/// text, then the "…" goes. Reasons the user's own choices weigh more (`learned`) say so.
 struct Explanation: View {
     let photo: RankedPhoto
+    var learned: Set<Signal> = []
 
     var body: some View {
         GlassEffectContainer(spacing: 6) {
@@ -215,7 +219,7 @@ struct Explanation: View {
     private func chips(reasons count: Int, compact: Bool = false) -> some View {
         HStack(spacing: 6) {
             standing(compact: compact)
-            ForEach(reasons.prefix(count), id: \.text) { CaptionChip(text: $0.text, symbol: $0.symbol) }
+            ForEach(reasons.prefix(count), id: \.text) { CaptionChip(text: $0.text, symbol: $0.symbol, help: $0.help) }
             if count < reasons.count { MoreChip(hidden: Array(reasons.dropFirst(count))) }
         }
     }
@@ -226,17 +230,23 @@ struct Explanation: View {
     }
 
     /// Reasons, or one chip saying how close the call is.
-    private var reasons: [(text: String, symbol: String)] {
+    private var reasons: [ChipText] {
         guard !photo.reasons.isEmpty else {
-            return [(String(localized: photo.fallbackReason), photo.standing == .weaker ? "minus" : "equal")]
+            return [(String(localized: photo.fallbackReason), photo.standing == .weaker ? "minus" : "equal", nil)]
         }
-        return photo.reasons.map { ($0.text, photo.standing == .best ? "checkmark" : "xmark") }
+        return photo.reasons.map { reason in
+            learned.contains(reason.signal)
+                ? (reason.text, "sparkles", photo.learnedExplanation(reason.signal))
+                : (reason.text, photo.standing == .best ? "checkmark" : "xmark", nil)
+        }
     }
 }
 
+private typealias ChipText = (text: String, symbol: String, help: String?)
+
 /// "…" for reasons that don't fit; resting the pointer on it shows them.
 private struct MoreChip: View {
-    let hidden: [(text: String, symbol: String)]
+    let hidden: [ChipText]
     @State private var hovering = false
 
     var body: some View {
@@ -248,7 +258,7 @@ private struct MoreChip: View {
             .onHover { hovering = $0 }
             .popover(isPresented: $hovering, arrowEdge: .top) {
                 VStack(alignment: .leading, spacing: 6) {
-                    ForEach(hidden, id: \.text) { CaptionChip(text: $0.text, symbol: $0.symbol, solid: true) }
+                    ForEach(hidden, id: \.text) { CaptionChip(text: $0.text, symbol: $0.symbol, help: $0.help, solid: true) }
                 }
                 .padding(10)
                 // Solid instead of the system's glass, so the chips read like a plain list.
@@ -326,7 +336,7 @@ struct PhotoCard: View {
         .overlay(alignment: .topTrailing) { AvailabilityBadge(id: photo.id).padding(10) }
         .overlay(alignment: .bottom) {
             HStack {
-                Explanation(photo: photo)
+                Explanation(photo: photo, learned: model.preferences.learned)
                 VerdictBadge(keep: keep) { model.setKeep(!keep, photo: photo.id) }
             }
             .padding(10)
@@ -342,7 +352,7 @@ struct PhotoCard: View {
         .animation(.snappy(duration: 0.2), value: keep)
         // One element for VoiceOver; the badges and chips are spoken in the label, clicks become actions.
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(photo.spokenDescription(rank: rank, of: group.photos.count, keep: keep))
+        .accessibilityLabel(photo.spokenDescription(rank: rank, of: group.photos.count, keep: keep, learned: model.preferences.learned))
         .accessibilityAddTraits(focused ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { model.focusedPhoto = photo.id }
         .accessibilityAction(named: keep ? .actionDelete : .actionKeep) { model.setKeep(!keep, photo: photo.id) }
@@ -379,7 +389,8 @@ struct PhotoCard: View {
                 reasons: [
                     Reason(signal: .eyesOpen, text: String(localized: .reasonEyesClosed)),
                     Reason(signal: .sharpness, text: String(localized: .reasonLessSharp)),
-                ]))
+                ]),
+            learned: [.eyesOpen])  // the user's choices made open eyes matter more
         Explanation(
             photo: RankedPhoto(
                 id: "d", score: 3, standing: .best,

@@ -75,6 +75,9 @@ nonisolated struct Preferences: Codable, Sendable, Equatable {
         let ratio = weights[signal.rawValue] / signal.prior
         return ratio > 1.25 ? .more : ratio < 0.8 ? .less : .usual
     }
+
+    /// Signals the user's choices made matter more than the defaults: reasons worth explaining as learned.
+    var learned: Set<Signal> { Set(Signal.allCases.filter { emphasis($0) == .more }) }
 }
 
 nonisolated extension Array where Element == Double {

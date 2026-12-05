@@ -47,7 +47,9 @@ struct CompareView: View {
                         .onTapGesture { model.focusedPhoto = photo.id }
                         .help(photo.standingTitle)
                         .accessibilityElement()
-                        .accessibilityLabel(photo.spokenDescription(rank: index + 1, of: group.photos.count, keep: keep))
+                        .accessibilityLabel(
+                            photo.spokenDescription(rank: index + 1, of: group.photos.count, keep: keep, learned: model.preferences.learned)
+                        )
                         .accessibilityAddTraits(model.focusedPhoto == photo.id ? [.isButton, .isSelected] : .isButton)
                         .accessibilityAction { model.focusedPhoto = photo.id }
                 }

@@ -15,7 +15,7 @@ import Testing
 struct PreferencesTests {
     private let normal = Signal.allCases.map { _ in Priority.normal.factor }
 
-    @Test func learnsWhatTheUserKeeps() {
+    @Test @MainActor func learnsWhatTheUserKeeps() {
         // The user keeps the higher-resolution photo even though it is less sharp, group after group.
         var preferences = Preferences()
         let members = [
@@ -26,7 +26,11 @@ struct PreferencesTests {
         preferences.train(on: Array(repeating: example, count: 40), factors: normal)
         #expect(preferences.emphasis(.resolution) == .more)
         #expect(preferences.weights[Signal.sharpness.rawValue] < Signal.sharpness.prior)
-        #expect(Ranker.rank(members, weights: preferences.weights)[0].id == "big")
+        let best = Ranker.rank(members, weights: preferences.weights)[0]
+        #expect(best.id == "big")
+        // The reason is explained as learned, for VoiceOver too.
+        #expect(preferences.learned == [.resolution])
+        #expect(best.spokenDescription(rank: 1, of: 2, keep: true, learned: preferences.learned).hasSuffix(best.learnedExplanation(.resolution)))
     }
 
     @Test func groupingFollowsWhatWasKept() {

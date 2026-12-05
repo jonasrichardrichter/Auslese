@@ -121,7 +121,9 @@ models are refit in the background on all of them:
 - **Signal weights** (`Preferences.train`): a pairwise logistic (Bradley–Terry) regression in which
   each kept photo should outscore each deleted one, pulled toward the defaults with the weight of
   about two groups, so a few odd groups can't dominate. Each group counts once, however many pairs it
-  has. The weights stay explainable: Settings shows what was learned in words ("Matters more to you").
+  has. The weights stay explainable: Settings shows what was learned in words ("Matters more to you"),
+  and a reason whose signal learning made matter more carries a sparkle in place and explains itself
+  ("Ranked first because “Eyes open” matters more to you", as tooltip and for VoiceOver).
 - **Personal style** (`StyleModel`): once 20 groups had a choice, a small fully connected network
   (Create ML, one hidden layer) learns from the feature prints what kept photos look like beyond the
   named signals. Its 0…1 score is the ranking signal `style`, whose weight the regression learns like

@@ -4863,6 +4863,64 @@
         }
       }
     },
+    "reason.learned.first" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ranked first because “%(signal)@” matters more to you"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorne, weil dir „%@“ wichtiger ist"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En tête, car « %@ » compte plus pour vous"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Primera porque «%@» te importa más"
+          }
+        }
+      }
+    },
+    "reason.learned.lower" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ranked lower because “%(signal)@” matters more to you"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weiter hinten, weil dir „%@“ wichtiger ist"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus bas, car « %@ » compte plus pour vous"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más abajo porque «%@» te importa más"
+          }
+        }
+      }
+    },
     "reason.lens_smudge" : {
       "extractionState" : "manual",
       "localizations" : {

@@ -49,7 +49,7 @@ struct InspectView: View {
             VStack {
                 HStack(spacing: 12) {
                     RankBadge(rank: rank)
-                    Explanation(photo: photo)
+                    Explanation(photo: photo, learned: model.preferences.learned)
                     Label(status, systemImage: statusSymbol)
                         .foregroundStyle(.secondary)
                         .fixedSize()

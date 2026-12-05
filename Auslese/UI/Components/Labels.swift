@@ -183,12 +183,22 @@ extension RankedPhoto {
 
     /// What VoiceOver reads for a photo: rank, verdict and why,
     /// e.g. "Photo 2 of 4, Good, deleting. Eyes closed and less sharp."
-    func spokenDescription(rank: Int, of count: Int, keep: Bool) -> String {
+    /// A reason the user's own choices weigh more is explained once more as learned.
+    func spokenDescription(rank: Int, of count: Int, keep: Bool, learned: Set<Signal> = []) -> String {
         let why = reasons.isEmpty ? String(localized: fallbackReason) : reasons.map(\.text).formatted(.list(type: .and))
         let standing = String(localized: standingTitle)
-        return keep
+        let description =
+            keep
             ? String(localized: .accessibilityPhotoKeeping(rank: rank, count: count, standing: standing, reasons: why))
             : String(localized: .accessibilityPhotoDeleting(rank: rank, count: count, standing: standing, reasons: why))
+        guard let signal = reasons.first(where: { learned.contains($0.signal) })?.signal else { return description }
+        return description + " " + learnedExplanation(signal)
+    }
+
+    /// "Ranked first because “Eyes open” matters more to you".
+    func learnedExplanation(_ signal: Signal) -> String {
+        let title = String(localized: signal.title)
+        return String(localized: standing == .best ? .reasonLearnedFirst(signal: title) : .reasonLearnedLower(signal: title))
     }
 
     var fallbackReason: LocalizedStringResource {
