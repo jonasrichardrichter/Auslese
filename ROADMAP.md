@@ -33,7 +33,7 @@ calm native UI, keyboard first.
 - [x] Get Design lovely with great useful animations, small interactions for better ux (like hovering over discarded picture to see it in normal color, just after some miliseconds so it is intentional from user)
 - [x] README.md for public GitHub repo with header and shields
 - [x] Good, scalable, iOS/Swift-like repo structure and architecture, with Xcode Copyright headers and Previews for every view
-- [ ] Useful developer documentation
+- [x] Useful developer documentation
 - [x] SwiftLint, SwiftFormat (the included in the toolchain)  setup
 - [ ] Get Performance great, 120fps target for all animations, no delays in daily operation — tools: `scripts/profile.sh hitches|swiftui`
 - [x] Get all APIs used to their most modern form, use macOS 27 features if useful
