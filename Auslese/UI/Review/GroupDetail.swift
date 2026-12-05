@@ -83,7 +83,7 @@ struct MosaicView: View {
             let area = CGSize(width: max(0, geometry.size.width - padding * 2), height: max(0, geometry.size.height - padding * 2))
             let frames = Mosaic.frames(
                 aspects: photos.map { model.aspectRatio(of: $0.id) }, in: area, spacing: spacing,
-                caption: PhotoCard.captionHeight, minRowHeight: minRowHeight, rowCounts: rowCounts)
+                minRowHeight: minRowHeight, rowCounts: rowCounts)
             let height = max(area.height, frames.map(\.maxY).max() ?? 0)
             ScrollViewReader { proxy in
                 ScrollView {

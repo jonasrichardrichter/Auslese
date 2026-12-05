@@ -241,11 +241,9 @@ private struct MoreChip: View {
     }
 }
 
-/// A photo at its own aspect ratio with rank, verdict, iCloud status and reasons.
-/// The parent sizes it from `Mosaic`: image height plus `captionHeight`.
+/// A photo at its own aspect ratio with rank, verdict, iCloud status and reasons, all inside the image.
+/// The parent sizes it from `Mosaic`.
 struct PhotoCard: View {
-    static let captionHeight: CGFloat = 34
-
     let photo: RankedPhoto
     let rank: Int
     let group: PhotoGroup
@@ -256,45 +254,45 @@ struct PhotoCard: View {
     var body: some View {
         let keep = model.keeps(photo.id, in: group)
         let focused = model.focusedPhoto == photo.id
-        VStack(alignment: .leading, spacing: 8) {
-            PhotoImage(id: photo.id, maxPixel: maxPixel, cornerRadius: 10, fill: true)
-                .dimmed(!keep)
-                .overlay(alignment: .topLeading) { RankBadge(rank: rank).padding(10) }
-                .overlay(alignment: .topTrailing) { AvailabilityBadge(id: photo.id).padding(10) }
-                .overlay(alignment: .bottomTrailing) {
-                    VerdictBadge(keep: keep) { model.setKeep(!keep, photo: photo.id) }.padding(10)
+        PhotoImage(id: photo.id, maxPixel: maxPixel, cornerRadius: 10, fill: true)
+            .dimmed(!keep)
+            .overlay(alignment: .topLeading) { RankBadge(rank: rank).padding(10) }
+            .overlay(alignment: .topTrailing) { AvailabilityBadge(id: photo.id).padding(10) }
+            .overlay(alignment: .bottom) {
+                HStack {
+                    Explanation(photo: photo)
+                    VerdictBadge(keep: keep) { model.setKeep(!keep, photo: photo.id) }
                 }
-                .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(Color.brand, lineWidth: focused ? 3 : 0) }
-                .shadow(color: .black.opacity(focused ? 0.25 : 0.1), radius: focused ? 12 : 5, y: 3)
-                .contentShape(.rect)
-                .onTapGesture(count: 2) {
-                    model.focusedPhoto = photo.id
-                    model.inspecting = true
-                }
-                .onTapGesture { model.focusedPhoto = photo.id }
-            Explanation(photo: photo)
-                .frame(height: Self.captionHeight - 8)
-        }
-        .animation(.snappy(duration: 0.2), value: keep)
-        // One element for VoiceOver; the badges and chips are spoken in the label, clicks become actions.
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(photo.spokenDescription(rank: rank, of: group.photos.count, keep: keep))
-        .accessibilityAddTraits(focused ? [.isButton, .isSelected] : .isButton)
-        .accessibilityAction { model.focusedPhoto = photo.id }
-        .accessibilityAction(named: keep ? .actionDelete : .actionKeep) { model.setKeep(!keep, photo: photo.id) }
-        .accessibilityAction(named: .actionInspect) {
-            model.focusedPhoto = photo.id
-            model.inspecting = true
-        }
-        .contextMenu {
-            Button(.actionKeep) { model.setKeep(true, photo: photo.id) }
-            Button(.actionDelete) { model.setKeep(false, photo: photo.id) }
-            Divider()
-            Button(.actionInspect) {
+                .padding(10)
+            }
+            .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(Color.brand, lineWidth: focused ? 3 : 0) }
+            .shadow(color: .black.opacity(focused ? 0.25 : 0.1), radius: focused ? 12 : 5, y: 3)
+            .contentShape(.rect)
+            .onTapGesture(count: 2) {
                 model.focusedPhoto = photo.id
                 model.inspecting = true
             }
-        }
+            .onTapGesture { model.focusedPhoto = photo.id }
+            .animation(.snappy(duration: 0.2), value: keep)
+            // One element for VoiceOver; the badges and chips are spoken in the label, clicks become actions.
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(photo.spokenDescription(rank: rank, of: group.photos.count, keep: keep))
+            .accessibilityAddTraits(focused ? [.isButton, .isSelected] : .isButton)
+            .accessibilityAction { model.focusedPhoto = photo.id }
+            .accessibilityAction(named: keep ? .actionDelete : .actionKeep) { model.setKeep(!keep, photo: photo.id) }
+            .accessibilityAction(named: .actionInspect) {
+                model.focusedPhoto = photo.id
+                model.inspecting = true
+            }
+            .contextMenu {
+                Button(.actionKeep) { model.setKeep(true, photo: photo.id) }
+                Button(.actionDelete) { model.setKeep(false, photo: photo.id) }
+                Divider()
+                Button(.actionInspect) {
+                    model.focusedPhoto = photo.id
+                    model.inspecting = true
+                }
+            }
     }
 }
 
@@ -345,7 +343,7 @@ struct PhotoCard: View {
 #Preview("Photo card", traits: .fixedLayout(width: 460, height: 420)) {
     let group = PreviewSource.groups[0]
     PhotoCard(photo: group.photos[0], rank: 1, group: group)
-        .frame(width: 400, height: 300 + PhotoCard.captionHeight)
+        .frame(width: 400, height: 300)
         .padding()
         .environment(AppModel.preview())
 }
