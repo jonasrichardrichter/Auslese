@@ -108,16 +108,3 @@ struct KeyCap: View {
             .accessibilityHidden(true)
     }
 }
-
-/// "K Keep" style hint.
-struct KeyHint: View {
-    let keys: [String]
-    let action: String
-
-    var body: some View {
-        HStack(spacing: 4) {
-            ForEach(keys, id: \.self) { KeyCap($0) }
-            Text(action).padding(.leading, 2)
-        }
-    }
-}

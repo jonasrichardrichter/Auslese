@@ -238,6 +238,7 @@ struct MosaicView: View {
 }
 
 /// Floating Liquid Glass controls for the current group. The only place keyboard hints are shown.
+/// One neutral control for the verdict, plain-text summary, and a single accent: Done.
 struct DecisionBar: View {
     let group: PhotoGroup
     @Environment(AppModel.self) private var model
@@ -245,111 +246,96 @@ struct DecisionBar: View {
     var body: some View {
         let removing = group.photos.filter { !model.keeps($0.id, in: group) }.map(\.id)
         let keeping = group.photos.count - removing.count
-        let focusedKeeps = model.focusedPhoto.map { model.keeps($0, in: group) } ?? true
 
-        VStack(spacing: 10) {
-            GlassEffectContainer(spacing: 12) {
-                ViewThatFits(in: .horizontal) {
-                    controls(keeping: keeping, removing: removing, focusedKeeps: focusedKeeps, compact: false)
-                    controls(keeping: keeping, removing: removing, focusedKeeps: focusedKeeps, compact: true)
+        GlassEffectContainer(spacing: 10) {
+            HStack(spacing: 12) {
+                VerdictSwitch(keep: model.focusedPhoto.map { model.keeps($0, in: group) } ?? true) { model.setKeep($0) }
+                Spacer(minLength: 12)
+                summary(keeping: keeping, removing: removing)
+                Spacer(minLength: 12)
+                Button(action: model.reset) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "arrow.counterclockwise")
+                        KeyCap("R")
+                    }
                 }
-            }
-            .controlSize(.large)
-            .animation(.snappy(duration: 0.25), value: focusedKeeps)
-
-            HStack(spacing: 18) {
-                KeyHint(keys: ["←", "→"], action: "Photo")
-                KeyHint(keys: ["↑", "↓"], action: "Group")
-                KeyHint(keys: ["Space"], action: "Inspect")
-                KeyHint(keys: ["⌘", "Z"], action: "Undo")
-                KeyHint(keys: ["⌘", "⌫"], action: "Review deletions")
-            }
-            .font(.caption)
-            .foregroundStyle(.secondary)
-        }
-        .padding(.horizontal, 20)
-        .padding(.top, 8)
-        .padding(.bottom, 14)
-    }
-
-    private func controls(keeping: Int, removing: [String], focusedKeeps: Bool, compact: Bool) -> some View {
-        HStack(spacing: 12) {
-            // Acts on the focused photo; the current verdict is the prominent one.
-            HStack(spacing: 8) {
-                verdict("Keep", symbol: "checkmark", key: "K", active: focusedKeeps, tint: .green) { model.setKeep(true) }
-                verdict("Delete", symbol: "trash", key: "D", active: !focusedKeeps, tint: .red) { model.setKeep(false) }
-            }
-            Spacer(minLength: 12)
-            summary(keeping: keeping, removing: removing, compact: compact)
-            Spacer(minLength: 12)
-            Button(action: model.reset) { keyed("Reset", symbol: "arrow.counterclockwise", key: "R", iconOnly: compact) }
                 .buttonStyle(.glass)
-                .help("Back to the suggestion (R)")
-            Button(action: model.accept) {
-                keyed(model.isDone(group) ? "Next Group" : "Done", symbol: "arrow.right", key: "↩")
+                .help("Back to the suggestion")
+                .accessibilityLabel("Reset")
+                Button(action: model.accept) {
+                    HStack(spacing: 8) {
+                        Text(model.isDone(group) ? "Next Group" : "Done").fontWeight(.semibold)
+                        KeyCap("↩")
+                    }
+                }
+                .buttonStyle(.glassProminent)
+                .tint(Color.brand)
             }
-            .buttonStyle(.glassProminent)
-            .tint(Color.brand)
         }
+        .controlSize(.large)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 10)
     }
 
     @ViewBuilder
-    private func verdict(_ title: String, symbol: String, key: String, active: Bool, tint: Color, action: @escaping () -> Void) -> some View {
-        if active {
-            Button(action: action) { keyed(title, symbol: symbol, key: key) }
-                .buttonStyle(.glassProminent)
-                .tint(tint)
+    private func summary(keeping: Int, removing: [String]) -> some View {
+        if keeping == 0 {
+            Label("Deleting the whole group", systemImage: "exclamationmark.triangle.fill")
+                .foregroundStyle(.orange)
         } else {
-            Button(action: action) { keyed(title, symbol: symbol, key: key) }
-                .buttonStyle(.glass)
-        }
-    }
-
-    private func keyed(_ title: String, symbol: String, key: String, iconOnly: Bool = false) -> some View {
-        HStack(spacing: 8) {
-            Label(title, systemImage: symbol)
-                .labelStyle(iconOnly ? AnyLabelStyle.iconOnly : .titleAndIcon)
-            KeyCap(key)
-        }
-    }
-
-    private func summary(keeping: Int, removing: [String], compact: Bool) -> some View {
-        let bytes = model.bytes(removing)
-        return HStack(spacing: 14) {
-            if keeping == 0 {
-                Label("Deleting the whole group", systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.orange)
-            } else {
-                Label("\(keeping)", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-                Label("\(removing.count)", systemImage: "trash.circle.fill").foregroundStyle(.red)
-                if bytes > 0, !compact { Text(bytes.fileSize).foregroundStyle(.secondary) }
+            let counts = "Keep \(keeping) · Delete \(removing.count)"
+            let bytes = model.bytes(removing)
+            ViewThatFits(in: .horizontal) {
+                Text(bytes > 0 ? "\(counts) · \(bytes.fileSize)" : counts)
+                Text(counts)
             }
-        }
-        .font(.callout.weight(.semibold))
-        .monospacedDigit()
-        .padding(.horizontal, 16)
-        .padding(.vertical, 9)
-        .glassEffect(keeping == 0 ? .regular.tint(.orange.opacity(0.25)) : .regular, in: .capsule)
-        .help("Keep \(keeping), delete \(removing.count)")
-    }
-}
-
-/// Lets `keyed` switch label styles with one expression.
-private struct AnyLabelStyle: LabelStyle {
-    static let iconOnly = AnyLabelStyle(iconOnly: true)
-    static let titleAndIcon = AnyLabelStyle(iconOnly: false)
-    let iconOnly: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        if iconOnly {
-            configuration.icon
-        } else {
-            HStack(spacing: 6) { configuration.icon; configuration.title }
+            .foregroundStyle(.secondary)
+            .monospacedDigit()
+            .lineLimit(1)
         }
     }
 }
 
-#Preview("Decision bar", traits: .fixedLayout(width: 900, height: 150)) {
+/// Keep / Delete for the focused photo as one glass capsule with a sliding selection.
+private struct VerdictSwitch: View {
+    let keep: Bool
+    let set: (Bool) -> Void
+    @Namespace private var selection
+
+    var body: some View {
+        HStack(spacing: 2) {
+            option("Keep", symbol: "checkmark", key: "K", selected: keep) { set(true) }
+            option("Delete", symbol: "trash", key: "D", selected: !keep) { set(false) }
+        }
+        .padding(3)
+        .glassEffect(in: .capsule)
+        .animation(.snappy(duration: 0.25), value: keep)
+    }
+
+    private func option(_ title: String, symbol: String, key: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: symbol)
+                Text(title)
+                KeyCap(key)
+            }
+            .fontWeight(selected ? .semibold : .regular)
+            .foregroundStyle(selected ? .primary : .secondary)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background {
+                if selected {
+                    Capsule().fill(.primary.opacity(0.1)).matchedGeometryEffect(id: "selection", in: selection)
+                }
+            }
+            .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+#Preview("Decision bar", traits: .fixedLayout(width: 900, height: 90)) {
     let group = PhotoGroup(id: "p0", kind: .burst, date: .now, photos: (0..<3).map {
         RankedPhoto(id: "p\($0)", score: Double(3 - $0), standing: $0 == 0 ? .best : .good, reasons: [])
     })
