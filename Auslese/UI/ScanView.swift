@@ -91,7 +91,6 @@ struct ScanView: View {
                     HStack(spacing: 8) {
                         Image(systemName: "sparkle.magnifyingglass")
                         Text("Scan")
-                        KeyCap("↩").environment(\.colorScheme, .light)
                     }
                 }
                 .buttonStyle(VividButtonStyle())

@@ -54,14 +54,14 @@ struct InspectView: View {
                 Spacer()
 
                 HStack(spacing: 16) {
-                    Button { model.setKeep(true) } label: { KeyHint(keys: ["K"], action: "Keep") }
+                    Button("Keep", systemImage: "checkmark.circle.fill") { model.setKeep(true) }
                         .tint(keep ? .green : nil)
-                    Button { model.setKeep(false) } label: { KeyHint(keys: ["D"], action: "Delete") }
+                    Button("Delete", systemImage: "trash.fill") { model.setKeep(false) }
                         .tint(keep ? nil : .red)
                     Divider().frame(height: 20)
-                    KeyHint(keys: ["←", "→"], action: "Photo").foregroundStyle(.secondary)
-                    KeyHint(keys: ["esc"], action: "Close").foregroundStyle(.secondary)
-                    Text(zoomed ? "100 %" : "Fit").monospacedDigit().foregroundStyle(.secondary)
+                    Label(zoomed ? "100 %" : "Fit", systemImage: zoomed ? "plus.magnifyingglass" : "arrow.down.right.and.arrow.up.left")
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
                 }
                 .buttonStyle(.glass)
                 .controlSize(.large)

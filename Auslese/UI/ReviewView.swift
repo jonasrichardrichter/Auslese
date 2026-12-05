@@ -66,14 +66,15 @@ struct GroupRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(group.date?.formatted(date: .abbreviated, time: .shortened) ?? "Undated")
                     .lineLimit(1)
-                Text("\(group.photos.count) photos · \(group.kind.title)")
+                Label("\(group.photos.count) · \(group.kind.title)", systemImage: group.kind.symbol)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
             if model.isDone(group) {
                 Image(systemName: "checkmark.circle.fill")
-                    .foregroundStyle(.secondary)
+                    .symbolRenderingMode(.palette)
+                    .foregroundStyle(.white, .green)
                     .help("Reviewed")
             }
         }
@@ -84,34 +85,55 @@ struct GroupRow: View {
 struct ScanStatus: View {
     @Environment(AppModel.self) private var model
 
+    /// An opaque card, so rows scrolling underneath never bleed through.
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             if let progress = model.progress {
-                ProgressView(value: Double(progress.done), total: Double(max(progress.total, 1)))
-                HStack {
+                HStack(spacing: 8) {
+                    Image(systemName: progress.downloading ? "icloud.and.arrow.down" : "sparkle.magnifyingglass")
+                        .foregroundStyle(Color.brand)
+                        .symbolEffect(.pulse)
                     Text(progress.total == 0 ? "Reading library…"
-                         : progress.downloading ? "Downloading \(progress.remainingInCloud.formatted()) previews from iCloud…"
+                         : progress.downloading ? "Downloading \(progress.remainingInCloud.formatted()) from iCloud…"
                          : "Analyzing \(progress.done.formatted()) of \(progress.total.formatted())")
-                    Spacer()
+                        .font(.callout.weight(.medium))
+                    Spacer(minLength: 0)
                     Button("Stop", systemImage: "xmark.circle.fill", action: model.stopScan)
                         .labelStyle(.iconOnly)
                         .buttonStyle(.plain)
+                        .foregroundStyle(.secondary)
                         .help("Stop scanning")
                 }
+                ProgressView(value: Double(progress.done), total: Double(max(progress.total, 1)))
+                if !model.groups.isEmpty {
+                    Text("\(model.groups.count.formatted()) groups found so far").font(.caption).foregroundStyle(.secondary)
+                }
             } else {
-                Text("\(model.reviewedCount.formatted()) of \(model.groups.count.formatted()) groups reviewed")
+                HStack(spacing: 8) {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                    Text("\(model.reviewedCount.formatted()) of \(model.groups.count.formatted()) reviewed")
+                        .font(.callout.weight(.medium))
+                }
+                ProgressView(value: Double(model.reviewedCount), total: Double(max(model.groups.count, 1)))
+                    .tint(.green)
                 if model.reclaimableBytes > 0 {
-                    Text("About \(model.reclaimableBytes.fileSize) can be freed")
+                    Label("About \(model.reclaimableBytes.fileSize) can be freed", systemImage: "internaldrive")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
                 if model.skippedInCloud > 0 {
-                    Label("\(model.skippedInCloud.formatted()) photos only in iCloud weren't analyzed", systemImage: "icloud.slash")
+                    Label("\(model.skippedInCloud.formatted()) iCloud-only photos not analyzed", systemImage: "icloud.slash")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
                 }
             }
         }
-        .font(.caption)
-        .foregroundStyle(.secondary)
-        .padding(14)
+        .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.regularMaterial, in: .rect(cornerRadius: 14))
+        .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(.separator, lineWidth: 0.5) }
+        .shadow(color: .black.opacity(0.12), radius: 8, y: 2)
+        .padding(10)
     }
 }
 
@@ -152,7 +174,8 @@ struct GroupDetail: View {
             }
             ToolbarSpacer(.fixed)
             ToolbarItem {
-                Button("Review Deletions", systemImage: "trash") { model.confirming = true }
+                let count = model.pendingRemoval.count
+                Button(count > 0 ? "Review \(count) Deletions" : "Review Deletions", systemImage: "trash") { model.confirming = true }
                     .labelStyle(.titleAndIcon)
                     .buttonStyle(.borderedProminent)
                     .disabled(!model.hasStagedDecisions)
@@ -192,33 +215,76 @@ struct DecisionBar: View {
     var body: some View {
         let removing = group.photos.filter { !model.keeps($0.id, in: group) }.map(\.id)
         let keeping = group.photos.count - removing.count
-        HStack(spacing: 12) {
-            Button("Reset", action: model.reset)
-                .help("Back to the suggestion (R)")
-            Spacer()
-            if keeping == 0 {
-                Label("Every photo in this group will be deleted", systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.orange)
-            } else {
-                Text(summary(keeping: keeping, removing: removing))
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-            }
-            Spacer()
-            Button(model.isDone(group) ? "Next Group" : "Done", action: model.accept)
+        let focusedKeeps = model.focusedPhoto.map { model.keeps($0, in: group) } ?? true
+        let bytes = model.bytes(removing)
+
+        VStack(spacing: 10) {
+            HStack(spacing: 10) {
+                // Acts on the focused photo.
+                Button { model.setKeep(true) } label: {
+                    HStack(spacing: 8) {
+                        Label("Keep", systemImage: "checkmark.circle.fill")
+                        KeyCap("K")
+                    }
+                }
                 .buttonStyle(.borderedProminent)
-                .help("Return")
+                .tint(focusedKeeps ? .green : .gray.opacity(0.35))
+                Button { model.setKeep(false) } label: {
+                    HStack(spacing: 8) {
+                        Label("Delete", systemImage: "trash.fill")
+                        KeyCap("D")
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(focusedKeeps ? .gray.opacity(0.35) : .red)
+
+                Spacer()
+                if keeping == 0 {
+                    Label("Every photo in this group will be deleted", systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                } else {
+                    HStack(spacing: 14) {
+                        Label("\(keeping)", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                        Label("\(removing.count)", systemImage: "trash.circle.fill").foregroundStyle(.red)
+                        if bytes > 0 {
+                            Label(bytes.fileSize, systemImage: "internaldrive").foregroundStyle(.secondary)
+                        }
+                    }
+                    .monospacedDigit()
+                    .help("Keep \(keeping), delete \(removing.count)")
+                }
+                Spacer()
+
+                Button(action: model.reset) {
+                    HStack(spacing: 8) {
+                        Label("Reset", systemImage: "arrow.counterclockwise")
+                        KeyCap("R")
+                    }
+                }
+                .help("Back to the suggestion")
+                Button(action: model.accept) {
+                    HStack(spacing: 8) {
+                        Label(model.isDone(group) ? "Next Group" : "Done", systemImage: "arrow.right.circle.fill")
+                        KeyCap("↩")
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(Color.brand)
+            }
+            .controlSize(.large)
+
+            HStack(spacing: 18) {
+                KeyHint(keys: ["←", "→"], action: "Photo")
+                KeyHint(keys: ["↑", "↓"], action: "Group")
+                KeyHint(keys: ["Space"], action: "Inspect")
+                KeyHint(keys: ["⌘", "Z"], action: "Undo")
+                KeyHint(keys: ["⌘", "⌫"], action: "Review deletions")
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
         }
-        .controlSize(.large)
         .padding(.horizontal, 20)
         .padding(.vertical, 12)
         .background(.bar)
-    }
-
-    private func summary(keeping: Int, removing: [String]) -> String {
-        var parts = ["Keep \(keeping)", "Delete \(removing.count)"]
-        let bytes = model.bytes(removing)
-        if bytes > 0 { parts.append(bytes.fileSize) }
-        return parts.joined(separator: " · ")
     }
 }

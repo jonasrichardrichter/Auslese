@@ -300,10 +300,12 @@ final class AppModel {
         write(changes)
     }
 
-    /// Flip a staged decision from the confirmation sheet.
-    func toggleStaged(_ id: String) {
+    /// Change a staged decision from the confirmation sheet; `nil` flips it.
+    func setStaged(_ id: String, keep: Bool? = nil) {
         guard let decision = decisions[id], !decision.committed else { return }
-        write([id: Decision(keep: !decision.keep, committed: false)])
+        let keep = keep ?? !decision.keep
+        guard keep != decision.keep else { return }
+        write([id: Decision(keep: keep, committed: false)])
     }
 
     /// Moves staged deletions to Recently Deleted, then learns from every finished group.
