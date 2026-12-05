@@ -61,7 +61,7 @@ struct RankBadge: View {
 }
 
 /// The one tag shape for captions: a capsule with an icon, as in the onboarding.
-/// Plain chips are glass; the standing chip keeps its color (gold, green, orange).
+/// All chips are Liquid Glass; the standing chip is glass tinted gold, green or orange.
 struct CaptionChip: View {
     let text: String
     let symbol: String
@@ -77,8 +77,8 @@ struct CaptionChip: View {
             .help(text)
         if let standing {
             label
-                .foregroundStyle(standing == .best ? Color.black : standing.color)
-                .background(standing == .best ? standing.color : standing.color.opacity(0.18), in: .capsule)
+                .foregroundStyle(standing == .best ? Color.black : .white)
+                .glassEffect(.regular.tint(standing.color), in: .capsule)
         } else {
             label.glassEffect(in: .capsule)
         }
