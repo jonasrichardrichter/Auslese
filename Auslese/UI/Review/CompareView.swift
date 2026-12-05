@@ -48,6 +48,7 @@ struct CompareView: View {
                 .padding(.bottom, 12)
             }
             .scrollIndicators(.hidden)
+            .fixedSize(horizontal: false, vertical: true)  // only as tall as the thumbnails; the photos get the rest
         }
     }
 }
