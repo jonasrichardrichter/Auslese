@@ -80,6 +80,7 @@ struct ConfirmView: View {
                 Spacer()
                 Button(.actionCancel, role: .cancel) { dismiss() }
                     .buttonStyle(.glass)
+                    .tint(.clear)  // on macOS a glass button takes the window's tint; Cancel stays plain glass
                     .keyboardShortcut(.cancelAction)
                 Button(removing.isEmpty ? .actionSave : .actionDelete, role: removing.isEmpty ? nil : .destructive) {
                     working = true
@@ -93,6 +94,7 @@ struct ConfirmView: View {
                 .tint(removing.isEmpty ? Color.brand : .red)
             }
             .controlSize(.large)
+            .buttonBorderShape(.capsule)
             .disabled(working)
         }
         .padding(24)
@@ -140,5 +142,7 @@ struct ConfirmView: View {
 }
 
 #Preview("Confirm") {
-    ConfirmView().environment(AppModel.preview(staged: true))
+    ConfirmView()
+        .tint(Color.brand)  // as ContentView sets it for the app
+        .environment(AppModel.preview(staged: true))
 }
