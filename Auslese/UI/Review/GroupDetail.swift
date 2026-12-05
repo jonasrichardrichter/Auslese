@@ -73,6 +73,7 @@ struct MosaicView: View {
     let group: PhotoGroup
     var minRowHeight: CGFloat = 0
     var rowCounts: ClosedRange<Int>?
+    var dims = true
     private let padding: CGFloat = 24
     private let spacing: CGFloat = 20
 
@@ -91,7 +92,7 @@ struct MosaicView: View {
                         ForEach(Array(zip(photos, frames)), id: \.0.id) { photo, frame in
                             PhotoCard(
                                 photo: photo, rank: (group.photos.firstIndex { $0.id == photo.id } ?? 0) + 1, group: group,
-                                maxPixel: max(frame.width, frame.height) > 600 ? AppModel.fullPixel : 1024
+                                maxPixel: max(frame.width, frame.height) > 600 ? AppModel.fullPixel : 1024, dims: dims
                             )
                             .frame(width: frame.width, height: frame.height)
                             .id(photo.id)
