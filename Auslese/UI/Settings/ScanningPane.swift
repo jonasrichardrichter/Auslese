@@ -9,44 +9,78 @@
 
 import SwiftUI
 
-/// What Auslese watches. Changes apply on their own; groups update in the background.
+/// What Auslese watches, as a grouped form like every other pane. Changes apply on their own;
+/// groups update in the background.
 struct ScanningPane: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
         @Bindable var model = model
-        ScrollView {
-            VStack(alignment: .leading, spacing: 26) {
-                ScanConfigurationForm()
-                Form {
-                    Section {
-                        Toggle(isOn: $model.downloadForAnalysis) {
-                            Label {
-                                Text(.settingsScanningDownloadPreviews)
-                                Text(
-                                    .settingsScanningDownloadPreviewsFooter
-                                )
-                            } icon: {
-                                Image(systemName: "icloud.and.arrow.down")
-                            }
+        let smart = model.collections.filter(\.isSmart)
+        let albums = model.collections.filter { !$0.isSmart }
+        Form {
+            Section {
+                Picker(selection: $model.collectionID) {
+                    Label(.scanOptionsAllPhotos, systemImage: "photo.on.rectangle.angled").tag(String?.none)
+                    if !smart.isEmpty { Divider() }
+                    ForEach(smart) { Label($0.title, systemImage: $0.symbol).tag(Optional($0.id)) }
+                    if !albums.isEmpty { Divider() }
+                    ForEach(albums) { Label($0.title, systemImage: $0.symbol).tag(Optional($0.id)) }
+                } label: {
+                    Label(.scanOptionsSectionPhotos, systemImage: "photo.on.rectangle")
+                }
+
+                Picker(selection: $model.dateRange.animation(.snappy)) {
+                    ForEach(AppModel.DateRange.allCases) { Text($0.title).tag($0) }
+                } label: {
+                    Label(.scanOptionsSectionTime, systemImage: "calendar")
+                }
+                if model.dateRange == .custom {
+                    DatePicker(.scanOptionsDateFrom, selection: $model.customStart, displayedComponents: .date)
+                    DatePicker(.scanOptionsDateTo, selection: $model.customEnd, in: model.customStart..., displayedComponents: .date)
+                }
+
+                Picker(selection: $model.grouping) {
+                    ForEach(GroupingMode.allCases) { mode in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(mode.title)
+                            Text(mode.detail).font(.caption).foregroundStyle(.secondary)
                         }
-                    } header: {
-                        Label(.settingsScanningOptions, systemImage: "switch.2")
-                            .font(.headline.width(.expanded))
-                            .foregroundStyle(Color.brand)
+                        .tag(mode)
+                    }
+                } label: {
+                    Label(.groupingHeader, systemImage: "square.stack.3d.up")
+                }
+                .pickerStyle(.radioGroup)
+            } header: {
+                Label(.settingsScanningHeader, systemImage: "sparkle.magnifyingglass")
+            } footer: {
+                Text(.settingsScanningFooter)
+            }
+
+            Section {
+                Toggle(isOn: $model.downloadForAnalysis) {
+                    Label {
+                        Text(.settingsScanningDownloadPreviews)
+                        Text(.settingsScanningDownloadPreviewsFooter)
+                    } icon: {
+                        Image(systemName: "icloud.and.arrow.down")
                     }
                 }
-                .formStyle(.grouped)
-                .scrollDisabled(true)
-                .padding(.horizontal, -20)  // the grouped form's own inset; align with the cards
-                .fixedSize(horizontal: false, vertical: true)
+            } header: {
+                Label(.settingsScanningOptions, systemImage: "switch.2")
             }
-            .padding(24)
         }
-        .frame(width: 700, height: 640)  // wider than the forms: three cards per row with room for their text
+        .settingsPane()
     }
 }
 
 #Preview("Scanning") {
     ScanningPane().environment(AppModel.preview())
+}
+
+#Preview("Scanning, custom range") {
+    let model = AppModel.preview()
+    model.dateRange = .custom
+    return ScanningPane().environment(model)
 }

@@ -6302,6 +6302,64 @@
         }
       }
     },
+    "settings.scanning.footer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changes apply right away. Groups update in the background while you review."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Änderungen gelten sofort. Gruppen werden im Hintergrund aktualisiert, während du prüfst."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les modifications s’appliquent tout de suite. Les groupes se mettent à jour en arrière-plan pendant votre tri."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los cambios se aplican al momento. Los grupos se actualizan en segundo plano mientras revisas."
+          }
+        }
+      }
+    },
+    "settings.scanning.header" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What Auslese Scans"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was Auslese scannt"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce qu’Auslese analyse"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que Auslese analiza"
+          }
+        }
+      }
+    },
     "settings.scanning.options" : {
       "extractionState" : "manual",
       "localizations" : {

@@ -9,8 +9,8 @@
 
 import SwiftUI
 
-/// What Auslese scans: album, time range and grouping. Used as the last onboarding step (on the
-/// vivid gradient) and in Settings. Changes apply on their own; scanning runs continuously.
+/// What Auslese scans: album, time range and grouping, as cards on onboarding's vivid gradient.
+/// Settings → Scanning shows the same choices as a grouped form. Changes apply on their own.
 struct ScanConfigurationForm: View {
     /// Selection color: white on the onboarding gradient, brand indigo elsewhere.
     var accent = Color.brand
