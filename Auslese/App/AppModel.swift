@@ -122,6 +122,7 @@ final class AppModel {
     @ObservationIgnored private var refreshQueued = false
     @ObservationIgnored private var regroupTask: Task<Void, Never>?
     @ObservationIgnored private var persistence: Task<Void, Never>?
+    @ObservationIgnored private var hasPruned = false
 
     init(source: any PhotoSource = PhotosLibrarySource()) {
         self.source = source
@@ -264,6 +265,10 @@ final class AppModel {
         scanTask = Task {
             await runUpdate(scope: scope)
             guard generation == updateGeneration else { return }
+            if !hasPruned, !Task.isCancelled {
+                hasPruned = true
+                Task(priority: .background) { await pruneCache() }
+            }
             scanTask = nil
             isUpdating = false
             if refreshQueued {
@@ -310,6 +315,19 @@ final class AppModel {
         Log.scan.info("Analyzed \(analyzed) (\(inCloud.count) in iCloud, \(skippedInCloud) skipped, \(failed) failed) in \(started.elapsed)")
         progress = nil
         await rebuildGroups()  // finish only once groups are on screen
+    }
+
+    /// Once per launch: forget cached analyses of photos that left the library (deleted, or outside a limited selection).
+    private func pruneCache() async {
+        guard let store else { return }
+        let cached = await store.analyzedIDs()
+        let existing = await source.existing(cached)
+        guard !existing.isEmpty || cached.isEmpty else {
+            Log.store.notice("Skipped pruning: none of \(cached.count) cached photos were found")  // more likely a Photos hiccup
+            return
+        }
+        let removed = await store.removeAnalyses(Set(cached).subtracting(existing))
+        Log.store.info("Cache: \(cached.count - removed) analyses kept, \(removed) of removed photos pruned")
     }
 
     /// Library changes (new photos, edits, deletions, iCloud sync) arrive in bursts; settle, then update.

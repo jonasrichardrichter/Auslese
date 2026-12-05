@@ -114,6 +114,13 @@ nonisolated struct PhotosLibrarySource: PhotoSource {
         return sizes
     }
 
+    @concurrent
+    func existing(_ ids: [String]) async -> Set<String> {
+        var found = Set<String>()
+        Self.fetch(ids).enumerateObjects { asset, _, _ in found.insert(asset.localIdentifier) }
+        return found
+    }
+
     /// Photos moves these to Recently Deleted (recoverable for 30 days) after its own confirmation.
     func remove(_ ids: [String]) async throws {
         let assets = Self.fetch(ids)

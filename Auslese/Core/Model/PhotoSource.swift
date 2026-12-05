@@ -18,6 +18,8 @@ nonisolated protocol PhotoSource: Sendable {
     /// With `allowNetwork == false` this never downloads and returns `.inCloud` instead.
     func image(for id: String, maxPixel: Int, allowNetwork: Bool, progress: (@Sendable (Double) -> Void)?) async -> ImageLoad
     func fileSizes(for ids: [String]) async -> [String: Int64]
+    /// The given photos that still exist in the source, so caches can forget the rest.
+    func existing(_ ids: [String]) async -> Set<String>
     /// Removes photos recoverably (Photos: Recently Deleted).
     func remove(_ ids: [String]) async throws
     /// Fires whenever the underlying library changes; ends when the consumer stops listening.

@@ -115,7 +115,8 @@ without a decision.
 All paths are inside the app's sandbox container. There are no accounts, keys or secrets, so nothing
 goes to the Keychain. `Store` is a `@ModelActor`, so SwiftData work stays off the main actor and the
 rest of the app only sees value types. A changed `Analyzer.version` drops the whole cache at launch;
-a changed modification date re-analyzes one photo.
+a changed modification date re-analyzes one photo. Once per launch, cached analyses of photos that
+left the library (deleted, or outside a limited Photos selection) are pruned.
 
 ## Future steps (not built)
 

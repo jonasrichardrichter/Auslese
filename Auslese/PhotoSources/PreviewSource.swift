@@ -79,6 +79,8 @@
             Dictionary(uniqueKeysWithValues: ids.map { ($0, 3_400_000) })
         }
 
+        func existing(_ ids: [String]) async -> Set<String> { Set(ids) }
+
         func remove(_ ids: [String]) async throws {}
 
         func changes() -> AsyncStream<Void> { AsyncStream { _ in } }
