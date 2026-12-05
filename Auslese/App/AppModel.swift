@@ -77,7 +77,8 @@ final class AppModel {
     var errorMessage: String?
     var celebration: CleanupSummary?
     /// True while the library is read or analyzed; the empty state waits for it.
-    private(set) var isUpdating = false
+    /// Starts true after onboarding because launch immediately loads the library.
+    private(set) var isUpdating = UserDefaults.standard.bool(forKey: "hasCompletedOnboarding")
 
     @ObservationIgnored let undoManager = UndoManager()
     @ObservationIgnored let source: any PhotoSource = PhotosLibrarySource()
@@ -245,7 +246,7 @@ final class AppModel {
         }
         guard !Task.isCancelled else { return }
         if !todo.isEmpty { progress = ScanProgress(total: list.count, done: list.count - todo.count) }
-        regroup()
+        await rebuildGroups()  // cached groups show before new photos are analyzed
         guard !todo.isEmpty else { return }
 
         // Local photos first; iCloud-only ones afterwards as small previews, if allowed.
@@ -258,7 +259,7 @@ final class AppModel {
         guard !Task.isCancelled else { return }
         skippedInCloud = inCloud.count { analyses[$0.id] == nil }
         progress = nil
-        regroup()
+        await rebuildGroups()  // finish only once groups are on screen
     }
 
     /// Library changes (new photos, edits, deletions, iCloud sync) arrive in bursts; settle, then update.
@@ -306,16 +307,18 @@ final class AppModel {
     }
 
     private func regroup() {
+        regroupTask?.cancel()
+        regroupTask = Task { await rebuildGroups() }
+    }
+
+    private func rebuildGroups() async {
         let (assets, analyses, mode, preferences) = (assets, analyses, grouping, preferences)
         let settled = Set(decisions.filter(\.value.committed).keys)
-        regroupTask?.cancel()
-        regroupTask = Task {
-            let groups = await Self.makeGroups(assets: assets, analyses: analyses, mode: mode, preferences: preferences, settled: settled)
-            guard !Task.isCancelled else { return }
-            self.groups = groups
-            repairSelection()
-            loadSizes()
-        }
+        let groups = await Self.makeGroups(assets: assets, analyses: analyses, mode: mode, preferences: preferences, settled: settled)
+        guard !Task.isCancelled else { return }
+        self.groups = groups
+        repairSelection()
+        loadSizes()
     }
 
     /// Groups that still contain a photo without a final decision, newest first.

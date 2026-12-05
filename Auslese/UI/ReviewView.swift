@@ -12,8 +12,7 @@ struct ReviewView: View {
             if let group = model.currentGroup {
                 GroupDetail(group: group)
             } else if model.groups.isEmpty, model.isUpdating || model.progress != nil {
-                ContentUnavailableView("Looking for Similar Photos", systemImage: "sparkle.magnifyingglass",
-                                       description: Text("Groups appear here as they're found."))
+                LoadingView()
             } else if model.groups.isEmpty {
                 AllClearView()
             } else {
@@ -35,6 +34,26 @@ struct ReviewView: View {
         .animation(.easeOut(duration: 0.15), value: model.inspecting)
         .animation(.easeOut(duration: 0.2), value: model.celebration)
         .sheet(isPresented: $model.confirming) { ConfirmView() }
+    }
+}
+
+/// Spins until the library is read and the first groups are ready.
+struct LoadingView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        VStack(spacing: 16) {
+            ProgressView()
+                .controlSize(.large)
+            VStack(spacing: 4) {
+                Text("Looking for Similar Photos")
+                    .font(.title3.weight(.semibold).width(.expanded))
+                Text(model.progress.map { "Analyzing \($0.done.formatted()) of \($0.total.formatted())" } ?? "Reading your library…")
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -107,6 +126,11 @@ struct ScanStatus: View {
                 ProgressView(value: Double(progress.done), total: Double(max(progress.total, 1)))
                 if !model.groups.isEmpty {
                     Text("\(model.groups.count.formatted()) groups found so far").font(.caption).foregroundStyle(.secondary)
+                }
+            } else if model.isUpdating {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("Loading library…").font(.callout.weight(.medium))
                 }
             } else {
                 HStack(spacing: 8) {
