@@ -25,7 +25,9 @@ Photos is never touched:
 | Update | one pass over the library: read, cache lookup, analysis, regrouping |
 | Image | loading one photo from its source (Photos from disk or iCloud; the mock draws it) |
 | Analyze | Vision analysis of one photo |
+| Copies | searching photos not seen before for copies across the whole timeline |
 | Group | clustering all analyzed photos |
+| Style | scoring photos with the personal-style network, after it was (re)trained |
 | Rank | ranking every group |
 
 During a scan, groups are rebuilt every three seconds, so Group plus Rank must stay well below that.
@@ -53,6 +55,8 @@ the interface nothing but the update of the group list.
 
 | Step | Time |
 |---|---|
+| Search copies, all 50 000 photos new (first grouping after launch) | 3.5 s |
+| Search copies, 100 photos new (each regrouping during a scan) | 41 ms |
 | Group (strict, balanced, aggressive) | 30–42 ms |
 | Rank all groups (8 500–9 700, by mode) | 0.67 s |
 | Save 50 000 analyses one by one | 25.5 s (0.5 ms each) |
@@ -60,7 +64,9 @@ the interface nothing but the update of the group list.
 | Read analyzed IDs for pruning | 0.4 s |
 
 Feature prints take 147 MB in memory; the cache store takes 217 MB on disk; the test process peaked
-at 660 MB.
+at 660 MB. The copy search compares all against all once per launch, as matrix products on 768-number
+prints; the random prints here link shots of a recurring scene as copies, so they form fewer groups
+than without it (7 100 instead of 9 700), a real library far fewer.
 
 ### Reading a hitches trace
 

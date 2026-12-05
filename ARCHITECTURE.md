@@ -101,7 +101,10 @@ A camera-import source later implements the same protocol (scope = a mounted dev
    aggressive), relaxed for shots with the same number of faces (same people, new pose)
    and for shots seconds apart (a shaky frame still joins its siblings). The print is computed
    on a 128 px copy, which measured far more tolerant of blur without merging different scenes.
-   Burst ids always link. Union-find gives groups of any size.
+   Burst ids always link. Photos closer than the near-duplicate distance (0.25) link however far
+   apart in time, so re-imported, exported or messaged copies meet their original: every photo not
+   searched before is compared with all as tiled matrix products (`Grouper.Copies`, kept per launch).
+   Union-find gives groups of any size.
 3. **Rank** (`Ranker`) — signals are normalized *within the group*, weighted by learned
    preferences. Output is ordinal (Best / Good / Weaker) plus reasons such as
    "Sharper face · Eyes open". No percentages.
@@ -164,8 +167,8 @@ around and resolves it with `String(localized:)` only where a `String` is needed
 
 ## Measuring
 
-`Log.signposter` marks Update, Image, Analyze, Group, Style and Rank as Points of Interest intervals, so
-`scripts/profile.sh` shows where a scan of the mock library spends its time. `scripts/measure.sh`
+`Log.signposter` marks Update, Image, Analyze, Copies, Group, Style and Rank as Points of Interest
+intervals, so `scripts/profile.sh` shows where a scan of the mock library spends its time. `scripts/measure.sh`
 times grouping, ranking and the store on synthetic feature prints (`load`), a full scan of the mock
 library (`scan`), and scores grouping against its known moments (`calibrate`). The DocC articles
 explain them and record the current baseline.

@@ -44,7 +44,7 @@ calm native UI, keyboard first.
 
 - [x] Synchronized zoom and pan in compare
 - [x] "Hide reviewed groups" filter and a "Needs a look" view for close calls
-- [ ] Global near-duplicate pass across the whole timeline (re-imported or exported copies)
+- [x] Global near-duplicate pass across the whole timeline (re-imported or exported copies)
 - [x] Per-person preferences: learn which faces matter most to you (main person vs. everyone else; Vision has no face identity)
 - [x] Explain learned ranking in place ("Ranked first because you usually prefer open eyes")
 - [x] Optional review album instead of Recently Deleted, for people who want a staging area

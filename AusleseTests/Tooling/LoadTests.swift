@@ -26,8 +26,15 @@ struct LoadTests {
         let printBytes = Self.count * Self.dimensions * MemoryLayout<Float>.size
         print("Feature prints alone: \(Int64(printBytes).formatted(.byteCount(style: .memory)))")
 
+        var copies = Grouper.Copies()
+        measure("Search copies, all \(Self.count) photos new (first grouping after launch)") { copies.update(with: items) }
+        var later = Grouper.Copies()
+        later.update(with: Array(items.dropLast(100)))
+        measure("Search copies, 100 photos new (while scanning)") { later.update(with: items) }
+        print("Pairs of copies: \(copies.pairs.count)")
+
         for mode in GroupingMode.allCases {
-            let clusters = measure("Group (\(mode))") { Grouper.cluster(items, mode: mode) }
+            let clusters = measure("Group (\(mode))") { Grouper.cluster(items, mode: mode, copies: copies.pairs) }
             let weights = Preferences().weights
             let ranked = measure("Rank \(clusters.count) groups") {
                 clusters.map { cluster in

@@ -40,11 +40,15 @@ nonisolated enum Grouper {
     /// Shots seconds apart are the same moment: a shaky or blurred frame should still join its siblings.
     static let sameMomentAllowance: Float = 0.15
     static let sameMoment: TimeInterval = 2
+    /// Closer than this, two photos are the same picture: they link however far apart in time (re-imported,
+    /// exported or messaged copies). Measured on wallpapers: half size, JPEG 0.5–0.9 or small color edits
+    /// 0.05–0.23, a 3 % crop 0.24–0.31, different shots of one place ≥ 0.6.
     static let nearDuplicate: Float = 0.25
     /// Neighbors compared per photo; keeps dense bursts linear.
     static let maxNeighbors = 40
 
-    static func cluster(_ items: [Item], mode: GroupingMode, bias: Float = 0) -> [Cluster] {
+    /// `copies` link however far apart in time (`Copies`).
+    static func cluster(_ items: [Item], mode: GroupingMode, bias: Float = 0, copies: Set<Copies.Pair> = []) -> [Cluster] {
         let (threshold, window) = parameters(mode)
         let order = items.indices.sorted { items[$0].date < items[$1].date }
         var parent = Array(items.indices)
@@ -74,6 +78,12 @@ nonisolated enum Grouper {
                 if distance(a.print, b.print) < limit { union(i, j) }
             }
         }
+        if !copies.isEmpty {
+            let index = Dictionary(items.indices.map { (items[$0].asset.id, $0) }, uniquingKeysWith: { first, _ in first })
+            for pair in copies {
+                if let i = index[pair.first], let j = index[pair.second] { union(i, j) }
+            }
+        }
 
         var members: [Int: [Int]] = [:]
         for i in order { members[root(i), default: []].append(i) }
@@ -90,6 +100,77 @@ nonisolated enum Grouper {
         return .nearDuplicate
     }
 
+    /// Pairs `(i, j)`, `i < j < items.count`, `i < newCount`, whose prints are closer than `limit`, however far
+    /// apart in time: the first `newCount` items against all, as matrix products in tiles (for unit prints
+    /// |a − b|² = 2 − 2 a·b), looking closer only at rows that come near.
+    static func pairs(_ items: [Item], newCount: Int, closerThan limit: Float) -> [(Int, Int)] {
+        let dimension = items.first?.print.count ?? 0
+        guard dimension > 0, newCount > 0, items.count > 1 else { return [] }
+        let tile = 512
+        let minimumProduct = 1 - limit * limit / 2 - 0.01  // a little slack; candidates are measured exactly below
+        let rows = items.prefix(newCount).flatMap { $0.print.count == dimension ? $0.print : [Float](repeating: 0, count: dimension) }
+        var columnTile = [Float](repeating: 0, count: dimension * tile)
+        var transposed = columnTile
+        var products = [Float](repeating: 0, count: tile * tile)
+        var pairs: [(Int, Int)] = []
+        for start in stride(from: 0, to: items.count, by: tile) {
+            let columns = min(tile, items.count - start)
+            for c in 0..<columns where items[start + c].print.count == dimension {
+                columnTile.replaceSubrange(c * dimension..<(c + 1) * dimension, with: items[start + c].print)
+            }
+            vDSP_mtrans(columnTile, 1, &transposed, 1, vDSP_Length(dimension), vDSP_Length(columns))
+            for rowStart in stride(from: 0, through: min(start, newCount - 1), by: tile) {
+                let count = min(tile, newCount - rowStart)
+                rows.withUnsafeBufferPointer { rows in
+                    vDSP_mmul(
+                        rows.baseAddress! + rowStart * dimension, 1, transposed, 1, &products, 1, vDSP_Length(count), vDSP_Length(columns),
+                        vDSP_Length(dimension))
+                }
+                for r in 0..<count {
+                    var best: Float = 0
+                    products.withUnsafeBufferPointer { vDSP_maxv($0.baseAddress! + r * columns, 1, &best, vDSP_Length(columns)) }
+                    guard best > minimumProduct else { continue }
+                    let i = rowStart + r
+                    for c in 0..<columns where start + c > i && products[r * columns + c] > minimumProduct {
+                        if distance(items[i].print, items[start + c].print) < limit { pairs.append((i, start + c)) }
+                    }
+                }
+            }
+        }
+        return pairs
+    }
+
+    /// Photos already searched for copies, and the copies found. Prints don't change, so each pass
+    /// compares only the photos it hasn't seen against all.
+    /// shortcut: kept per launch, so the first grouping compares all against all (3.5 s for 50 000 photos on
+    /// an M1, plus a second copy of the prints meanwhile); store it with the analyses if launch feels slow.
+    struct Copies: Sendable {
+        /// Unordered: the smaller id comes first.
+        struct Pair: Hashable, Sendable {
+            let first, second: String
+            init(_ a: String, _ b: String) { (first, second) = a < b ? (a, b) : (b, a) }
+        }
+
+        var pairs: Set<Pair> = []
+        var checked: Set<String> = []
+
+        mutating func update(with items: [Item]) {
+            let fresh = items.filter { !checked.contains($0.asset.id) }
+            guard !fresh.isEmpty else { return }
+            let ordered = fresh + items.filter { checked.contains($0.asset.id) }
+            for (i, j) in Grouper.pairs(ordered, newCount: fresh.count, closerThan: nearDuplicate) {
+                pairs.insert(Pair(ordered[i].asset.id, ordered[j].asset.id))
+            }
+            checked.formUnion(fresh.map(\.asset.id))
+        }
+
+        /// A re-analyzed photo is searched again.
+        mutating func forget(_ id: String) {
+            guard checked.remove(id) != nil else { return }
+            pairs = pairs.filter { $0.first != id && $0.second != id }
+        }
+    }
+
     static func distance(_ a: [Float], _ b: [Float]) -> Float {
         guard a.count == b.count else { return .infinity }
         return sqrt(vDSP.distanceSquared(a, b))
@@ -97,21 +178,31 @@ nonisolated enum Grouper {
 }
 
 nonisolated extension Grouper {
+    /// What earlier passes worked out per photo: copies across time, and style scores from the current `StyleModel`.
+    struct Memo: Sendable {
+        var copies = Copies()
+        var styleScores: [String: Float] = [:]
+    }
+
     /// Groups that still contain a photo without a final decision, newest first, each ranked.
-    /// Photos `styleScores` lacks are scored with `style` first; the result returns the scores so far.
+    /// Photos `memo` hasn't seen are searched for copies and scored with `style` first; it comes back updated.
     @concurrent
     static func rankedGroups(
         assets: [String: PhotoAsset], analyses: [String: PhotoAnalysis], mode: GroupingMode, bias: Double, weights: [Double],
-        settled: Set<String>, style: StyleModel?, styleScores: [String: Float]
-    ) async -> (groups: [PhotoGroup], styleScores: [String: Float]) {
+        settled: Set<String>, memo: Memo, style: StyleModel?
+    ) async -> (groups: [PhotoGroup], memo: Memo) {
         let items = analyses.compactMap { id, analysis in
             assets[id].map { Item(asset: $0, print: analysis.featurePrint, faces: analysis.signals.faceCount) }
         }
+        var memo = memo
+        Log.signposter.withIntervalSignpost("Copies", "\(items.count - memo.copies.checked.count) new photos") {
+            memo.copies.update(with: items)
+        }
         let clusters = Log.signposter.withIntervalSignpost("Group", "\(items.count) photos") {
-            cluster(items, mode: mode, bias: Float(bias))
+            cluster(items, mode: mode, bias: Float(bias), copies: memo.copies.pairs)
         }
         .filter { $0.ids.contains { !settled.contains($0) } }
-        var scores = styleScores
+        var scores = memo.styleScores
         // shortcut: Create ML takes ~0.25 ms per photo, so the first pass after training costs seconds on a large
         // library (in the background, cached afterwards); evaluate the network with Accelerate if that shows up.
         let unscored = clusters.flatMap(\.ids).filter { scores[$0] == nil && analyses[$0] != nil }
@@ -133,7 +224,8 @@ nonisolated extension Grouper {
                     photos: Ranker.rank(members, weights: weights))
             }
             .sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
-        return (groups, scores)
+        memo.styleScores = scores
+        return (groups, memo)
     }
 
     /// A photo as the ranker sees it, personal style included.

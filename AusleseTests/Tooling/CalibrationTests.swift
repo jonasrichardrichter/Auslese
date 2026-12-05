@@ -35,13 +35,16 @@ struct CalibrationTests {
             }
         }
         print("Calibration: \(items.count) of \(assets.count) mock photos analyzed, \(Set(label.values).count) moments")
+        var copies = Grouper.Copies()
+        copies.update(with: items)
+        print("Copies across time: \(copies.pairs.count) pairs, \(copies.pairs.count { label[$0.first] != label[$0.second] }) across moments")
 
         var rows = ["mode,bias,threshold,precision,recall,f1"]
         for mode in GroupingMode.allCases {
             var best: (bias: Float, score: PairScore)?
             for step in -4...4 {
                 let bias = Float(step) * 0.05
-                let score = PairScore(truth: label, predicted: Grouper.cluster(items, mode: mode, bias: bias).map(\.ids))
+                let score = PairScore(truth: label, predicted: Grouper.cluster(items, mode: mode, bias: bias, copies: copies.pairs).map(\.ids))
                 rows.append("\(mode),\(bias),\(Grouper.parameters(mode).threshold + bias),\(score.precision),\(score.recall),\(score.f1)")
                 if score.f1 > best?.score.f1 ?? -1 { best = (bias, score) }
             }

@@ -176,7 +176,7 @@ final class AppModel {
     @ObservationIgnored private var refreshQueued = false
     @ObservationIgnored private var regroupTask: Task<Void, Never>?
     @ObservationIgnored private var trainTask: Task<Void, Never>?
-    @ObservationIgnored private var styleScores: [String: Float] = [:]
+    @ObservationIgnored private var memo = Grouper.Memo()
     @ObservationIgnored private var persistence: Task<Void, Never>?
     @ObservationIgnored private var hasPruned = false
 
@@ -433,6 +433,7 @@ final class AppModel {
             switch event {
             case .analyzed(let id, let analysis):
                 analyses[id] = analysis
+                memo.copies.forget(id)
                 analyzedVersions[id] = assets[id]?.version
                 progress?.done += 1
                 if allowNetwork {
@@ -468,11 +469,12 @@ final class AppModel {
         let started = ContinuousClock.now
         let (assets, analyses, mode, preferences, factors) = (assets, analyses, grouping, preferences, priorityFactors)
         let settled = Set(decisions.filter(\.value.committed).keys)
-        let (groups, scores) = await Grouper.rankedGroups(
+        let (groups, memo) = await Grouper.rankedGroups(
             assets: assets, analyses: analyses, mode: mode, bias: preferences.groupingBias,
-            weights: zip(preferences.weights, factors).map(*), settled: settled, style: style, styleScores: styleScores)
+            weights: zip(preferences.weights, factors).map(*), settled: settled, memo: self.memo, style: style)
+        self.memo.copies = memo.copies  // still right if this pass was superseded, and the next one needn't search again
         guard !Task.isCancelled else { return }
-        styleScores = scores
+        self.memo.styleScores = memo.styleScores
         Log.scan.debug("Grouped \(analyses.count) photos into \(groups.count) groups in \(started.elapsed)")
         self.groups = groups
         repairSelection()
@@ -614,7 +616,7 @@ final class AppModel {
 
         let finished = groups.filter { isDone($0) && $0.photos.contains { decisions[$0.id]?.committed == false } }
         let examples = finished.compactMap { group -> Example? in
-            let members = group.photos.compactMap { Grouper.member($0.id, assets: assets, analyses: analyses, styleScores: styleScores) }
+            let members = group.photos.compactMap { Grouper.member($0.id, assets: assets, analyses: analyses, styleScores: memo.styleScores) }
             guard members.count == group.photos.count else { return nil }
             let kept = group.photos.map { decisions[$0.id]?.keep ?? true }
             preferences.learn(kept: kept)
@@ -704,7 +706,7 @@ extension AppModel {
 
     func resetLearning() {
         trainTask?.cancel()
-        (preferences, style, styleScores, styleGroups) = (Preferences(), nil, [:], 0)
+        (preferences, style, memo.styleScores, styleGroups) = (Preferences(), nil, [:], 0)
         let (store, preferences) = (store, preferences)
         Task {
             await store?.save(preferences)
@@ -724,7 +726,7 @@ extension AppModel {
             let (weights, style) = await preferences.fitted(to: examples, factors: factors)
             guard !Task.isCancelled else { return }
             Log.review.info("Learned from \(examples.count) groups, personal style \(style == nil ? "waiting" : "active") (\(started.elapsed))")
-            (preferences.weights, self.style, styleScores, styleGroups) = (weights, style, [:], examples.count(where: \.hasChoice))
+            (preferences.weights, self.style, memo.styleScores, styleGroups) = (weights, style, [:], examples.count(where: \.hasChoice))
             let preferences = preferences
             await store?.save(preferences)
             regroup()

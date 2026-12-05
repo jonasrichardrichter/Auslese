@@ -18,7 +18,7 @@ struct GrouperTests {
             Grouper.Item(asset: asset("a", at: 0), print: featurePrint(0), faces: 0),
             Grouper.Item(asset: asset("b", at: 5), print: featurePrint(0, tilt: 0.1), faces: 0),  // distance ≈ 0.1
             Grouper.Item(asset: asset("c", at: 10), print: featurePrint(3), faces: 0),  // different scene
-            Grouper.Item(asset: asset("d", at: 5000), print: featurePrint(0), faces: 0),  // same scene, far later
+            Grouper.Item(asset: asset("d", at: 5000), print: featurePrint(0, tilt: 0.4), faces: 0),  // same scene, far later
         ]
         let clusters = Grouper.cluster(items, mode: .balanced)
         #expect(clusters.count == 1)
@@ -44,6 +44,29 @@ struct GrouperTests {
         let later = Grouper.Item(asset: asset("later", at: 1), print: featurePrint(0, tilt: 0.45), faces: 0)
         #expect(Grouper.cluster([sharp, shaky], mode: .strict).count == 1)
         #expect(Grouper.cluster([sharp, Grouper.Item(asset: asset("later", at: 30), print: later.print, faces: 0)], mode: .strict).isEmpty)
+    }
+
+    @Test func copiesLinkAcrossTheWholeTimeline() {
+        let year: TimeInterval = 365 * 24 * 3600
+        // More than one tile of photos, so pairs across tiles are found too. The filler repeats 8 looks far from
+        // the original's, so it groups among itself.
+        var items = (0..<700).map {
+            Grouper.Item(asset: asset("other\($0)", at: Double($0) * 7200), print: featurePrint($0 % 8, tilt: 0.7), faces: 0)
+        }
+        items[3] = Grouper.Item(asset: asset("original", at: 0), print: featurePrint(2), faces: 0)
+        items[650] = Grouper.Item(asset: asset("export", at: 3 * year), print: featurePrint(2, tilt: 0.15), faces: 0)
+        items[651] = Grouper.Item(asset: asset("retake", at: 3 * year + 3600), print: featurePrint(2, tilt: -0.3), faces: 0)  // not a copy
+        var copies = Grouper.Copies()
+        copies.update(with: Array(items.prefix(600)))
+        copies.update(with: items)  // only the last 100 are new
+        var all = Grouper.Copies()
+        all.update(with: items)
+        #expect(copies.pairs == all.pairs && copies.pairs.contains(Grouper.Copies.Pair("original", "export")))
+
+        let clusters = Grouper.cluster(items, mode: .strict, copies: copies.pairs)
+        let original = clusters.filter { $0.ids.contains("original") }
+        #expect(original.count == 1 && Set(original[0].ids) == ["original", "export"] && original[0].kind == .nearDuplicate)
+        #expect(Grouper.cluster(items, mode: .strict).allSatisfy { !$0.ids.contains("original") })  // time alone never links them
     }
 
     @Test func samePeopleGetMoreRoom() {
