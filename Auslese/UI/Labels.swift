@@ -41,8 +41,8 @@ extension GroupKind {
     var title: String {
         switch self {
         case .burst: "Burst"
-        case .nearDuplicate: "Near-duplicates"
-        case .similar: "Similar"
+        case .nearDuplicate: "Same shot"
+        case .similar: "Same moment"
         }
     }
 
@@ -50,9 +50,14 @@ extension GroupKind {
         switch self {
         case .burst: "square.stack.3d.down.right"
         case .nearDuplicate: "square.on.square"
-        case .similar: "photo.on.rectangle.angled"
+        case .similar: "clock"
         }
     }
+}
+
+extension PhotoGroup {
+    /// "Burst · 3 photos", as in the onboarding.
+    var summary: String { "\(kind.title) · \(photos.count) photos" }
 }
 
 extension Signal {

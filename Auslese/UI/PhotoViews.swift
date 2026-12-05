@@ -125,39 +125,40 @@ struct VerdictBadge: View {
     }
 }
 
-/// Standing tag plus reasons with icons; reasons collapse to icons when space is tight.
+/// Standing tag plus reasons as glass chips (the onboarding's design). Chips drop from the end when space is tight.
 struct Explanation: View {
     let photo: RankedPhoto
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             StandingTag(standing: photo.standing, title: photo.standingTitle)
-            ViewThatFits(in: .horizontal) {
-                reasons(iconsOnly: false)
-                reasons(iconsOnly: true)
+            if photo.reasons.isEmpty {
+                Text(photo.fallbackReason).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    ForEach((1...photo.reasons.count).reversed(), id: \.self) { count in
+                        chips(Array(photo.reasons.prefix(count)))
+                    }
+                    Color.clear.frame(width: 0, height: 0)
+                }
             }
             Spacer(minLength: 0)
         }
-        .font(.callout)
         .accessibilityElement(children: .combine)
     }
 
-    @ViewBuilder
-    private func reasons(iconsOnly: Bool) -> some View {
-        if photo.reasons.isEmpty {
-            Text(photo.fallbackReason).foregroundStyle(.secondary).lineLimit(1)
-        } else {
-            HStack(spacing: iconsOnly ? 8 : 12) {
-                ForEach(photo.reasons, id: \.self) { reason in
-                    Label {
-                        if !iconsOnly { Text(reason.text).foregroundStyle(.secondary) }
-                    } icon: {
-                        Image(systemName: reason.signal.symbol)
-                            .foregroundStyle(photo.standing == .best ? Color.green : Color.orange)
-                    }
-                    .lineLimit(1)
-                    .fixedSize()
-                    .help(reason.text)
+    private func chips(_ reasons: [Reason]) -> some View {
+        GlassEffectContainer(spacing: 6) {
+            HStack(spacing: 6) {
+                ForEach(reasons, id: \.self) { reason in
+                    Label(reason.text, systemImage: photo.standing == .best ? "checkmark" : "xmark")
+                        .font(.caption.weight(.medium))
+                        .lineLimit(1)
+                        .fixedSize()
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .glassEffect(in: .capsule)
+                        .help(reason.text)
                 }
             }
         }
@@ -206,4 +207,18 @@ struct PhotoCard: View {
             Button("Inspect") { model.focusedPhoto = photo.id; model.inspecting = true }
         }
     }
+}
+
+#Preview("Captions", traits: .fixedLayout(width: 420, height: 150)) {
+    VStack(alignment: .leading, spacing: 14) {
+        Explanation(photo: RankedPhoto(id: "a", score: 3, standing: .best, reasons: [
+            Reason(signal: .eyesOpen, text: "Eyes open"), Reason(signal: .faceSharpness, text: "Sharper face"),
+            Reason(signal: .exposure, text: "Better exposure"),
+        ]))
+        Explanation(photo: RankedPhoto(id: "b", score: 2.8, standing: .good, reasons: []))
+        Explanation(photo: RankedPhoto(id: "c", score: 1, standing: .weaker, reasons: [
+            Reason(signal: .eyesOpen, text: "Eyes closed"), Reason(signal: .sharpness, text: "Less sharp"),
+        ]))
+    }
+    .padding()
 }

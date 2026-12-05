@@ -66,7 +66,7 @@ struct GroupRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(group.date?.formatted(date: .abbreviated, time: .shortened) ?? "Undated")
                     .lineLimit(1)
-                Label("\(group.photos.count) · \(group.kind.title)", systemImage: group.kind.symbol)
+                Label(group.summary, systemImage: group.kind.symbol)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -153,7 +153,7 @@ struct GroupDetail: View {
         }
         .safeAreaBar(edge: .bottom) { DecisionBar(group: group) }
         .navigationTitle(group.date?.formatted(date: .long, time: .shortened) ?? "Undated")
-        .navigationSubtitle("\(group.photos.count) photos · \(group.kind.title)")
+        .navigationSubtitle(group.summary)
         .toolbar {
             ToolbarItem {
                 Picker("Layout", selection: $model.layout) {
