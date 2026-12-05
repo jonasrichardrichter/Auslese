@@ -233,6 +233,9 @@ private struct MoreChip: View {
                     ForEach(hidden, id: \.text) { CaptionChip(text: $0.text, symbol: $0.symbol, solid: true) }
                 }
                 .padding(10)
+                // Solid instead of the system's glass, so the chips read like a plain list.
+                .background(Color(nsColor: .windowBackgroundColor))
+                .presentationBackground(Color(nsColor: .windowBackgroundColor))
             }
             .accessibilityLabel(hidden.map(\.text).formatted(.list(type: .and)))
     }
