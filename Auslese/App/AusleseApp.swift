@@ -10,12 +10,7 @@ struct AusleseApp: App {
                 .environment(model)
                 .task { await model.start() }
         }
-        .defaultWindowPlacement { _, context in
-            let onboarding = !UserDefaults.standard.bool(forKey: "hasCompletedOnboarding")
-            let size = onboarding ? WindowSize.onboarding : WindowSize.app
-            let display = context.defaultDisplay.visibleRect.size
-            return WindowPlacement(.center, size: CGSize(width: min(size.width, display.width), height: min(size.height, display.height)))
-        }
+        .defaultSize(UserDefaults.standard.bool(forKey: "hasCompletedOnboarding") ? WindowSize.app : WindowSize.onboarding)
         .commands { ReviewCommands(model: model) }
 
         Settings {
