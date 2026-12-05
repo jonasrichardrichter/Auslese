@@ -77,6 +77,7 @@ private struct LearningPane: View {
                         .foregroundStyle(.secondary)
                 }
                 Button("Reset Learning", systemImage: "arrow.counterclockwise", action: model.resetLearning)
+                    .buttonStyle(.glass)
                     .disabled(model.preferences.learnedGroups == 0)
             } header: {
                 Label("What Auslese Has Learned", systemImage: "sparkles")
@@ -84,6 +85,7 @@ private struct LearningPane: View {
 
             Section {
                 Button("Forget Review History…", systemImage: "clock.arrow.circlepath") { confirmingForget = true }
+                    .buttonStyle(.glass)
             } footer: {
                 Text("Photos you've already reviewed will be suggested again. Nothing in Photos changes.")
             }

@@ -46,6 +46,8 @@ struct InspectView: View {
                         .fixedSize()
                     Button("Close", systemImage: "xmark") { model.inspecting = false }
                         .labelStyle(.iconOnly)
+                        .buttonStyle(.glass)
+                        .buttonBorderShape(.circle)
                         .keyboardShortcut(.cancelAction)
                 }
                 .padding(14)
@@ -53,20 +55,16 @@ struct InspectView: View {
 
                 Spacer()
 
-                HStack(spacing: 16) {
-                    Button("Keep", systemImage: "checkmark.circle.fill") { model.setKeep(true) }
-                        .tint(keep ? .green : nil)
-                    Button("Delete", systemImage: "trash.fill") { model.setKeep(false) }
-                        .tint(keep ? nil : .red)
-                    Divider().frame(height: 20)
+                HStack(spacing: 12) {
+                    VerdictSwitch(keep: keep, showsKeys: false) { model.setKeep($0) }
                     Label(zoomed ? "100 %" : "Fit", systemImage: zoomed ? "plus.magnifyingglass" : "arrow.down.right.and.arrow.up.left")
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 9)
+                        .glassEffect(in: .capsule)
                 }
-                .buttonStyle(.glass)
                 .controlSize(.large)
-                .padding(10)
-                .glassEffect(in: .capsule)
             }
             .padding(20)
         }

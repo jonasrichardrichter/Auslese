@@ -59,6 +59,7 @@ struct ConfirmView: View {
                 if working { ProgressView().controlSize(.small) }
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }
+                    .buttonStyle(.glass)
                     .keyboardShortcut(.cancelAction)
                 Button(removing.isEmpty ? "Save" : "Delete", role: removing.isEmpty ? nil : .destructive) {
                     working = true
@@ -68,7 +69,7 @@ struct ConfirmView: View {
                     }
                 }
                 .keyboardShortcut(.defaultAction)
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.glassProminent)
                 .tint(removing.isEmpty ? Color.brand : .red)
             }
             .controlSize(.large)

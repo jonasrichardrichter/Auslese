@@ -78,7 +78,7 @@ private struct VividScreen: ViewModifier {
     }
 }
 
-/// White capsule used for the one primary action on vivid screens.
+/// White glass pill for the one primary action on vivid screens.
 struct VividButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -86,8 +86,7 @@ struct VividButtonStyle: ButtonStyle {
             .foregroundStyle(.black)
             .padding(.horizontal, 20)
             .padding(.vertical, 10)
-            .background(.white, in: .capsule)
-            .shadow(color: .black.opacity(0.2), radius: 10, y: 4)
+            .glassEffect(.regular.tint(.white).interactive(), in: .capsule)
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
             .animation(.snappy(duration: 0.15), value: configuration.isPressed)
     }

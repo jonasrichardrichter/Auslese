@@ -117,10 +117,11 @@ struct ScanStatus: View {
                          : "Analyzing \(progress.done.formatted()) of \(progress.total.formatted())")
                         .font(.callout.weight(.medium))
                     Spacer(minLength: 0)
-                    Button("Stop", systemImage: "xmark.circle.fill", action: model.stopScan)
+                    Button("Stop", systemImage: "xmark", action: model.stopScan)
                         .labelStyle(.iconOnly)
-                        .buttonStyle(.plain)
-                        .foregroundStyle(.secondary)
+                        .buttonStyle(.glass)
+                        .buttonBorderShape(.circle)
+                        .controlSize(.small)
                         .help("Stop scanning")
                 }
                 ProgressView(value: Double(progress.done), total: Double(max(progress.total, 1)))
@@ -192,7 +193,8 @@ struct GroupDetail: View {
                 let count = model.pendingRemoval.count
                 Button(count > 0 ? "Review \(count) Deletions" : "Review Deletions", systemImage: "trash") { model.confirming = true }
                     .labelStyle(.titleAndIcon)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.glassProminent)
+                    .tint(Color.brand)
                     .disabled(!model.hasStagedDecisions)
                     .help("Review and apply your choices (⌘⌫)")
             }
@@ -303,10 +305,11 @@ struct DecisionBar: View {
 }
 
 /// Keep / Delete for the focused photo as one glass capsule with a sliding selection.
-/// Never squeezes: the compact variant drops the words and keeps icon and key.
-private struct VerdictSwitch: View {
+/// Never squeezes: the compact variant drops the words. Keys show only in the decision bar.
+struct VerdictSwitch: View {
     let keep: Bool
-    let compact: Bool
+    var compact = false
+    var showsKeys = true
     let set: (Bool) -> Void
     @Namespace private var selection
 
@@ -326,7 +329,7 @@ private struct VerdictSwitch: View {
             HStack(spacing: 6) {
                 Image(systemName: symbol)
                 if !compact { Text(title) }
-                KeyCap(key)
+                if showsKeys { KeyCap(key) }
             }
             .lineLimit(1)
             .fontWeight(selected ? .semibold : .regular)

@@ -29,8 +29,9 @@ struct ScanConfigurationForm: View {
                     Button(showAllCollections ? "Show Fewer" : "Show All \(model.collections.count) Albums") {
                         withAnimation(.snappy) { showAllCollections.toggle() }
                     }
-                    .buttonStyle(.link)
-                    .tint(accent)
+                    .buttonStyle(.glass)
+                    .tint(nil)
+                    .controlSize(.small)
                 }
             }
 
@@ -128,7 +129,7 @@ private struct Chip: View {
                 .padding(.horizontal, 14)
                 .padding(.vertical, 7)
                 .foregroundStyle(selected ? (accent == .white ? Color.black : .white) : .primary)
-                .background(selected ? accent : Color.secondary.opacity(0.12), in: .capsule)
+                .glassEffect(selected ? .regular.tint(accent).interactive() : .regular.interactive(), in: .capsule)
                 .contentShape(.capsule)
         }
         .buttonStyle(.plain)
