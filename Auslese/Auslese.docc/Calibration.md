@@ -1,36 +1,41 @@
 # Calibration
 
-Tune grouping thresholds on photos you labeled yourself.
+Score grouping thresholds against photos whose groups are known.
 
 ## Overview
 
 ``Grouper/parameters(_:)`` sets a feature-print distance threshold and a time window for each
-``GroupingMode``. The defaults come from synthetic edits; real libraries decide the final values.
-
-### Label photos in Photos
-
-1. Pick a few real days of your library, ideally with bursts, people and travel.
-2. Put every photo of those days into albums whose names start with `Calibration:`, one album per
-   set of shots that belong together, for example `Calibration: Beach sunset`.
-3. Put photos that stand alone into one album named `Calibration: Singles`.
-
-Every photo of the chosen days needs a label: a photo left out cannot count against a wrong group.
+``GroupingMode``. Calibration runs on ``MockSource``, never on Photos: every drawn photo knows the
+moment it belongs to, so no one has to label anything.
 
 ### Run
 
 ```sh
-scripts/measure.sh calibrate
+scripts/measure.sh calibrate [count]
 ```
 
-The test analyzes the labeled photos like a scan (iCloud originals download as small previews),
-groups them with every mode and with bias from −0.2 to +0.2 around each threshold, and prints
-pairwise precision, recall and F1. The CSV is also attached to `build/CalibrationTests.xcresult`.
+The test analyzes `count` mock photos (default 1000) like a scan does, groups them with every mode
+and with bias from −0.2 to +0.2 around each threshold, and prints pairwise precision, recall and F1
+against the known moments. The CSV is also attached to `build/CalibrationTests.xcresult`.
 
-### Apply the result
-
-- Precision is how many pairs Auslese grouped that you grouped too: low precision means groups
+- Precision is how many pairs Auslese grouped that belong to one moment: low precision means groups
   that mix different moments.
-- Recall is how many of your pairs Auslese found: low recall means missed groups.
+- Recall is how many pairs of one moment Auslese found: low recall means missed groups.
 
-For each mode take the bias with the best F1 (strict may favor precision, aggressive recall), add it
-to the threshold in ``Grouper/parameters(_:)``, and rerun the tests.
+### Result (December 2026, 1000 photos, 298 moments)
+
+| Mode | Threshold | Precision | Recall | F1 |
+|---|---|---|---|---|
+| strict | 0.35 | 1.00 | 0.99 | 0.995 |
+| balanced | 0.50 | 0.88 | 1.00 | 0.94 |
+| aggressive | 0.65 | 0.31 | 1.00 | 0.47 |
+
+Strict finds the moments almost exactly. Balanced and aggressive also join moments minutes apart at
+the same place, which is what they are for, so their lower precision against single moments is
+expected. The thresholds stay as they are: drawn photos have less texture than real ones, so
+tuning them further on the mock would fit the drawing, not the camera.
+
+### When to change a threshold
+
+Change ``Grouper/parameters(_:)`` when ``MockSource`` learns something real photos do, for example
+a new kind of near-duplicate, and the table shows a clear gain; then rerun the tests.

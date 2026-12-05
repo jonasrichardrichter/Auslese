@@ -48,27 +48,30 @@ final class AppModel {
 
     // MARK: Settings
 
-    var grouping = GroupingMode(rawValue: UserDefaults.standard.string(forKey: "grouping") ?? "") ?? .balanced {
+    /// On a mock library (`-AusleseMock`), settings live apart so trying things never changes the real ones.
+    static let defaults = MockSource.launchCount > 0 ? UserDefaults(suiteName: "eu.jonasrichter.auslese.mock")! : .standard
+
+    var grouping = GroupingMode(rawValue: AppModel.defaults.string(forKey: "grouping") ?? "") ?? .balanced {
         didSet {
-            UserDefaults.standard.set(grouping.rawValue, forKey: "grouping")
+            AppModel.defaults.set(grouping.rawValue, forKey: "grouping")
             regroup()
         }
     }
-    var keepSuggestion = KeepSuggestion(rawValue: UserDefaults.standard.string(forKey: "keepSuggestion") ?? "") ?? .best {
+    var keepSuggestion = KeepSuggestion(rawValue: AppModel.defaults.string(forKey: "keepSuggestion") ?? "") ?? .best {
         didSet {
-            UserDefaults.standard.set(keepSuggestion.rawValue, forKey: "keepSuggestion")
+            AppModel.defaults.set(keepSuggestion.rawValue, forKey: "keepSuggestion")
             loadSizes()
         }
     }
-    var protectFavorites = UserDefaults.standard.object(forKey: "protectFavorites") as? Bool ?? true {
+    var protectFavorites = AppModel.defaults.object(forKey: "protectFavorites") as? Bool ?? true {
         didSet {
-            UserDefaults.standard.set(protectFavorites, forKey: "protectFavorites")
+            AppModel.defaults.set(protectFavorites, forKey: "protectFavorites")
             loadSizes()
         }
     }
     /// The user's say in ranking, per signal; learning builds on top. Stored by signal name.
     var priorities: [Signal: Priority] = {
-        let stored = UserDefaults.standard.dictionary(forKey: "priorities") as? [String: Int] ?? [:]
+        let stored = AppModel.defaults.dictionary(forKey: "priorities") as? [String: Int] ?? [:]
         return Dictionary(
             uniqueKeysWithValues: Signal.allCases.compactMap { signal in
                 stored["\(signal)"].flatMap(Priority.init).map { (signal, $0) }
@@ -76,49 +79,49 @@ final class AppModel {
     }()
     {
         didSet {
-            UserDefaults.standard.set(Dictionary(uniqueKeysWithValues: priorities.map { ("\($0.key)", $0.value.rawValue) }), forKey: "priorities")
+            AppModel.defaults.set(Dictionary(uniqueKeysWithValues: priorities.map { ("\($0.key)", $0.value.rawValue) }), forKey: "priorities")
             regroup()
         }
     }
-    var skipScreenshots = UserDefaults.standard.bool(forKey: "skipScreenshots") {
+    var skipScreenshots = AppModel.defaults.bool(forKey: "skipScreenshots") {
         didSet {
-            UserDefaults.standard.set(skipScreenshots, forKey: "skipScreenshots")
+            AppModel.defaults.set(skipScreenshots, forKey: "skipScreenshots")
             scheduleRescan()
         }
     }
-    var downloadForAnalysis = UserDefaults.standard.object(forKey: "downloadForAnalysis") as? Bool ?? true {
-        didSet { UserDefaults.standard.set(downloadForAnalysis, forKey: "downloadForAnalysis") }
+    var downloadForAnalysis = AppModel.defaults.object(forKey: "downloadForAnalysis") as? Bool ?? true {
+        didSet { AppModel.defaults.set(downloadForAnalysis, forKey: "downloadForAnalysis") }
     }
     // The last scan selection is remembered so later launches go straight to review.
-    var collectionID = UserDefaults.standard.string(forKey: "collectionID") {
+    var collectionID = AppModel.defaults.string(forKey: "collectionID") {
         didSet {
-            UserDefaults.standard.set(collectionID, forKey: "collectionID")
+            AppModel.defaults.set(collectionID, forKey: "collectionID")
             scheduleRescan()
         }
     }
-    var dateRange = DateRange(rawValue: UserDefaults.standard.string(forKey: "dateRange") ?? "") ?? .any {
+    var dateRange = DateRange(rawValue: AppModel.defaults.string(forKey: "dateRange") ?? "") ?? .any {
         didSet {
-            UserDefaults.standard.set(dateRange.rawValue, forKey: "dateRange")
+            AppModel.defaults.set(dateRange.rawValue, forKey: "dateRange")
             scheduleRescan()
         }
     }
     var customStart =
-        UserDefaults.standard.object(forKey: "customStart") as? Date
+        AppModel.defaults.object(forKey: "customStart") as? Date
         ?? Calendar.current.date(byAdding: .month, value: -1, to: .now) ?? .now
     {
         didSet {
-            UserDefaults.standard.set(customStart, forKey: "customStart")
+            AppModel.defaults.set(customStart, forKey: "customStart")
             scheduleRescan()
         }
     }
-    var customEnd = UserDefaults.standard.object(forKey: "customEnd") as? Date ?? .now {
+    var customEnd = AppModel.defaults.object(forKey: "customEnd") as? Date ?? .now {
         didSet {
-            UserDefaults.standard.set(customEnd, forKey: "customEnd")
+            AppModel.defaults.set(customEnd, forKey: "customEnd")
             scheduleRescan()
         }
     }
-    var hasCompletedOnboarding = UserDefaults.standard.bool(forKey: "hasCompletedOnboarding") {
-        didSet { UserDefaults.standard.set(hasCompletedOnboarding, forKey: "hasCompletedOnboarding") }
+    var hasCompletedOnboarding = AppModel.defaults.bool(forKey: "hasCompletedOnboarding") {
+        didSet { AppModel.defaults.set(hasCompletedOnboarding, forKey: "hasCompletedOnboarding") }
     }
 
     // MARK: State
@@ -144,7 +147,7 @@ final class AppModel {
     var celebration: CleanupSummary?
     /// True while the library is read or analyzed; the empty state waits for it.
     /// Starts true after onboarding because launch immediately loads the library.
-    private(set) var isUpdating = UserDefaults.standard.bool(forKey: "hasCompletedOnboarding")
+    private(set) var isUpdating = AppModel.defaults.bool(forKey: "hasCompletedOnboarding")
 
     @ObservationIgnored let undoManager = UndoManager()
     @ObservationIgnored let source: any PhotoSource
@@ -165,6 +168,7 @@ final class AppModel {
 
     init(source: any PhotoSource = PhotosLibrarySource()) {
         self.source = source
+        if source is MockSource { access = .authorized }
     }
 
     var hasAccess: Bool { access == .authorized || access == .limited }
@@ -222,7 +226,10 @@ final class AppModel {
         let info = Bundle.main.infoDictionary
         Log.app.info("Auslese \(info?["CFBundleShortVersionString"] as? String ?? "?") (\(info?["CFBundleVersion"] as? String ?? "?")) started")
         do {
-            let store = try Store.openDefault()
+            // A mock library gets a fresh database per launch, so it never mixes with the real one.
+            let store =
+                try source is MockSource
+                ? Store(directory: .temporaryDirectory.appending(path: "AusleseMock-\(UUID().uuidString)")) : Store.openDefault()
             self.store = store
             decisions = await store.decisions()
             preferences = await store.preferences()
@@ -230,7 +237,7 @@ final class AppModel {
             Log.store.error("Opening the database failed: \(error)")
             errorMessage = String(localized: .errorDatabase) + "\n\(error)"
         }
-        Log.app.info("Photos access: \(access.logName)")
+        Log.app.info(source is MockSource ? "Mock library, Photos untouched" : "Photos access: \(access.logName)")
         guard hasAccess else { return }
         collections = await source.collections()
         if let id = collectionID, !collections.contains(where: { $0.id == id }) { collectionID = nil }
@@ -245,6 +252,7 @@ final class AppModel {
     }
 
     func refreshAccess() {
+        guard !(source is MockSource) else { return }
         let wasAllowed = hasAccess
         access = PHPhotoLibrary.authorizationStatus(for: .readWrite)
         if hasAccess, !wasAllowed {

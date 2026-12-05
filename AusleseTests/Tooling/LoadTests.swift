@@ -100,16 +100,45 @@ struct LoadTests {
     }
 }
 
-/// Fast, seeded, good enough for test data.
-struct SplitMix: RandomNumberGenerator {
-    var seed: UInt64
+/// Scans `MockSource` like the app does: Vision analyzes every drawn photo, the store saves it, then
+/// grouping and ranking run on the real feature prints. Run optimized with `scripts/measure.sh scan [count]`.
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["AUSLESE_SCAN"] != nil))
+struct ScanTests {
+    static let count = Int(ProcessInfo.processInfo.environment["AUSLESE_SCAN"] ?? "") ?? 50_000
 
-    mutating func next() -> UInt64 {
-        seed &+= 0x9E37_79B9_7F4A_7C15
-        var z = seed
-        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
-        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
-        return z ^ (z >> 31)
+    @Test func scanMockLibrary() async throws {
+        let source = MockSource(count: Self.count)
+        let drawing = ContinuousClock.now
+        for asset in source.assets.prefix(100) { _ = MockSource.draw(id: asset.id, width: 1024, height: 768) }
+        print("Drawing a mock photo (not part of a real scan): \((ContinuousClock.now - drawing) / 100)")
+
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try Store(directory: directory)
+        let assets = Dictionary(uniqueKeysWithValues: source.assets.map { ($0.id, $0) })
+        var items: [Grouper.Item] = []
+        var analyses: [String: PhotoAnalysis] = [:]
+        let started = ContinuousClock.now
+        for await event in Pipeline.run(source.assets, source: source, store: store, allowNetwork: false) {
+            guard case .analyzed(let id, let analysis) = event, let asset = assets[id] else { continue }
+            items.append(Grouper.Item(asset: asset, print: analysis.featurePrint, faces: analysis.signals.faceCount))
+            analyses[id] = analysis
+            if items.count.isMultiple(of: 5000) { report("Analyzed \(items.count)", ContinuousClock.now - started) }
+        }
+        let elapsed = ContinuousClock.now - started
+        report("Scan \(items.count) of \(Self.count) photos, \(elapsed / max(items.count, 1)) each", elapsed)
+        #expect(items.count == Self.count)
+
+        for mode in GroupingMode.allCases {
+            let clusters = measure("Group (\(mode))") { Grouper.cluster(items, mode: mode) }
+            let weights = Preferences().weights
+            _ = measure("Rank \(clusters.count) groups") {
+                clusters.map { cluster in
+                    Ranker.rank(cluster.ids.map { (asset: assets[$0]!, signals: analyses[$0]!.signals) }, weights: weights)
+                }
+            }
+        }
+        _ = await measureAsync("Load all analyses (each launch)") { await store.analyses() }
     }
 }
 

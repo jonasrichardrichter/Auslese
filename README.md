@@ -62,10 +62,14 @@ xcodebuild test -scheme Auslese -destination 'platform=macOS'
 | Script | What it does |
 |---|---|
 | `scripts/lint.sh [--fix]` | swift-format (from the toolchain) and SwiftLint, if installed |
-| `scripts/measure.sh load [count]` | times grouping, ranking and the store on a synthetic library (default 50 000 photos) |
-| `scripts/measure.sh calibrate` | scores grouping against albums named "Calibration: …" in Photos |
-| `scripts/profile.sh scan\|hitches\|swiftui` | records Auslese with Instruments and summarizes signposts and hangs |
-| `scripts/screenshots.sh` | walks through App Store screenshots in every language |
+| `scripts/measure.sh load [count]` | times grouping, ranking and the store on synthetic feature prints (default 50 000) |
+| `scripts/measure.sh scan [count]` | analyzes, groups and ranks the drawn mock library (default 50 000 photos) |
+| `scripts/measure.sh calibrate [count]` | scores grouping against the mock library's known moments |
+| `scripts/profile.sh scan\|hitches\|swiftui` | records Auslese on the mock library with Instruments, summarizes signposts and hangs |
+| `scripts/screenshots.sh` | walks through App Store screenshots in every language, on the mock library |
+
+None of them touches your Photos library: they run on `MockSource`, drawn photos whose groups are
+known. To try the app on it yourself, launch it with `-AusleseMock 2000`.
 
 ## Documentation
 

@@ -5,13 +5,16 @@ Measure scan time, memory and frame rate, and know the numbers to beat.
 ## Overview
 
 Auslese targets 120 fps in every animation and no visible delay in daily use, on libraries of
-50 000 photos and more. Two tools measure it:
+50 000 photos and more. These tools measure it, all in Release builds and all on ``MockSource``, so
+Photos is never touched:
 
-- `scripts/measure.sh load [count]` builds a synthetic library (768-float feature prints, sessions of
-  one to eight shots) and times grouping, ranking and the store in a Release build.
-- `scripts/profile.sh scan|hitches|swiftui [seconds]` launches a Release build under Instruments and
-  prints a summary. `scan` adds Auslese's signposts and the hang report; `hitches` records Animation
-  Hitches while you review; `swiftui` shows which views update.
+- `scripts/measure.sh scan [count]` analyzes a drawn library with Vision, saves it like a scan does,
+  then groups and ranks it.
+- `scripts/measure.sh load [count]` skips Vision: random 768-float feature prints in sessions of one
+  to eight shots, to time grouping, ranking and the store quickly.
+- `scripts/profile.sh scan|hitches|swiftui [seconds] [photos]` launches the app on the mock library
+  under Instruments and prints a summary. `scan` adds Auslese's signposts and the hang report;
+  `hitches` records Animation Hitches while you review; `swiftui` shows which views update.
 
 ### Signposts
 
@@ -20,7 +23,7 @@ Auslese targets 120 fps in every animation and no visible delay in daily use, on
 | Interval | Covers |
 |---|---|
 | Update | one pass over the library: read, cache lookup, analysis, regrouping |
-| Image | loading one photo from Photos (from disk or iCloud) |
+| Image | loading one photo from its source (Photos from disk or iCloud; the mock draws it) |
 | Analyze | Vision analysis of one photo |
 | Group | clustering all analyzed photos |
 | Rank | ranking every group |
@@ -29,7 +32,24 @@ During a scan, groups are rebuilt every three seconds, so Group plus Rank must s
 
 ### Baseline
 
-Synthetic, 50 000 photos, Release build on a MacBook Air with M1 (December 2026):
+50 000 photos, Release build on a MacBook Air with M1 (December 2026).
+
+`scripts/measure.sh scan`, drawn photos analyzed by Vision:
+
+| Step | Time |
+|---|---|
+| First scan, four photos at a time | 14.5 min (17.5 ms per photo) |
+| Group (strict, balanced, aggressive) | 72–144 ms |
+| Rank all groups (4 700–11 300, by mode) | 0.29–0.32 s |
+| Load all analyses at launch | 1.4 s |
+
+The first half ran at 14 ms per photo, the second at 21 ms: the fanless Air slows down under
+sustained load. Drawing a photo takes 5.4 ms of that; a real library instead decodes a JPEG or HEIC
+from disk, or a small preview from iCloud. Memory peaked at 1 GB early in the scan and stayed there.
+Grouping and ranking run off the main actor, so regrouping every three seconds during a scan costs
+the interface nothing but the update of the group list.
+
+`scripts/measure.sh load`, random feature prints:
 
 | Step | Time |
 |---|---|
@@ -40,8 +60,7 @@ Synthetic, 50 000 photos, Release build on a MacBook Air with M1 (December 2026)
 | Read analyzed IDs for pruning | 0.4 s |
 
 Feature prints take 147 MB in memory; the cache store takes 217 MB on disk; the test process peaked
-at 660 MB. Real scan time is dominated by Image and Analyze; measure it with `scripts/profile.sh scan`
-on a real library, starting from an empty cache.
+at 660 MB.
 
 ### Reading a hitches trace
 

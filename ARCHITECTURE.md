@@ -15,7 +15,8 @@ Auslese/
     Layout/        Mosaic (photo layout math)
     Persistence/   Store (SwiftData)
     Logging/       Log (OSLog + rolling file)
-  PhotoSources/    PhotoKit adapter (Apple Photos incl. iCloud); PreviewSource for previews
+  PhotoSources/    PhotoKit adapter (Apple Photos incl. iCloud); PreviewSource for previews;
+                   MockSource, a drawn library with known groups for tools and screenshots
   UI/              SwiftUI views (macOS), one folder per feature
     Onboarding/  Review/  Confirm/  Settings/
     Components/    shared views, styles and labels
@@ -61,6 +62,11 @@ new or edited photos and drops removed ones without disturbing the review.
 
 `Availability` (`local`, `iCloud`, `downloading(p)`, `failed`) is tracked per photo in the app
 and shown as a quiet badge only when it is not local.
+
+`MockSource` draws a library of any size: sessions at one place, moments with their own subjects,
+shots with a little shake, light and blur, so every photo's moment is known. `-AusleseMock <count>`
+runs the app on it with a separate `UserDefaults` suite (`AppModel.defaults`) and a fresh database
+per launch; measuring, calibration, profiling and screenshots all use it and never touch Photos.
 
 A camera-import source later implements the same protocol (scope = a mounted device, `remove`
 = "don't import"), and the scan → group → rank → review pipeline stays unchanged.
@@ -136,9 +142,10 @@ around and resolves it with `String(localized:)` only where a `String` is needed
 ## Measuring
 
 `Log.signposter` marks Update, Image, Analyze, Group and Rank as Points of Interest intervals, so
-`scripts/profile.sh` shows where a scan spends its time. `scripts/measure.sh load` times grouping,
-ranking and the store on a synthetic library; `scripts/measure.sh calibrate` scores grouping against
-albums labeled in Photos. The DocC articles explain both and record the current baseline.
+`scripts/profile.sh` shows where a scan of the mock library spends its time. `scripts/measure.sh`
+times grouping, ranking and the store on synthetic feature prints (`load`), a full scan of the mock
+library (`scan`), and scores grouping against its known moments (`calibrate`). The DocC articles
+explain them and record the current baseline.
 
 ## Future steps (not built)
 

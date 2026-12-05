@@ -1,6 +1,7 @@
 #!/bin/sh
 # Walks through App Store screenshots in every language. Only you can set up each screen, so this asks.
-# Before: in Photos, make an album with photos you may publish; in Auslese pick it under Settings → Scanning.
+# Auslese runs on the drawn mock library, so no real photo shows up and Photos stays untouched.
+# Every launch starts at onboarding; finish it to reach review.
 # Usage: scripts/screenshots.sh [languages...]   (default: en de fr es)
 # Output: Screenshots/<language>/NN.png at 2880×1800, the window on Auslese's indigo.
 # macOS asks once to allow screen recording for your terminal.
@@ -46,7 +47,7 @@ for language in $languages; do
     mkdir -p "Screenshots/$language"
     osascript -e 'quit app "Auslese"' 2>/dev/null || true
     sleep 1
-    open -n "$app" --args -AppleLanguages "($language)" -AusleseScreenshots YES
+    open -n "$app" --args -AppleLanguages "($language)" -AusleseScreenshots YES -AusleseMock 600 -hasCompletedOnboarding NO
     number=$(find "Screenshots/$language" -name '*.png' | wc -l | tr -d ' ')
     while true; do
         printf "[%s] Set up the screen, then Return to capture; n for the next language: " "$language"

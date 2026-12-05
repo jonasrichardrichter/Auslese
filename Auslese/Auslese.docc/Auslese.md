@@ -20,6 +20,7 @@ conventions every change follows. The articles here cover measuring and tuning.
 - ``PhotoSource``
 - ``PhotosLibrarySource``
 - ``PreviewSource``
+- ``MockSource``
 
 ### Analysis
 

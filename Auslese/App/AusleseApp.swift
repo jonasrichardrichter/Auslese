@@ -11,7 +11,7 @@ import SwiftUI
 
 @main
 struct AusleseApp: App {
-    @State private var model = AppModel()
+    @State private var model = MockSource.launchCount > 0 ? AppModel(source: MockSource(count: MockSource.launchCount)) : AppModel()
 
     var body: some Scene {
         Window(.appName, id: "main") {
@@ -26,7 +26,7 @@ struct AusleseApp: App {
         .defaultSize(
             WindowSize.screenshots
                 ? WindowSize.screenshot
-                : UserDefaults.standard.bool(forKey: "hasCompletedOnboarding") ? WindowSize.app : WindowSize.onboarding
+                : AppModel.defaults.bool(forKey: "hasCompletedOnboarding") ? WindowSize.app : WindowSize.onboarding
         )
         .restorationBehavior(WindowSize.screenshots ? .disabled : .automatic)
         .commands { ReviewCommands(model: model) }

@@ -12,40 +12,29 @@ import Testing
 
 @testable import Auslese
 
-/// Scores grouping against groups a person labeled in Photos. Run with `scripts/measure.sh calibrate`.
+/// Scores grouping against `MockSource`'s known moments, never Photos. Run with `scripts/measure.sh calibrate [count]`.
 ///
-/// Labeling: put every photo of a few real days into albums whose names start with "Calibration:",
-/// one album per set of shots that belong together, and an album "Calibration: Singles" for photos
-/// that stand alone. The test analyzes them like a scan does, groups them with every mode and a range
-/// of thresholds, and prints pairwise precision, recall and F1, so thresholds can be tuned on real data.
+/// The test analyzes the mock photos like a scan does, groups them with every mode and a range of
+/// thresholds, and prints pairwise precision, recall and F1 against the moments they were drawn from.
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["AUSLESE_CALIBRATE"] != nil))
 struct CalibrationTests {
-    static let prefix = "Calibration:"
-    static let singles = "Calibration: Singles"
+    static let count = Int(ProcessInfo.processInfo.environment["AUSLESE_CALIBRATE"] ?? "") ?? 1000
 
-    @Test func groupingAgainstLabeledAlbums() async throws {
-        try #require(PhotosLibrarySource.isAuthorized, "Allow Auslese to access Photos first")
-        let source = PhotosLibrarySource()
-        var label: [String: String] = [:]  // photo -> album; singles get their own label
-        var assets: [String: PhotoAsset] = [:]
-        for album in await source.collections() where !album.isSmart && album.title.hasPrefix(Self.prefix) {
-            for asset in await source.assets(in: ScanScope(collectionID: album.id)) {
-                label[asset.id] = album.title == Self.singles ? asset.id : album.title
-                assets[asset.id] = asset
-            }
-        }
-        try #require(assets.count > 1, "No photos in albums named \"\(Self.prefix) …\"")
+    @Test func groupingAgainstKnownMoments() async throws {
+        let source = MockSource(count: Self.count)
+        let assets = Dictionary(uniqueKeysWithValues: source.assets.map { ($0.id, $0) })
+        let label = assets.mapValues { MockSource.moment(of: $0.id) }
 
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = try Store(directory: directory)
         var items: [Grouper.Item] = []
-        for await event in Pipeline.run(Array(assets.values), source: source, store: store, allowNetwork: true) {
+        for await event in Pipeline.run(source.assets, source: source, store: store, allowNetwork: true) {
             if case .analyzed(let id, let analysis) = event, let asset = assets[id] {
                 items.append(Grouper.Item(asset: asset, print: analysis.featurePrint, faces: analysis.signals.faceCount))
             }
         }
-        print("Calibration: \(items.count) of \(assets.count) photos analyzed, \(Set(label.values).count) labeled groups")
+        print("Calibration: \(items.count) of \(assets.count) mock photos analyzed, \(Set(label.values).count) moments")
 
         var rows = ["mode,bias,threshold,precision,recall,f1"]
         for mode in GroupingMode.allCases {

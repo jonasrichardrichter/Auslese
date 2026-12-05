@@ -1,8 +1,10 @@
 #!/bin/sh
 # Runs the measurement suites that stay off in normal test runs, optimized (Release).
 # Usage:
-#   scripts/measure.sh load [count]   group, rank and store a synthetic library (default 50000 photos)
-#   scripts/measure.sh calibrate      score grouping against "Calibration: …" albums in Photos
+#   scripts/measure.sh load [count]       group, rank and store synthetic feature prints (default 50000 photos)
+#   scripts/measure.sh scan [count]       analyze, group and rank the drawn mock library (default 50000 photos)
+#   scripts/measure.sh calibrate [count]  score grouping against the mock library's known moments (default 1000)
+# None of them touches Photos.
 # Results print to the terminal; calibration also attaches calibration.csv to the .xcresult in build/.
 set -e
 cd "$(dirname "$0")/.."
@@ -12,12 +14,16 @@ load)
     export TEST_RUNNER_AUSLESE_LOAD="${2:-50000}"
     suite=LoadTests
     ;;
+scan)
+    export TEST_RUNNER_AUSLESE_SCAN="${2:-50000}"
+    suite=ScanTests
+    ;;
 calibrate)
-    export TEST_RUNNER_AUSLESE_CALIBRATE=1
+    export TEST_RUNNER_AUSLESE_CALIBRATE="${2:-1000}"
     suite=CalibrationTests
     ;;
 *)
-    sed -n '2,6p' "$0"
+    sed -n '2,8p' "$0"
     exit 1
     ;;
 esac
@@ -27,4 +33,4 @@ xcodebuild test -scheme Auslese -destination 'platform=macOS' -configuration Rel
     -derivedDataPath build/DerivedData -resultBundlePath "build/$suite.xcresult" \
     -only-testing:"AusleseTests/$suite" 2>&1 |
     grep -vE '^(\s|/|Command|Build|Compiling|Ld |Copy|Process|Sign|Touch|Write|Generate|Validate|Register|Ext|Swift|Emit|note:|Testing started|Test Suite|Prepare|ProcessInfo|RegisterExec|\*\* )' |
-    grep -vE '^$|CoreData: debug|IDETestOperationsObserverDebug|^Test session results'
+    grep -vE '^$|CoreData: debug|IDETestOperationsObserverDebug|^Test session results|\[e5rt\]'
