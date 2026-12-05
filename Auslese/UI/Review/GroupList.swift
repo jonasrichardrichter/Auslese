@@ -14,9 +14,29 @@ struct GroupList: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        @Bindable var model = model
+        let groups = model.visibleGroups
         ScrollViewReader { proxy in
             List(selection: Binding(get: { model.selection }, set: { model.select($0) })) {
-                ForEach(model.groups) { GroupRow(group: $0) }
+                ForEach(groups) { GroupRow(group: $0) }
+            }
+            .animation(reduceMotion ? nil : .snappy, value: groups.map(\.id))
+            .overlay {
+                if groups.isEmpty, !model.groups.isEmpty {
+                    ContentUnavailableView(
+                        model.groupFilter == .closeCalls ? .groupFilterNoCloseCalls : .groupFilterNothingLeft,
+                        systemImage: model.groupFilter == .closeCalls ? "scale.3d" : "checkmark.circle")
+                }
+            }
+            .safeAreaBar(edge: .top) {
+                Picker(.groupFilterLabel, selection: $model.groupFilter) {
+                    ForEach(AppModel.GroupFilter.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .help(.groupFilterHelp)
+                .padding(.horizontal, 10)
+                .padding(.bottom, 6)
             }
             .safeAreaInset(edge: .bottom, spacing: 0) { ScanStatus() }
             // Keyboard moves the selection from the detail; scroll just enough to keep it in view.

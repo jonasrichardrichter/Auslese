@@ -82,6 +82,16 @@ extension AppModel.DateRange {
     }
 }
 
+extension AppModel.GroupFilter {
+    var title: LocalizedStringResource {
+        switch self {
+        case .all: .groupFilterAll
+        case .unreviewed: .groupFilterUnreviewed
+        case .closeCalls: .groupFilterCloseCalls
+        }
+    }
+}
+
 extension GroupKind {
     var title: LocalizedStringResource {
         switch self {

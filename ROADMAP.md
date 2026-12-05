@@ -43,7 +43,7 @@ calm native UI, keyboard first.
 ### Smarter review
 
 - [ ] Synchronized zoom and pan in compare
-- [ ] "Hide reviewed groups" filter and a "Needs a look" view for close calls
+- [x] "Hide reviewed groups" filter and a "Needs a look" view for close calls
 - [ ] Global near-duplicate pass across the whole timeline (re-imported or exported copies)
 - [ ] Per-person preferences: learn which faces matter most to you
 - [ ] Explain learned ranking in place ("Ranked first because you usually prefer open eyes")

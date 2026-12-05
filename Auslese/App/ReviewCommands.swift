@@ -36,6 +36,11 @@ struct ReviewCommands: Commands {
             Button(.menuGrid) { model.layout = .grid }.keyboardShortcut("1")
             Button(.menuCompare) { model.layout = .compare }.keyboardShortcut("2")
             Divider()
+            Picker(.groupFilterLabel, selection: Bindable(model).groupFilter) {
+                ForEach(AppModel.GroupFilter.allCases) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.inline)
+            Divider()
         }
 
         CommandMenu(.menuReview) {

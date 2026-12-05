@@ -27,6 +27,12 @@ final class AppModel {
         var id: Self { self }
     }
 
+    /// Which groups the sidebar lists: all, the ones not reviewed yet, or the close calls among those.
+    enum GroupFilter: String, CaseIterable, Identifiable {
+        case all, unreviewed, closeCalls
+        var id: Self { self }
+    }
+
     /// What a finished cleanup achieved, for the celebration.
     struct CleanupSummary: Equatable {
         let deleted: Int
@@ -114,6 +120,12 @@ final class AppModel {
             scheduleRescan()
         }
     }
+    var groupFilter = GroupFilter(rawValue: AppModel.defaults.string(forKey: "groupFilter") ?? "") ?? .all {
+        didSet {
+            AppModel.defaults.set(groupFilter.rawValue, forKey: "groupFilter")
+            if let group = currentGroup, !isVisible(group) { select(visibleGroups.first?.id ?? group.id) }
+        }
+    }
     var hasCompletedOnboarding = AppModel.defaults.bool(forKey: "hasCompletedOnboarding") {
         didSet { AppModel.defaults.set(hasCompletedOnboarding, forKey: "hasCompletedOnboarding") }
     }
@@ -172,6 +184,16 @@ final class AppModel {
     }
     var canReview: Bool { screen == .review && !confirming && celebration == nil && currentGroup != nil }
     var currentGroup: PhotoGroup? { groups.first { $0.id == selection } }
+    /// The groups the sidebar shows under `groupFilter`, in the same order as `groups`.
+    var visibleGroups: [PhotoGroup] { groupFilter == .all ? groups : groups.filter(isVisible) }
+
+    func isVisible(_ group: PhotoGroup) -> Bool {
+        switch groupFilter {
+        case .all: true
+        case .unreviewed: !isDone(group)
+        case .closeCalls: !isDone(group) && group.isCloseCall
+        }
+    }
 
     var scope: ScanScope {
         let calendar = Calendar.current
@@ -476,7 +498,7 @@ final class AppModel {
     /// Groups are rebuilt while scanning; keep the user on the photo they were looking at.
     private func repairSelection() {
         if currentGroup == nil {
-            selection = (groups.first { $0.photos.contains { $0.id == focusedPhoto } } ?? groups.first)?.id
+            selection = (groups.first { $0.photos.contains { $0.id == focusedPhoto } } ?? visibleGroups.first ?? groups.first)?.id
         }
         if let group = currentGroup, !group.photos.contains(where: { $0.id == focusedPhoto }) {
             focusedPhoto = group.photos.first?.id
@@ -563,7 +585,7 @@ final class AppModel {
         }
         write(changes)
         let rest = groups.drop { $0.id != group.id }.dropFirst() + groups.prefix { $0.id != group.id }
-        if let next = rest.first(where: { !isDone($0) }) { select(next.id) }
+        if let next = rest.first(where: { !isDone($0) && isVisible($0) }) { select(next.id) }
     }
 
     /// Back to the suggestion; forgets choices that weren't applied yet.
@@ -653,7 +675,9 @@ final class AppModel {
         }
         undoManager.setActionName(name)
     }
+}
 
+extension AppModel {
     // MARK: Navigation
 
     func select(_ id: String?) {
@@ -662,9 +686,16 @@ final class AppModel {
     }
 
     func moveGroup(_ delta: Int) {
-        guard !groups.isEmpty else { return }
-        let index = groups.firstIndex { $0.id == selection } ?? 0
-        select(groups[min(max(0, index + delta), groups.count - 1)].id)
+        let visible = visibleGroups
+        guard !visible.isEmpty else { return }
+        if let index = visible.firstIndex(where: { $0.id == selection }) {
+            select(visible[min(max(0, index + delta), visible.count - 1)].id)
+        } else {
+            // The filter hides the current group (it was just marked done): step to its nearest visible neighbor.
+            let index = groups.firstIndex { $0.id == selection } ?? 0
+            let neighbor = delta > 0 ? groups[index...].first(where: isVisible) : groups[...index].last(where: isVisible)
+            select((neighbor ?? visible[0]).id)
+        }
     }
 
     func movePhoto(_ delta: Int) {

@@ -75,6 +75,9 @@ nonisolated struct PhotoGroup: Sendable, Identifiable {
     let kind: GroupKind
     let date: Date?
     let photos: [RankedPhoto]  // best first
+
+    /// The runner-up is nearly as good as the best: the suggestion is unsure and worth a look.
+    var isCloseCall: Bool { photos.count > 1 && photos[1].standing != .weaker }
 }
 
 nonisolated struct Decision: Sendable, Equatable {
