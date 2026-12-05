@@ -1,0 +1,151 @@
+//
+//  ScanConfigurationForm.swift
+//  Auslese
+//
+//  Created by Jonas Richard Richter on 05.12.26.
+//  Copyright © 2026 Jonas Richard Richter.
+//  SPDX-License-Identifier: GPL-3.0-or-later
+//
+
+import SwiftUI
+
+/// What Auslese scans: album, time range and grouping. Used as the last onboarding step (on the
+/// vivid gradient) and in Settings. Changes apply on their own; scanning runs continuously.
+struct ScanConfigurationForm: View {
+    /// Selection color: white on the onboarding gradient, brand indigo elsewhere.
+    var accent = Color.brand
+    var collapsedCount = 7
+
+    @Environment(AppModel.self) private var model
+    @State private var showAllCollections = false
+
+    var body: some View {
+        @Bindable var model = model
+        VStack(alignment: .leading, spacing: 26) {
+            section("Photos", systemImage: "photo.on.rectangle") {
+                let visible = showAllCollections ? model.collections : Array(model.collections.prefix(collapsedCount))
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 10)], spacing: 10) {
+                    ChoiceCard(title: "All Photos", subtitle: "Your whole library", symbol: "photo.on.rectangle.angled",
+                               selected: model.collectionID == nil, accent: accent) { model.collectionID = nil }
+                    ForEach(visible) { collection in
+                        ChoiceCard(title: collection.title, subtitle: "\(collection.count.formatted()) photos",
+                                   symbol: collection.symbol, selected: model.collectionID == collection.id, accent: accent) {
+                            model.collectionID = collection.id
+                        }
+                    }
+                }
+                if model.collections.count > collapsedCount {
+                    Button(showAllCollections ? "Show Fewer" : "Show All \(model.collections.count) Albums") {
+                        withAnimation(.snappy) { showAllCollections.toggle() }
+                    }
+                    .buttonStyle(.glass)
+                    .tint(nil)
+                    .controlSize(.small)
+                }
+            }
+
+            section("Time", systemImage: "calendar") {
+                HStack(spacing: 8) {
+                    ForEach(AppModel.DateRange.allCases) { range in
+                        Chip(title: range.title, selected: model.dateRange == range, accent: accent) {
+                            withAnimation(.snappy) { model.dateRange = range }
+                        }
+                    }
+                }
+                if model.dateRange == .custom {
+                    HStack(spacing: 10) {
+                        DatePicker("From", selection: $model.customStart, displayedComponents: .date)
+                        DatePicker("To", selection: $model.customEnd, in: model.customStart..., displayedComponents: .date)
+                    }
+                    .datePickerStyle(.field)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+                }
+            }
+
+            section("Grouping", systemImage: "square.stack.3d.up") {
+                HStack(spacing: 10) {
+                    ForEach(GroupingMode.allCases) { mode in
+                        ChoiceCard(title: mode.title, subtitle: mode.detail, symbol: mode.symbol,
+                                   selected: model.grouping == mode, accent: accent, minHeight: 84) { model.grouping = mode }
+                    }
+                }
+            }
+        }
+    }
+
+    private func section(_ title: String, systemImage: String, @ViewBuilder content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label(title, systemImage: systemImage)
+                .font(.headline.width(.expanded))
+                .foregroundStyle(accent)
+            content()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// A selectable card: icon, title, detail and a check when chosen.
+private struct ChoiceCard: View {
+    let title: String
+    let subtitle: String
+    let symbol: String
+    let selected: Bool
+    var accent = Color.brand
+    var minHeight: CGFloat = 60
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: symbol)
+                    .font(.title3)
+                    .foregroundStyle(selected ? accent : .secondary)
+                    .frame(width: 26)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.headline).lineLimit(1)
+                    Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(selected ? accent : Color.secondary.opacity(0.4))
+                    .contentTransition(.symbolEffect(.replace))
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .topLeading)
+            .background(selected ? accent.opacity(0.12) : Color.secondary.opacity(0.08), in: .rect(cornerRadius: 12))
+            .overlay {
+                RoundedRectangle(cornerRadius: 12)
+                    .strokeBorder(selected ? accent : Color.secondary.opacity(0.25), lineWidth: selected ? 2 : 1)
+            }
+            .contentShape(.rect(cornerRadius: 12))
+        }
+        .buttonStyle(.plain)
+        .animation(.snappy(duration: 0.2), value: selected)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+private struct Chip: View {
+    let title: String
+    let selected: Bool
+    var accent = Color.brand
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.callout.weight(.medium))
+                .padding(.horizontal, 14)
+                .padding(.vertical, 7)
+                .foregroundStyle(selected ? (accent == .white ? Color.black : .white) : .primary)
+                .glassEffect(selected ? .regular.tint(accent).interactive() : .regular.interactive(), in: .capsule)
+                .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+#Preview("Scan configuration", traits: .fixedLayout(width: 640, height: 560)) {
+    ScanConfigurationForm().padding(24).environment(AppModel.preview())
+}

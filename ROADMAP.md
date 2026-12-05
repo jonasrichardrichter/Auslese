@@ -32,7 +32,7 @@ calm native UI, keyboard first.
 - [ ] Vivid "About the App" Screen
 - [ ] Get Design lovely with great useful animations, small interactions for better ux (like hovering over discarded picture to see it in normal color, just after some miliseconds so it is intentional from user)
 - [ ] README.md for public GitHub repo with header and shields
-- [ ] Good, scalable, iOS/Swift-like repo structure and architecture, with Xcode Copyright headers and Previews for every view
+- [x] Good, scalable, iOS/Swift-like repo structure and architecture, with Xcode Copyright headers and Previews for every view
 - [ ] Useful developer documentation
 - [ ] SwiftLint, SwiftFormat (the included in the toolchain)  setup
 - [ ] Get Performance great, 120fps target for all animations, no delays in daily operation

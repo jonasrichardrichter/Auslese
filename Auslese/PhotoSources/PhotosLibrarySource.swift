@@ -1,3 +1,12 @@
+//
+//  PhotosLibrarySource.swift
+//  Auslese
+//
+//  Created by Jonas Richard Richter on 05.12.26.
+//  Copyright © 2026 Jonas Richard Richter.
+//  SPDX-License-Identifier: GPL-3.0-or-later
+//
+
 import AppKit
 import Photos
 

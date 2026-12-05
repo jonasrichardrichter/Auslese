@@ -6,12 +6,25 @@ On-device photo culling for Apple Photos (local + iCloud). macOS 27+. Nothing le
 
 ```
 Auslese/
-  Core/          platform-agnostic: Foundation, CoreGraphics, Vision, Accelerate, SQLite3
-                 no PhotoKit, no AppKit/UIKit — shareable with a future iOS app
-  PhotoSources/  PhotoKit adapter (Apple Photos incl. iCloud). Future: camera import over USB.
-  App/           AppModel (state + flow), menu commands
-  UI/            SwiftUI views (macOS)
+  App/             AusleseApp, AppModel (state + flow), menu commands
+  Core/            platform-agnostic: Foundation, CoreGraphics, Vision, Accelerate
+    Model/         value types and the PhotoSource protocol
+    Analysis/      Analyzer (Vision + Accelerate), Pipeline (bounded concurrency)
+    Grouping/      Grouper (feature-print clustering)
+    Ranking/       Ranker, Preferences (learning)
+    Layout/        Mosaic (photo layout math)
+    Persistence/   Store
+  PhotoSources/    PhotoKit adapter (Apple Photos incl. iCloud); PreviewSource for previews (DEBUG)
+  UI/              SwiftUI views (macOS), one folder per feature
+    Onboarding/  Review/  Confirm/  Settings/
+    Components/    shared views, styles and labels
+  Resources/       asset catalog, app icon
+AusleseTests/      Swift Testing suites, one file per type under test
 ```
+
+No PhotoKit and no AppKit/UIKit in `Core/`, so it can move into a shared package for a future iOS
+app. Every view file ends with `#Preview`s fed by `AppModel.preview()`, which shows `PreviewSource`'s
+synthetic photos without touching Photos or disk.
 
 Dependencies point inward only: `UI → App → Core ← PhotoSources`.
 Core never imports a source; the app hands it `any PhotoSource`.

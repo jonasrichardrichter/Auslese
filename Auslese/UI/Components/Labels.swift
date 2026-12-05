@@ -1,0 +1,130 @@
+//
+//  Labels.swift
+//  Auslese
+//
+//  Created by Jonas Richard Richter on 05.12.26.
+//  Copyright © 2026 Jonas Richard Richter.
+//  SPDX-License-Identifier: GPL-3.0-or-later
+//
+
+import SwiftUI
+
+extension GroupingMode {
+    var title: String {
+        switch self {
+        case .strict: "Strict"
+        case .balanced: "Balanced"
+        case .aggressive: "Aggressive"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .strict: "Near-duplicates and bursts only."
+        case .balanced: "Similar shots of the same moment."
+        case .aggressive: "The same scene over a longer time."
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .strict: "square.on.square"
+        case .balanced: "square.stack"
+        case .aggressive: "square.stack.3d.up"
+        }
+    }
+}
+
+extension AppModel.DateRange {
+    var title: String {
+        switch self {
+        case .any: "Any Time"
+        case .month: "Last 30 Days"
+        case .year: "Last 12 Months"
+        case .custom: "Custom"
+        }
+    }
+}
+
+extension GroupKind {
+    var title: String {
+        switch self {
+        case .burst: "Burst"
+        case .nearDuplicate: "Same shot"
+        case .similar: "Same moment"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .burst: "square.stack.3d.down.right"
+        case .nearDuplicate: "square.on.square"
+        case .similar: "clock"
+        }
+    }
+}
+
+extension PhotoGroup {
+    /// "Burst · 3 photos", as in the onboarding.
+    var summary: String { "\(kind.title) · \(photos.count) photos" }
+}
+
+extension Signal {
+    var symbol: String {
+        switch self {
+        case .sharpness: "camera.aperture"
+        case .faceSharpness: "person.crop.square"
+        case .faceQuality: "face.smiling"
+        case .eyesOpen: "eye"
+        case .exposure: "sun.max"
+        case .aesthetics: "camera.viewfinder"
+        case .lensClean: "drop"
+        case .resolution: "arrow.up.left.and.arrow.down.right"
+        case .favorite: "heart.fill"
+        }
+    }
+}
+
+extension Standing {
+    var symbol: String {
+        switch self {
+        case .best: "star.fill"
+        case .good: "hand.thumbsup.fill"
+        case .weaker: "arrow.down.right"
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .best: .gold
+        case .good: .green
+        case .weaker: .orange
+        }
+    }
+}
+
+extension RankedPhoto {
+    var standingTitle: String {
+        switch standing {
+        case .best: "Best"
+        case .good: "Good"
+        case .weaker: "Weaker"
+        }
+    }
+
+    var explanation: String {
+        reasons.isEmpty ? fallbackReason : reasons.map(\.text).joined(separator: " · ")
+    }
+
+    var fallbackReason: String {
+        switch standing {
+        case .best: "Close call"
+        case .good: "Nearly as good"
+        case .weaker: "Slightly weaker overall"
+        }
+    }
+}
+
+extension Int64 {
+    var fileSize: String { formatted(.byteCount(style: .file)) }
+}

@@ -1,3 +1,12 @@
+//
+//  AppModel.swift
+//  Auslese
+//
+//  Created by Jonas Richard Richter on 05.12.26.
+//  Copyright © 2026 Jonas Richard Richter.
+//  SPDX-License-Identifier: GPL-3.0-or-later
+//
+
 import Photos
 import SwiftUI
 
@@ -81,7 +90,7 @@ final class AppModel {
     private(set) var isUpdating = UserDefaults.standard.bool(forKey: "hasCompletedOnboarding")
 
     @ObservationIgnored let undoManager = UndoManager()
-    @ObservationIgnored let source: any PhotoSource = PhotosLibrarySource()
+    @ObservationIgnored let source: any PhotoSource
     @ObservationIgnored private var store: Store?
     @ObservationIgnored private var assets: [String: PhotoAsset] = [:]
     @ObservationIgnored private var analyses: [String: PhotoAnalysis] = [:]
@@ -94,6 +103,10 @@ final class AppModel {
     @ObservationIgnored private var refreshQueued = false
     @ObservationIgnored private var regroupTask: Task<Void, Never>?
     @ObservationIgnored private var persistence: Task<Void, Never>?
+
+    init(source: any PhotoSource = PhotosLibrarySource()) {
+        self.source = source
+    }
 
     var hasAccess: Bool { access == .authorized || access == .limited }
     var canAskForAccess: Bool { access == .notDetermined }
@@ -542,3 +555,23 @@ final class AppModel {
         regroup()
     }
 }
+
+#if DEBUG
+extension AppModel {
+    /// A model showing `PreviewSource`'s groups, for SwiftUI previews. Never touches Photos or disk.
+    static func preview(staged: Bool = false, empty: Bool = false) -> AppModel {
+        let model = AppModel(source: PreviewSource())
+        model.isUpdating = false
+        guard !empty else { return model }
+        model.assets = Dictionary(uniqueKeysWithValues: PreviewSource.assets.map { ($0.id, $0) })
+        model.groups = PreviewSource.groups
+        model.sizes = Dictionary(uniqueKeysWithValues: PreviewSource.assets.map { ($0.id, 3_400_000) })
+        model.select(PreviewSource.groups.first?.id)
+        if staged {
+            for photo in PreviewSource.groups[0].photos { model.decisions[photo.id] = Decision(keep: photo.standing == .best, committed: false) }
+        }
+        Task { model.collections = await model.source.collections() }
+        return model
+    }
+}
+#endif

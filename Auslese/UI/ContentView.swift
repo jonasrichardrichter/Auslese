@@ -1,3 +1,12 @@
+//
+//  ContentView.swift
+//  Auslese
+//
+//  Created by Jonas Richard Richter on 05.12.26.
+//  Copyright © 2026 Jonas Richard Richter.
+//  SPDX-License-Identifier: GPL-3.0-or-later
+//
+
 import SwiftUI
 
 struct ContentView: View {
@@ -61,5 +70,9 @@ extension NSWindow {
 }
 
 #Preview("Access", traits: .fixedLayout(width: 1000, height: 640)) {
-    AccessView().environment(AppModel())
+    AccessView().environment(AppModel.preview())
+}
+
+#Preview("Content", traits: .fixedLayout(width: 1240, height: 820)) {
+    ContentView().environment(AppModel.preview())
 }

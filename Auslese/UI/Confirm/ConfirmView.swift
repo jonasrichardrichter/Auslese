@@ -1,0 +1,131 @@
+//
+//  ConfirmView.swift
+//  Auslese
+//
+//  Created by Jonas Richard Richter on 05.12.26.
+//  Copyright © 2026 Jonas Richard Richter.
+//  SPDX-License-Identifier: GPL-3.0-or-later
+//
+
+import SwiftUI
+
+/// The only place anything leaves the library: one look at what goes, then Delete.
+/// Click (or arrows + Space/K/D) keeps a photo instead; Return confirms, Escape cancels.
+struct ConfirmView: View {
+    private static let columns = 6
+
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var candidates: [String] = []
+    @State private var cursor = 0
+    @State private var working = false
+    @FocusState private var gridFocused: Bool
+
+    var body: some View {
+        let removing = candidates.filter { model.decisions[$0]?.keep == false }
+        VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(removing.isEmpty ? "Save Your Choices?" : "Delete \(removing.count) \(removing.count == 1 ? "Photo" : "Photos")?")
+                    .font(.title2.weight(.bold).width(.expanded))
+                Text(removing.isEmpty
+                     ? "Nothing will be deleted."
+                     : "They move to Recently Deleted in Photos for 30 days · about \(model.bytes(removing).fileSize)")
+                    .foregroundStyle(.secondary)
+            }
+
+            if !candidates.isEmpty {
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: Self.columns), spacing: 8) {
+                            ForEach(Array(candidates.enumerated()), id: \.element) { index, id in
+                                thumbnail(id, focused: gridFocused && index == cursor)
+                                    .id(id)
+                                    .onTapGesture {
+                                        cursor = index
+                                        model.setStaged(id)
+                                    }
+                            }
+                        }
+                    }
+                    .frame(minHeight: 90, maxHeight: 280)
+                    .onChange(of: cursor) { _, index in
+                        withAnimation { proxy.scrollTo(candidates[index]) }
+                    }
+                }
+                .focusable()
+                .focused($gridFocused)
+                .focusEffectDisabled()
+                .onKeyPress(.leftArrow) { move(-1) }
+                .onKeyPress(.rightArrow) { move(1) }
+                .onKeyPress(.upArrow) { move(-Self.columns) }
+                .onKeyPress(.downArrow) { move(Self.columns) }
+                .onKeyPress(.space) { decide(nil) }
+                .onKeyPress(characters: CharacterSet(charactersIn: "kK")) { _ in decide(true) }
+                .onKeyPress(characters: CharacterSet(charactersIn: "dD")) { _ in decide(false) }
+            }
+
+            HStack {
+                if working { ProgressView().controlSize(.small) }
+                Spacer()
+                Button("Cancel", role: .cancel) { dismiss() }
+                    .buttonStyle(.glass)
+                    .keyboardShortcut(.cancelAction)
+                Button(removing.isEmpty ? "Save" : "Delete", role: removing.isEmpty ? nil : .destructive) {
+                    working = true
+                    Task {
+                        await model.commit()
+                        working = false
+                    }
+                }
+                .keyboardShortcut(.defaultAction)
+                .buttonStyle(.glassProminent)
+                .tint(removing.isEmpty ? Color.brand : .red)
+            }
+            .controlSize(.large)
+            .disabled(working)
+        }
+        .padding(24)
+        .frame(width: 600)
+        .onAppear {
+            candidates = model.pendingRemoval
+            gridFocused = true
+        }
+    }
+
+    /// Photos to delete look normal; one you keep instead fades and shows a check.
+    private func thumbnail(_ id: String, focused: Bool) -> some View {
+        let keep = model.decisions[id]?.keep == true
+        return PhotoImage(id: id, maxPixel: 240, cornerRadius: 6, fill: true)
+            .aspectRatio(1, contentMode: .fit)
+            .opacity(keep ? 0.35 : 1)
+            .overlay(alignment: .bottomTrailing) {
+                if keep {
+                    Image(systemName: "checkmark.circle.fill")
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(.white, Color.brand)
+                        .padding(4)
+                }
+            }
+            .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(Color.brand, lineWidth: focused ? 3 : 0) }
+            .contentShape(.rect)
+            .help(keep ? "Keeping. Click to delete after all." : "Click to keep this photo")
+            .accessibilityLabel(keep ? "Keeping" : "Deleting")
+            .accessibilityAddTraits(.isButton)
+    }
+
+    private func move(_ delta: Int) -> KeyPress.Result {
+        guard !candidates.isEmpty else { return .ignored }
+        cursor = min(max(0, cursor + delta), candidates.count - 1)
+        return .handled
+    }
+
+    private func decide(_ keep: Bool?) -> KeyPress.Result {
+        guard candidates.indices.contains(cursor) else { return .ignored }
+        model.setStaged(candidates[cursor], keep: keep)
+        return .handled
+    }
+}
+
+#Preview("Confirm") {
+    ConfirmView().environment(AppModel.preview(staged: true))
+}
