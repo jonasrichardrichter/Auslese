@@ -85,6 +85,19 @@ nonisolated struct Decision: Sendable, Equatable {
     var committed: Bool
 }
 
+/// One confirmed cleanup: what the celebration shows, and kept for statistics.
+nonisolated struct Cleanup: Sendable, Equatable {
+    var date = Date.now
+    let deleted: Int
+    let bytes: Int64
+    let groups: Int
+    let kept: Int
+    /// Finished groups where the user kept exactly what Auslese suggested.
+    var agreed = 0
+    /// Went to the review album instead of Recently Deleted.
+    var toAlbum = false
+}
+
 nonisolated struct ScanScope: Sendable, Equatable {
     var collectionID: String?
     var start: Date?

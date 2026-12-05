@@ -32,16 +32,18 @@ struct AppModelTests {
         #expect(model.selection == "preview-1")
     }
 
-    @Test func reviewAlbumCommitsWithoutFreeingSpace() async {
+    @Test func reviewAlbumCommitsWithoutFreeingSpace() async throws {
         let model = AppModel.preview(staged: true)
-        let saved = model.removalTarget
-        defer { model.removalTarget = saved }
+        let saved = (model.removalTarget, model.keepSuggestion)
+        defer { (model.removalTarget, model.keepSuggestion) = saved }
 
-        model.removalTarget = .album
+        (model.removalTarget, model.keepSuggestion) = (.album, .best)
         let removal = model.pendingRemoval
         await model.commit()
         #expect(!removal.isEmpty && model.pendingRemoval.isEmpty)
         #expect(removal.allSatisfy { model.decisions[$0] == Decision(keep: false, committed: true) })
-        #expect(model.celebration == AppModel.CleanupSummary(deleted: removal.count, bytes: 0, groups: 1, kept: 1, toAlbum: true))
+        let cleanup = try #require(model.celebration)
+        #expect((cleanup.deleted, cleanup.bytes, cleanup.groups, cleanup.kept) == (removal.count, 0, 1, 1))
+        #expect(cleanup.toAlbum && cleanup.agreed == 1)  // kept just the best, as suggested
     }
 }

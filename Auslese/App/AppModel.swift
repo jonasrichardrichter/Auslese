@@ -39,15 +39,6 @@ final class AppModel {
         var id: Self { self }
     }
 
-    /// What a finished cleanup achieved, for the celebration.
-    struct CleanupSummary: Equatable {
-        let deleted: Int
-        let bytes: Int64
-        let groups: Int
-        let kept: Int
-        var toAlbum = false
-    }
-
     struct ScanProgress: Equatable {
         var total = 0
         var done = 0
@@ -162,7 +153,7 @@ final class AppModel {
     var confirming = false
     var errorMessage: String?
     var exportingLogs = false
-    var celebration: CleanupSummary?
+    var celebration: Cleanup?
     /// True while the library is read or analyzed; the empty state waits for it.
     /// Starts true after onboarding because launch immediately loads the library.
     private(set) var isUpdating = AppModel.defaults.bool(forKey: "hasCompletedOnboarding")
@@ -650,6 +641,7 @@ final class AppModel {
             preferences.learn(
                 features: Ranker.features(members), kept: group.photos.map { decisions[$0.id]?.keep ?? true }, factors: priorityFactors)
         }
+        let agreed = finished.count { group in group.photos.allSatisfy { decisions[$0.id]?.keep == suggestsKeeping($0.id, in: group) } }
         var changes: [String: Decision?] = [:]
         for (id, decision) in decisions where !decision.committed { changes[id] = Decision(keep: decision.keep, committed: true) }
         write(changes)
@@ -661,7 +653,9 @@ final class AppModel {
             "Applied: \(removal.count) photos to \(toAlbum ? "the review album" : "Recently Deleted"), \(kept) kept, learned from \(finished.count) groups"
         )
         confirming = false
-        celebration = CleanupSummary(deleted: removal.count, bytes: freed, groups: finished.count, kept: kept, toAlbum: toAlbum)
+        let cleanup = Cleanup(deleted: removal.count, bytes: freed, groups: finished.count, kept: kept, agreed: agreed, toAlbum: toAlbum)
+        Task { await store?.record(cleanup) }
+        celebration = cleanup
         regroup()
     }
 

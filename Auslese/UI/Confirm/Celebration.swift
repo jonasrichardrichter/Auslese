@@ -93,7 +93,7 @@ struct AllClearView: View {
 
 /// After photos moved to Recently Deleted or the review album: confetti and what was achieved.
 struct CelebrationView: View {
-    let summary: AppModel.CleanupSummary
+    let summary: Cleanup
     @Environment(AppModel.self) private var model
     @State private var appeared = false
 
@@ -165,12 +165,12 @@ struct CelebrationView: View {
 }
 
 #Preview("Celebration", traits: .fixedLayout(width: 900, height: 600)) {
-    CelebrationView(summary: AppModel.CleanupSummary(deleted: 48, bytes: 412_000_000, groups: 12, kept: 14))
+    CelebrationView(summary: Cleanup(deleted: 48, bytes: 412_000_000, groups: 12, kept: 14))
         .environment(AppModel.preview())
 }
 
 #Preview("Celebration, review album", traits: .fixedLayout(width: 900, height: 600)) {
-    CelebrationView(summary: AppModel.CleanupSummary(deleted: 48, bytes: 0, groups: 12, kept: 14, toAlbum: true))
+    CelebrationView(summary: Cleanup(deleted: 48, bytes: 0, groups: 12, kept: 14, toAlbum: true))
         .environment(AppModel.preview())
 }
 

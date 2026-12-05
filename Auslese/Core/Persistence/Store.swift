@@ -24,9 +24,9 @@ actor Store {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         }
         let container = try ModelContainer(
-            for: Schema([CachedAnalysis.self, StoredDecision.self, LearnedProfile.self]),
+            for: Schema([CachedAnalysis.self, StoredDecision.self, LearnedProfile.self, StoredCleanup.self]),
             configurations: [
-                ModelConfiguration("Library", schema: Schema([StoredDecision.self, LearnedProfile.self]), url: library),
+                ModelConfiguration("Library", schema: Schema([StoredDecision.self, LearnedProfile.self, StoredCleanup.self]), url: library),
                 ModelConfiguration("Cache", schema: Schema([CachedAnalysis.self]), url: cache),
             ])
         let current = Analyzer.version
@@ -128,6 +128,18 @@ actor Store {
         persist()
     }
 
+    // MARK: Statistics
+
+    func record(_ cleanup: Cleanup) {
+        modelContext.insert(StoredCleanup(cleanup))
+        persist()
+    }
+
+    /// Every confirmed cleanup, oldest first.
+    func cleanups() -> [Cleanup] {
+        fetch(FetchDescriptor<StoredCleanup>(sortBy: [SortDescriptor(\.date)])).map(\.value)
+    }
+
     // MARK: Helpers
 
     private func fetch<T: PersistentModel>(_ descriptor: FetchDescriptor<T>) -> [T] {
@@ -198,6 +210,27 @@ nonisolated final class LearnedProfile {
         self.weights = weights
         self.groupingBias = groupingBias
         self.learnedGroups = learnedGroups
+    }
+}
+
+/// One confirmed cleanup (`Cleanup`), for statistics; nothing about which photos.
+@Model
+nonisolated final class StoredCleanup {
+    var date: Date
+    var deleted: Int
+    var bytes: Int64
+    var groups: Int
+    var kept: Int
+    var agreed: Int
+    var toAlbum: Bool
+
+    init(_ cleanup: Cleanup) {
+        (date, deleted, bytes, groups) = (cleanup.date, cleanup.deleted, cleanup.bytes, cleanup.groups)
+        (kept, agreed, toAlbum) = (cleanup.kept, cleanup.agreed, cleanup.toAlbum)
+    }
+
+    var value: Cleanup {
+        Cleanup(date: date, deleted: deleted, bytes: bytes, groups: groups, kept: kept, agreed: agreed, toAlbum: toAlbum)
     }
 }
 

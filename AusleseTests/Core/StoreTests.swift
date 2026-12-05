@@ -8,6 +8,7 @@
 //
 
 import Foundation
+import SwiftData
 import Testing
 
 @testable import Auslese
@@ -32,6 +33,35 @@ struct StoreTests {
         #expect(cached?.analysis.signals.eyesOpen == 0.2)
         #expect(await reopened.decisions() == ["x": Decision(keep: false, committed: false)])
         #expect(await reopened.preferences() == preferences)
+    }
+
+    /// A library written before newer models existed opens with its decisions intact.
+    @Test func opensALibraryFromBeforeNewModels() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let library = directory.appending(path: "Library.store")
+        do {
+            let schema = Schema([StoredDecision.self, LearnedProfile.self])
+            let old = try ModelContainer(for: schema, configurations: ModelConfiguration("Library", schema: schema, url: library))
+            let context = ModelContext(old)
+            context.insert(StoredDecision(photoID: "x", keep: true, committed: true))
+            try context.save()
+        }
+        let store = try Store(library: library, cache: directory.appending(path: "Cache.store"))
+        #expect(await store.decisions() == ["x": Decision(keep: true, committed: true)])
+        #expect(await store.cleanups().isEmpty)
+    }
+
+    @Test func keepsCleanupsInOrder() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let later = Cleanup(date: .now, deleted: 3, bytes: 9_000_000, groups: 2, kept: 2, agreed: 1)
+        let earlier = Cleanup(date: .now - 3600, deleted: 1, bytes: 0, groups: 1, kept: 1, toAlbum: true)
+        let store = try Store(directory: directory)
+        await store.record(later)
+        await store.record(earlier)
+        #expect(await (try Store(directory: directory)).cleanups() == [earlier, later])
     }
 
     @Test func savingAgainReplacesAndPruningRemovesOnlyTheGivenPhotos() async throws {

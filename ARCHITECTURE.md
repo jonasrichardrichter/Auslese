@@ -83,6 +83,7 @@ A camera-import source later implements the same protocol (scope = a mounted dev
 | `RankedPhoto` | score, standing (best / good / weaker), human reasons |
 | `Decision` | keep or delete per photo; `committed` once applied in Photos |
 | `Preferences` | learned signal weights + grouping bias |
+| `Cleanup` | one confirmed cleanup: counts, bytes, agreement with the suggestion (statistics) |
 
 ## Pipeline
 
@@ -122,7 +123,7 @@ without a decision.
 | What | Where | Why |
 |---|---|---|
 | Settings (scan scope, grouping, toggles) | `UserDefaults` | small user preferences |
-| Review decisions, learned weights | SwiftData `Library.store` in Application Support | can't be recomputed |
+| Review decisions, learned weights, cleanup history | SwiftData `Library.store` in Application Support | can't be recomputed |
 | Analysis cache (feature print + signals) | SwiftData `Cache.store` in Caches | recomputable; no backups, may be purged |
 | Logs | `~/Library/Logs/Auslese/` | rolling text file for bug reports |
 

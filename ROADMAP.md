@@ -50,7 +50,7 @@ calm native UI, keyboard first.
 - [x] Optional review album instead of Recently Deleted, for people who want a staging area
 - [ ] Improve scoring algorithm by examinig other factors like contrast, etc. which learns from user prefrences ("Personal Style") and also technical parameters like horizon, golden cut, etc.
 - [ ] Improve the learning algorithm to make it more like machine learning, e.g. with CoreML 
-- [ ] Prepare Statistics UI with collecting statistics data but no UI
+- [x] Prepare Statistics UI with collecting statistics data but no UI
 
 ## 1.1: Import from Camera and other QoL improvements
 
