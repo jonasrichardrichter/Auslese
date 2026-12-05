@@ -64,6 +64,7 @@ private struct VividScreen: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .frame(maxWidth: .infinity, maxHeight: .infinity)  // the glow fills the window, not just the content
             .background {
                 ZStack {
                     FlowingBackground(colors: colors, still: reduceMotion)
@@ -87,6 +88,20 @@ struct VividButtonStyle: ButtonStyle {
             .padding(.vertical, 10)
             .background(.white, in: .capsule)
             .shadow(color: .black.opacity(0.2), radius: 10, y: 4)
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .animation(.snappy(duration: 0.15), value: configuration.isPressed)
+    }
+}
+
+/// Transparent glass pill for secondary actions on vivid screens.
+struct ClearGlassButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.headline)
+            .foregroundStyle(.white)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 10)
+            .glassEffect(.clear.interactive(), in: .capsule)
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
             .animation(.snappy(duration: 0.15), value: configuration.isPressed)
     }

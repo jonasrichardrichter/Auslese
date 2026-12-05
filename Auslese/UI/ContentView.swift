@@ -60,3 +60,7 @@ extension NSWindow {
         setFrame(NSRect(x: x, y: y, width: width, height: height), display: true, animate: true)
     }
 }
+
+#Preview("Access", traits: .fixedLayout(width: 1000, height: 640)) {
+    AccessView().environment(AppModel())
+}

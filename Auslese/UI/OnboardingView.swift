@@ -62,11 +62,10 @@ struct OnboardingView: View {
                     Spacer()
                     if !isLast {
                         Button("Skip") { go(to: .privacy) }
-                            .buttonStyle(.plain)
-                            .foregroundStyle(.white.opacity(0.75))
+                            .buttonStyle(ClearGlassButtonStyle())
                     }
                 }
-                .frame(height: 24)
+                .frame(height: 40)
 
                 Spacer(minLength: 12)
                 PageContent(page: page)
@@ -76,7 +75,7 @@ struct OnboardingView: View {
 
                 HStack {
                     Button("Back") { go(to: Page(rawValue: page.rawValue - 1) ?? .welcome) }
-                        .buttonStyle(.glass)
+                        .buttonStyle(ClearGlassButtonStyle())
                         .keyboardShortcut(.leftArrow, modifiers: [])
                         .opacity(page == .welcome ? 0 : 1)
                         .disabled(page == .welcome)
@@ -434,4 +433,8 @@ private struct Promise: View {
 
 #Preview("Onboarding", traits: .fixedLayout(width: 1100, height: 760)) {
     OnboardingView().environment(AppModel())
+}
+
+#Preview("Onboarding, grouping", traits: .fixedLayout(width: 860, height: 600)) {
+    OnboardingView(startingAt: .grouping).environment(AppModel())
 }
