@@ -387,10 +387,10 @@ private struct GroupingIllustration: View {
     }
 }
 
-/// Three takes; the sharpest, best-exposed one rises with a badge and its reasons.
+/// Three takes; the sharp, well-exposed, level one rises with a badge and its reasons.
 private struct BestPickIllustration: View {
     private enum Phase: CaseIterable { case row, pick, reasons }
-    private let reasons: [LocalizedStringResource] = [.reasonSharper, .reasonBetterExposure, .reasonHigherResolution]
+    private let reasons: [LocalizedStringResource] = [.reasonSharper, .reasonBetterExposure, .reasonStraighterHorizon]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -398,7 +398,7 @@ private struct BestPickIllustration: View {
             let picked = phase != .row
             VStack(spacing: 22) {
                 HStack(spacing: 18) {
-                    MockPhoto(hue: 0.55, width: 128).blur(radius: 3)
+                    MockPhoto(hue: 0.55, width: 128).blur(radius: 3).rotationEffect(.degrees(-5))
                         .opacity(picked ? 0.5 : 1)
                         .scaleEffect(picked ? 0.9 : 1)
                     MockPhoto(hue: 0.55, width: 128)
@@ -436,10 +436,10 @@ private struct BestPickIllustration: View {
     }
 }
 
-/// Signal weights shift toward what the user keeps choosing.
+/// Signal weights shift toward what the user keeps choosing, and the personal style grows in.
 private struct LearningIllustration: View {
     private let signals: [(signal: Signal, before: Double, after: Double)] = [
-        (.faceSharpness, 0.55, 0.92), (.eyesOpen, 0.6, 0.85), (.exposure, 0.7, 0.45), (.resolution, 0.5, 0.28),
+        (.faceSharpness, 0.55, 0.92), (.eyesOpen, 0.6, 0.85), (.exposure, 0.7, 0.45), (.style, 0.08, 0.9),
     ]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -494,7 +494,7 @@ private struct PromisesIllustration: View {
                 detail: .promiseSafeDetail, delay: 0.45)
         }
         .padding(22)
-        .frame(width: 440)
+        .frame(width: 500)
         .glassEffect(in: .rect(cornerRadius: 24))
     }
 }

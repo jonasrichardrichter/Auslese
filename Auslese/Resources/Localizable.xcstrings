@@ -3709,25 +3709,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No percentages. Auslese picks its favorite in every group and tells you plainly why it wins."
+            "value" : "No percentages. Auslese picks its favorite in every group, from the main person’s open eyes to a straight horizon, and tells you plainly why it wins."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Keine Prozente. Auslese wählt in jeder Gruppe seinen Favoriten und sagt dir klar, warum er gewinnt."
+            "value" : "Keine Prozente. Auslese wählt in jeder Gruppe seinen Favoriten, von den offenen Augen der Hauptperson bis zum geraden Horizont, und sagt dir klar, warum er gewinnt."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pas de pourcentages. Auslese choisit sa préférée dans chaque groupe et vous dit simplement pourquoi elle l’emporte."
+            "value" : "Pas de pourcentages. Auslese choisit sa préférée dans chaque groupe, des yeux ouverts de la personne principale à l’horizon droit, et vous dit simplement pourquoi elle l’emporte."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sin porcentajes. Auslese elige su favorita en cada grupo y te dice claramente por qué gana."
+            "value" : "Sin porcentajes. Auslese elige su favorita en cada grupo, de los ojos abiertos de la persona principal al horizonte recto, y te dice claramente por qué gana."
           }
         }
       }
@@ -3941,25 +3941,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bursts, near-duplicates and the same moment from a slightly different angle are grouped for you, as strictly or as generously as you like."
+            "value" : "Bursts, near-duplicates and the same moment from a slightly different angle are grouped for you, as strictly or as generously as you like. Even copies, years apart."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Serien, Beinahe-Duplikate und derselbe Moment aus einem etwas anderen Winkel werden für dich gruppiert – so streng oder so großzügig, wie du möchtest."
+            "value" : "Serien, Beinahe-Duplikate und derselbe Moment aus einem etwas anderen Winkel werden für dich gruppiert – so streng oder so großzügig, wie du möchtest. Auch Kopien, Jahre auseinander."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rafales, quasi-doublons et un même moment pris sous un angle légèrement différent sont regroupés pour vous, aussi strictement ou largement que vous le souhaitez."
+            "value" : "Rafales, quasi-doublons et un même moment pris sous un angle légèrement différent sont regroupés pour vous, aussi strictement ou largement que vous le souhaitez. Même des copies à des années d’écart."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Las ráfagas, los casi duplicados y el mismo momento desde un ángulo algo distinto se agrupan por ti, de forma tan estricta o tan amplia como quieras."
+            "value" : "Las ráfagas, los casi duplicados y el mismo momento desde un ángulo algo distinto se agrupan por ti, de forma tan estricta o tan amplia como quieras. Incluso copias con años de diferencia."
           }
         }
       }
@@ -3999,25 +3999,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Every group you finish teaches Auslese which details matter to you. The next suggestions get better."
+            "value" : "Every group you finish shows Auslese which details matter to you. Soon it knows your personal style, what the photos you keep look like, and tells you when that tips the choice."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jede Gruppe, die du abschließt, zeigt Auslese, welche Details dir wichtig sind. Die nächsten Vorschläge werden besser."
+            "value" : "Jede Gruppe, die du abschließt, zeigt Auslese, welche Details dir wichtig sind. Bald kennt es deinen persönlichen Stil, wie die Fotos aussehen, die du behältst, und sagt dir, wenn das den Ausschlag gibt."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chaque groupe terminé apprend à Auslese quels détails comptent pour vous. Les suggestions suivantes s’améliorent."
+            "value" : "Chaque groupe terminé montre à Auslese quels détails comptent pour vous. Bientôt, il connaît votre style personnel, l’allure des photos que vous gardez, et vous le dit quand cela fait pencher la balance."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cada grupo que terminas le enseña a Auslese qué detalles te importan. Las siguientes sugerencias mejoran."
+            "value" : "Cada grupo que terminas le muestra a Auslese qué detalles te importan. Pronto conoce tu estilo personal, cómo son las fotos que conservas, y te lo dice cuando eso inclina la balanza."
           }
         }
       }
@@ -4028,25 +4028,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "It Learns What You Like"
+            "value" : "It Learns Your Style"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Es lernt, was dir gefällt"
+            "value" : "Es lernt deinen Stil"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il apprend vos goûts"
+            "value" : "Il apprend votre style"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aprende lo que te gusta"
+            "value" : "Aprende tu estilo"
           }
         }
       }
@@ -4463,25 +4463,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You confirm every deletion, and Recently Deleted keeps photos for 30 days."
+            "value" : "You confirm every deletion. Recently Deleted keeps photos for 30 days, or use an album instead."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Du bestätigst jede Löschung, und „Zuletzt gelöscht“ bewahrt Fotos 30 Tage lang auf."
+            "value" : "Du bestätigst jede Löschung. „Zuletzt gelöscht“ hält Fotos 30 Tage, oder du nutzt ein Album."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vous confirmez chaque suppression, et Suppressions récentes conserve les photos 30 jours."
+            "value" : "Vous confirmez chaque suppression. Suppressions récentes garde les photos 30 jours, ou utilisez un album."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tú confirmas cada eliminación, y Eliminado guarda las fotos durante 30 días."
+            "value" : "Tú confirmas cada eliminación. Eliminado guarda las fotos 30 días, o usa un álbum en su lugar."
           }
         }
       }
