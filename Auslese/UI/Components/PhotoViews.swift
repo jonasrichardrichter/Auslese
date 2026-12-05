@@ -241,6 +241,16 @@ struct PhotoCard: View {
                 .frame(height: Self.captionHeight - 8)
         }
         .animation(.snappy(duration: 0.2), value: keep)
+        // One element for VoiceOver; the badges and chips are spoken in the label, clicks become actions.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(photo.spokenDescription(rank: rank, of: group.photos.count, keep: keep))
+        .accessibilityAddTraits(focused ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction { model.focusedPhoto = photo.id }
+        .accessibilityAction(named: keep ? "Delete" : "Keep") { model.setKeep(!keep, photo: photo.id) }
+        .accessibilityAction(named: "Inspect") {
+            model.focusedPhoto = photo.id
+            model.inspecting = true
+        }
         .contextMenu {
             Button("Keep") { model.setKeep(true, photo: photo.id) }
             Button("Delete") { model.setKeep(false, photo: photo.id) }

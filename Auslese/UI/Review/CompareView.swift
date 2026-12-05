@@ -25,7 +25,7 @@ struct CompareView: View {
 
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 8) {  // large groups: thumbnails load and cancel as they scroll
-                    ForEach(group.photos) { photo in
+                    ForEach(Array(group.photos.enumerated()), id: \.element.id) { index, photo in
                         let keep = model.keeps(photo.id, in: group)
                         PhotoImage(id: photo.id, maxPixel: 200, cornerRadius: 5, fill: true)
                             .frame(width: 56 * model.aspectRatio(of: photo.id), height: 56)
@@ -38,6 +38,10 @@ struct CompareView: View {
                             .contentShape(.rect)
                             .onTapGesture { model.focusedPhoto = photo.id }
                             .help(photo.standingTitle)
+                            .accessibilityElement()
+                            .accessibilityLabel(photo.spokenDescription(rank: index + 1, of: group.photos.count, keep: keep))
+                            .accessibilityAddTraits(model.focusedPhoto == photo.id ? [.isButton, .isSelected] : .isButton)
+                            .accessibilityAction { model.focusedPhoto = photo.id }
                     }
                 }
                 .padding(.horizontal, 24)

@@ -142,6 +142,15 @@ extension RankedPhoto {
         reasons.isEmpty ? fallbackReason : reasons.map(\.text).joined(separator: " · ")
     }
 
+    /// What VoiceOver reads for a photo: rank, verdict and why,
+    /// e.g. "Photo 2 of 4, Good, deleting. Eyes closed and less sharp."
+    func spokenDescription(rank: Int, of count: Int, keep: Bool) -> String {
+        let why = reasons.isEmpty ? fallbackReason : reasons.map(\.text).formatted(.list(type: .and))
+        return keep
+            ? String(localized: "Photo \(rank) of \(count), \(standingTitle), keeping. \(why)")
+            : String(localized: "Photo \(rank) of \(count), \(standingTitle), deleting. \(why)")
+    }
+
     var fallbackReason: String {
         switch standing {
         case .best: "Close call"

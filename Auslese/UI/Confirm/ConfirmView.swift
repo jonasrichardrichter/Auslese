@@ -46,6 +46,15 @@ struct ConfirmView: View {
                                         cursor = index
                                         model.setStaged(id)
                                     }
+                                    .accessibilityLabel(
+                                        model.decisions[id]?.keep == true
+                                            ? "Photo \(index + 1) of \(candidates.count), keeping instead"
+                                            : "Photo \(index + 1) of \(candidates.count), deleting"
+                                    )
+                                    .accessibilityAction {
+                                        cursor = index
+                                        model.setStaged(id)
+                                    }
                             }
                         }
                     }
@@ -111,7 +120,7 @@ struct ConfirmView: View {
             .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(Color.brand, lineWidth: focused ? 3 : 0) }
             .contentShape(.rect)
             .help(keep ? "Keeping. Click to delete after all." : "Click to keep this photo")
-            .accessibilityLabel(keep ? "Keeping" : "Deleting")
+            .accessibilityElement()
             .accessibilityAddTraits(.isButton)
     }
 

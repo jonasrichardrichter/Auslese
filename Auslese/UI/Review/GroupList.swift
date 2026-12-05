@@ -41,10 +41,12 @@ struct GroupRow: View {
                     .symbolRenderingMode(.palette)
                     .foregroundStyle(.white, .green)
                     .help("Reviewed")
+                    .accessibilityLabel("Reviewed")
                     .transition(.scale(scale: 0.4).combined(with: .opacity))
             }
         }
         .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
         .animation(.spring(duration: 0.35, bounce: 0.5), value: model.isDone(group))
     }
 }

@@ -24,7 +24,7 @@ calm native UI, keyboard first.
 - [x] Prune cached analyses of photos that no longer exist
 - [ ] Measure and tune a 50 000-photo library (memory, scan time, regroup time)
 - [x] Public file sizes if PhotoKit ever offers them (today: guarded undocumented key)
-- [ ] VoiceOver pass: describe photos by rank, verdict and reasons
+- [x] VoiceOver pass: describe photos by rank, verdict and reasons
 - [ ] German, French, Spanish localization (String Catalog)
 - [x] Logging to console and file, with export option
 - [ ] UI Screenshots for App Store
