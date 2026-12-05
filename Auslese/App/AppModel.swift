@@ -4,7 +4,7 @@ import SwiftUI
 /// App state and flow: scan → group → review → confirm. Owns decisions and undo.
 @Observable
 final class AppModel {
-    enum Screen { case access, setup, review }
+    enum Screen { case onboarding, access, setup, review }
     enum Layout { case grid, compare }
 
     struct ScanProgress: Equatable {
@@ -27,6 +27,9 @@ final class AppModel {
         didSet { UserDefaults.standard.set(downloadForAnalysis, forKey: "downloadForAnalysis") }
     }
     var scope = ScanScope()
+    var hasCompletedOnboarding = UserDefaults.standard.bool(forKey: "hasCompletedOnboarding") {
+        didSet { UserDefaults.standard.set(hasCompletedOnboarding, forKey: "hasCompletedOnboarding") }
+    }
 
     // MARK: State
 
@@ -61,7 +64,9 @@ final class AppModel {
 
     var hasAccess: Bool { access == .authorized || access == .limited }
     var canAskForAccess: Bool { access == .notDetermined }
-    var screen: Screen { !hasAccess ? .access : showingScanSetup ? .setup : .review }
+    var screen: Screen {
+        !hasCompletedOnboarding ? .onboarding : !hasAccess ? .access : showingScanSetup ? .setup : .review
+    }
     var canResume: Bool { !groups.isEmpty || progress != nil }
     var canReview: Bool { screen == .review && !confirming && currentGroup != nil }
     var currentGroup: PhotoGroup? { groups.first { $0.id == selection } }

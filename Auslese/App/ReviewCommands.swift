@@ -16,6 +16,11 @@ struct ReviewCommands: Commands {
             Button("Redo") { model.undoManager.redo() }.keyboardShortcut("z", modifiers: [.command, .shift])
         }
 
+        CommandGroup(after: .help) {
+            Button("Welcome to Auslese") { model.hasCompletedOnboarding = false }
+                .disabled(model.confirming)
+        }
+
         CommandGroup(before: .toolbar) {
             Button("Grid") { model.layout = .grid }.keyboardShortcut("1")
             Button("Compare") { model.layout = .compare }.keyboardShortcut("2")

@@ -6,6 +6,7 @@ struct ContentView: View {
     var body: some View {
         Group {
             switch model.screen {
+            case .onboarding: OnboardingView()
             case .access: AccessView()
             case .setup: ScanView()
             case .review: ReviewView()
