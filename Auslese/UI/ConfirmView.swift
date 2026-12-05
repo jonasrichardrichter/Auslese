@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The only place anything leaves the library: a final look before photos move to Recently Deleted.
-/// Works from the keyboard too (arrows, Space, K, D, Return, Escape); hints are shown only in the decision bar.
+/// The only place anything leaves the library: one look at what goes, then Delete.
+/// Click (or arrows + Space/K/D) keeps a photo instead; Return confirms, Escape cancels.
 struct ConfirmView: View {
     private static let columns = 6
 
@@ -14,27 +14,15 @@ struct ConfirmView: View {
 
     var body: some View {
         let removing = candidates.filter { model.decisions[$0]?.keep == false }
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 14) {
-                Image(systemName: removing.isEmpty ? "checkmark.circle.fill" : "trash.circle.fill")
-                    .font(.system(size: 40))
-                    .symbolRenderingMode(.palette)
-                    .foregroundStyle(.white, removing.isEmpty ? Color.green : Color.red)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(removing.isEmpty ? "Finish Review?" : "Move \(removing.count) Photos to Recently Deleted?")
-                        .font(.title2.weight(.bold).width(.expanded))
-                    if !removing.isEmpty {
-                        Label("Frees about \(model.bytes(removing).fileSize)", systemImage: "internaldrive")
-                            .foregroundStyle(.secondary)
-                    }
-                }
+        VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(removing.isEmpty ? "Save Your Choices?" : "Delete \(removing.count) \(removing.count == 1 ? "Photo" : "Photos")?")
+                    .font(.title2.weight(.bold).width(.expanded))
+                Text(removing.isEmpty
+                     ? "Nothing will be deleted."
+                     : "They move to Recently Deleted in Photos for 30 days · about \(model.bytes(removing).fileSize)")
+                    .foregroundStyle(.secondary)
             }
-
-            Text(removing.isEmpty
-                 ? "You're keeping every photo in the groups you reviewed. Finishing saves your choices so they won't be suggested again."
-                 : "You can restore them from Recently Deleted in Photos for 30 days. With iCloud Photos, they're also removed from your other devices.")
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
 
             if !candidates.isEmpty {
                 ScrollViewReader { proxy in
@@ -49,9 +37,8 @@ struct ConfirmView: View {
                                     }
                             }
                         }
-                        .padding(4)
                     }
-                    .frame(minHeight: 100, maxHeight: 300)
+                    .frame(minHeight: 90, maxHeight: 280)
                     .onChange(of: cursor) { _, index in
                         withAnimation { proxy.scrollTo(candidates[index]) }
                     }
@@ -66,25 +53,19 @@ struct ConfirmView: View {
                 .onKeyPress(.space) { decide(nil) }
                 .onKeyPress(characters: CharacterSet(charactersIn: "kK")) { _ in decide(true) }
                 .onKeyPress(characters: CharacterSet(charactersIn: "dD")) { _ in decide(false) }
-
-                Text("Click a photo to keep it instead.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
             }
 
             HStack {
                 if working { ProgressView().controlSize(.small) }
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }
-                .keyboardShortcut(.cancelAction)
-                Button(role: removing.isEmpty ? nil : .destructive) {
+                    .keyboardShortcut(.cancelAction)
+                Button(removing.isEmpty ? "Save" : "Delete", role: removing.isEmpty ? nil : .destructive) {
                     working = true
                     Task {
                         await model.commit()
                         working = false
                     }
-                } label: {
-                    Label(removing.isEmpty ? "Finish" : "Move to Recently Deleted", systemImage: removing.isEmpty ? "checkmark" : "trash")
                 }
                 .keyboardShortcut(.defaultAction)
                 .buttonStyle(.borderedProminent)
@@ -94,28 +75,30 @@ struct ConfirmView: View {
             .disabled(working)
         }
         .padding(24)
-        .frame(width: 640)
+        .frame(width: 600)
         .onAppear {
             candidates = model.pendingRemoval
             gridFocused = true
         }
     }
 
+    /// Photos to delete look normal; one you keep instead fades and shows a check.
     private func thumbnail(_ id: String, focused: Bool) -> some View {
         let keep = model.decisions[id]?.keep == true
-        return PhotoImage(id: id, maxPixel: 240, cornerRadius: 4)
-            .frame(height: 76)
-            .opacity(keep ? 0.3 : 1)
+        return PhotoImage(id: id, maxPixel: 240, cornerRadius: 6, fill: true)
+            .aspectRatio(1, contentMode: .fit)
+            .opacity(keep ? 0.35 : 1)
             .overlay(alignment: .bottomTrailing) {
-                Image(systemName: keep ? "checkmark.circle.fill" : "trash.circle.fill")
-                    .symbolRenderingMode(.palette)
-                    .foregroundStyle(.white, keep ? Color.green : Color.red)
-                    .padding(4)
+                if keep {
+                    Image(systemName: "checkmark.circle.fill")
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(.white, Color.brand)
+                        .padding(4)
+                }
             }
-            .padding(3)
-            .overlay { RoundedRectangle(cornerRadius: 7).strokeBorder(Color.brand, lineWidth: focused ? 3 : 0) }
+            .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(Color.brand, lineWidth: focused ? 3 : 0) }
             .contentShape(.rect)
-            .help(keep ? "Keeping. Click to delete." : "Click to keep this photo instead.")
+            .help(keep ? "Keeping. Click to delete after all." : "Click to keep this photo")
             .accessibilityLabel(keep ? "Keeping" : "Deleting")
             .accessibilityAddTraits(.isButton)
     }
