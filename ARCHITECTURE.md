@@ -20,7 +20,10 @@ Auslese/
     Onboarding/  Review/  Confirm/  Settings/
     Components/    shared views, styles and labels
   Resources/       asset catalog, app icon, string catalogs
+  Auslese.docc/    DocC catalog: start page, performance, calibration, screenshots
 AusleseTests/      Swift Testing suites, one file per type under test
+  Tooling/         measurement suites, run only through scripts/measure.sh
+scripts/           lint, measure, profile, screenshots
 ```
 
 No PhotoKit and no AppKit/UIKit in `Core/`, so it can move into a shared package for a future iOS
@@ -129,6 +132,13 @@ for it: `Text(.confirmTitleDelete(count: n))`. Argument labels come from the nam
 value (`%(count)lld`); plurals are catalog variations. Code passes `LocalizedStringResource`
 around and resolves it with `String(localized:)` only where a `String` is needed, e.g. for
 `%@` arguments. `InfoPlist.xcstrings` translates the Photos permission prompt.
+
+## Measuring
+
+`Log.signposter` marks Update, Image, Analyze, Group and Rank as Points of Interest intervals, so
+`scripts/profile.sh` shows where a scan spends its time. `scripts/measure.sh load` times grouping,
+ranking and the store on a synthetic library; `scripts/measure.sh calibrate` scores grouping against
+albums labeled in Photos. The DocC articles explain both and record the current baseline.
 
 ## Future steps (not built)
 
