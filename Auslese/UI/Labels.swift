@@ -16,6 +16,25 @@ extension GroupingMode {
         case .aggressive: "The same scene across a longer stretch of time."
         }
     }
+
+    var symbol: String {
+        switch self {
+        case .strict: "square.on.square"
+        case .balanced: "square.stack"
+        case .aggressive: "square.stack.3d.up"
+        }
+    }
+}
+
+extension AppModel.DateRange {
+    var title: String {
+        switch self {
+        case .any: "Any Time"
+        case .month: "Last 30 Days"
+        case .year: "Last 12 Months"
+        case .custom: "Custom"
+        }
+    }
 }
 
 extension GroupKind {

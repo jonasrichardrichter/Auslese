@@ -1,134 +1,158 @@
 import SwiftUI
 
+/// Scan setup: shown on first launch and when the user starts a new scan.
 struct ScanView: View {
-    enum DateRange: String, CaseIterable, Identifiable {
-        case any = "Any Time"
-        case month = "Last 30 Days"
-        case year = "Last 12 Months"
-        case custom = "Custom Range"
-        var id: Self { self }
-    }
+    private static let collapsedCount = 7
 
     @Environment(AppModel.self) private var model
-    @State private var range = DateRange.any
-    @State private var from = Calendar.current.date(byAdding: .month, value: -1, to: .now) ?? .now
-    @State private var to = Date.now
+    @State private var showAllCollections = false
 
     var body: some View {
         @Bindable var model = model
-        VStack(spacing: 28) {
-            VStack(spacing: 12) {
-                Image(.appIconArtwork)
-                    .resizable()
-                    .frame(width: 96, height: 96)
-                    .shadow(color: .black.opacity(0.3), radius: 16, y: 8)
-                    .entrance(delay: 0)
-                Text("Find Similar Photos")
-                    .font(.system(size: 30, weight: .bold).width(.expanded))
-                    .entrance(delay: 0.08)
-                Text("Auslese groups similar shots, suggests the best of each and tells you why. Everything is analyzed on this Mac.")
-                    .multilineTextAlignment(.center)
-                    .foregroundStyle(.white.opacity(0.85))
-                    .frame(maxWidth: 420)
-                    .entrance(delay: 0.16)
-            }
+        ScrollView {
+            VStack(spacing: 32) {
+                VStack(spacing: 10) {
+                    Image(.appIconArtwork)
+                        .resizable()
+                        .frame(width: 72, height: 72)
+                        .shadow(color: .black.opacity(0.2), radius: 10, y: 5)
+                    Text("New Scan")
+                        .font(.system(size: 28, weight: .bold).width(.expanded))
+                    Text("Choose which photos to look through. Everything is analyzed on this Mac.")
+                        .foregroundStyle(.secondary)
+                }
+                .multilineTextAlignment(.center)
 
-            Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 14, verticalSpacing: 16) {
-                GridRow {
-                    label("Photos", systemImage: "photo.on.rectangle")
-                    Picker("Photos", selection: $model.scope.collectionID) {
-                        Text("All Photos").tag(String?.none)
-                        collections("Smart Albums", smart: true)
-                        collections("Albums", smart: false)
-                    }
-                    .labelsHidden()
-                    .fixedSize()
-                }
-                GridRow {
-                    label("Date", systemImage: "calendar")
-                    Picker("Date", selection: $range) {
-                        ForEach(DateRange.allCases) { Text($0.rawValue).tag($0) }
-                    }
-                    .labelsHidden()
-                    .fixedSize()
-                }
-                if range == .custom {
-                    GridRow {
-                        Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
-                        HStack {
-                            DatePicker("From", selection: $from, displayedComponents: .date).labelsHidden()
-                            Text("to").foregroundStyle(.white.opacity(0.7))
-                            DatePicker("To", selection: $to, in: from..., displayedComponents: .date).labelsHidden()
+                section("Photos", systemImage: "photo.on.rectangle") {
+                    let visible = showAllCollections ? model.collections : Array(model.collections.prefix(Self.collapsedCount))
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 10)], spacing: 10) {
+                        ChoiceCard(title: "All Photos", subtitle: "Your whole library", symbol: "photo.on.rectangle.angled",
+                                   selected: model.collectionID == nil) { model.collectionID = nil }
+                        ForEach(visible) { collection in
+                            ChoiceCard(title: collection.title, subtitle: "\(collection.count.formatted()) photos",
+                                       symbol: collection.symbol, selected: model.collectionID == collection.id) {
+                                model.collectionID = collection.id
+                            }
                         }
                     }
-                }
-                GridRow {
-                    label("Grouping", systemImage: "square.stack.3d.up")
-                    VStack(alignment: .leading, spacing: 6) {
-                        Picker("Grouping", selection: $model.grouping) {
-                            ForEach(GroupingMode.allCases) { Text($0.title).tag($0) }
+                    if model.collections.count > Self.collapsedCount {
+                        Button(showAllCollections ? "Show Fewer" : "Show All \(model.collections.count) Albums") {
+                            withAnimation(.snappy) { showAllCollections.toggle() }
                         }
-                        .pickerStyle(.segmented)
-                        .labelsHidden()
-                        .fixedSize()
-                        Text(model.grouping.detail)
-                            .font(.callout)
-                            .foregroundStyle(.white.opacity(0.7))
+                        .buttonStyle(.link)
                     }
                 }
-            }
-            .padding(24)
-            .glassEffect(in: .rect(cornerRadius: 24))
-            .entrance(delay: 0.24)
 
-            HStack(spacing: 14) {
-                if model.canResume {
-                    Button("Back to Review", systemImage: "chevron.left") { model.showingScanSetup = false }
-                        .buttonStyle(.glass)
-                        .controlSize(.large)
-                }
-                Button(action: scan) {
+                section("Time", systemImage: "calendar") {
                     HStack(spacing: 8) {
-                        Image(systemName: "sparkle.magnifyingglass")
-                        Text("Scan")
+                        ForEach(AppModel.DateRange.allCases) { range in
+                            Chip(title: range.title, selected: model.dateRange == range) {
+                                withAnimation(.snappy) { model.dateRange = range }
+                            }
+                        }
+                    }
+                    if model.dateRange == .custom {
+                        HStack(spacing: 10) {
+                            DatePicker("From", selection: $model.customStart, displayedComponents: .date)
+                            DatePicker("To", selection: $model.customEnd, in: model.customStart..., displayedComponents: .date)
+                        }
+                        .datePickerStyle(.field)
+                        .transition(.opacity.combined(with: .move(edge: .top)))
                     }
                 }
-                .buttonStyle(VividButtonStyle())
-                .keyboardShortcut(.defaultAction)
+
+                section("Grouping", systemImage: "square.stack.3d.up") {
+                    HStack(spacing: 10) {
+                        ForEach(GroupingMode.allCases) { mode in
+                            ChoiceCard(title: mode.title, subtitle: mode.detail, symbol: mode.symbol,
+                                       selected: model.grouping == mode, minHeight: 84) { model.grouping = mode }
+                        }
+                    }
+                }
+
+                HStack(spacing: 12) {
+                    if model.canResume {
+                        Button("Back to Review", systemImage: "chevron.left") { model.showingScanSetup = false }
+                    }
+                    Button("Scan", systemImage: "sparkle.magnifyingglass", action: model.scan)
+                        .buttonStyle(.borderedProminent)
+                        .keyboardShortcut(.defaultAction)
+                }
+                .controlSize(.extraLarge)
             }
-            .entrance(delay: 0.32)
+            .frame(maxWidth: 720)
+            .padding(40)
+            .frame(maxWidth: .infinity)
         }
-        .padding(48)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .vividBackground()
     }
 
-    private func label(_ text: String, systemImage: String) -> some View {
-        Label(text, systemImage: systemImage)
-            .foregroundStyle(.white.opacity(0.85))
-            .gridColumnAlignment(.trailing)
+    private func section(_ title: String, systemImage: String, @ViewBuilder content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label(title, systemImage: systemImage)
+                .font(.headline.width(.expanded))
+                .foregroundStyle(Color.brand)
+            content()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
+}
 
-    @ViewBuilder
-    private func collections(_ title: String, smart: Bool) -> some View {
-        let items = model.collections.filter { $0.isSmart == smart }
-        if !items.isEmpty {
-            Section(title) {
-                ForEach(items) { Text($0.title).tag(String?.some($0.id)) }
+/// A selectable card: icon, title, detail and a check when chosen.
+private struct ChoiceCard: View {
+    let title: String
+    let subtitle: String
+    let symbol: String
+    let selected: Bool
+    var minHeight: CGFloat = 60
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: symbol)
+                    .font(.title3)
+                    .foregroundStyle(selected ? Color.brand : .secondary)
+                    .frame(width: 26)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.headline).lineLimit(1)
+                    Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(selected ? Color.brand : Color.secondary.opacity(0.4))
+                    .contentTransition(.symbolEffect(.replace))
             }
+            .padding(12)
+            .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .topLeading)
+            .background(selected ? Color.brand.opacity(0.1) : Color.secondary.opacity(0.06), in: .rect(cornerRadius: 12))
+            .overlay {
+                RoundedRectangle(cornerRadius: 12)
+                    .strokeBorder(selected ? Color.brand : Color.secondary.opacity(0.2), lineWidth: selected ? 2 : 1)
+            }
+            .contentShape(.rect(cornerRadius: 12))
         }
+        .buttonStyle(.plain)
+        .animation(.snappy(duration: 0.2), value: selected)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
+}
 
-    private func scan() {
-        let calendar = Calendar.current
-        switch range {
-        case .any: (model.scope.start, model.scope.end) = (nil, nil)
-        case .month: (model.scope.start, model.scope.end) = (calendar.date(byAdding: .day, value: -30, to: .now), nil)
-        case .year: (model.scope.start, model.scope.end) = (calendar.date(byAdding: .year, value: -1, to: .now), nil)
-        case .custom:
-            model.scope.start = calendar.startOfDay(for: from)
-            model.scope.end = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: to))
+private struct Chip: View {
+    let title: String
+    let selected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.callout.weight(.medium))
+                .padding(.horizontal, 14)
+                .padding(.vertical, 7)
+                .foregroundStyle(selected ? Color.white : .primary)
+                .background(selected ? Color.brand : Color.secondary.opacity(0.1), in: .capsule)
+                .contentShape(.capsule)
         }
-        model.scan()
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

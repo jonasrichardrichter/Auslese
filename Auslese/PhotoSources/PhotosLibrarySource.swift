@@ -14,11 +14,32 @@ nonisolated struct PhotosLibrarySource: PhotoSource {
         var result: [PhotoCollection] = []
         for (type, isSmart) in [(PHAssetCollectionType.smartAlbum, true), (.album, false)] {
             PHAssetCollection.fetchAssetCollections(with: type, subtype: .any, options: nil).enumerateObjects { collection, _, _ in
-                guard PHAsset.fetchAssets(in: collection, options: images).count > 0 else { return }
-                result.append(PhotoCollection(id: collection.localIdentifier, title: collection.localizedTitle ?? "Untitled", isSmart: isSmart))
+                guard collection.assetCollectionSubtype != .smartAlbumUserLibrary else { return }  // same as "All Photos"
+                let count = PHAsset.fetchAssets(in: collection, options: images).count
+                guard count > 0 else { return }
+                result.append(PhotoCollection(
+                    id: collection.localIdentifier, title: collection.localizedTitle ?? "Untitled",
+                    isSmart: isSmart, count: count, symbol: Self.symbol(for: collection.assetCollectionSubtype)))
             }
         }
         return result
+    }
+
+    private static func symbol(for subtype: PHAssetCollectionSubtype) -> String {
+        switch subtype {
+        case .smartAlbumFavorites: "heart"
+        case .smartAlbumSelfPortraits: "person.crop.square"
+        case .smartAlbumScreenshots: "camera.viewfinder"
+        case .smartAlbumBursts: "square.stack.3d.down.right"
+        case .smartAlbumPanoramas: "pano"
+        case .smartAlbumDepthEffect: "cube"
+        case .smartAlbumLivePhotos: "livephoto"
+        case .smartAlbumRecentlyAdded: "clock"
+        case .smartAlbumLongExposures: "camera.aperture"
+        case .smartAlbumRAW: "camera"
+        case .albumCloudShared: "person.2"
+        default: "rectangle.stack"
+        }
     }
 
     @concurrent

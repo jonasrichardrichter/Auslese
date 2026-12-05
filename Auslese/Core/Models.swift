@@ -83,4 +83,6 @@ nonisolated struct PhotoCollection: Sendable, Identifiable, Hashable {
     let id: String
     let title: String
     let isSmart: Bool
+    let count: Int
+    let symbol: String  // SF Symbol, available on macOS and iOS
 }

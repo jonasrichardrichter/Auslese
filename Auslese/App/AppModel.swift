@@ -6,6 +6,10 @@ import SwiftUI
 final class AppModel {
     enum Screen { case onboarding, access, setup, review }
     enum Layout { case grid, compare }
+    enum DateRange: String, CaseIterable, Identifiable {
+        case any, month, year, custom
+        var id: Self { self }
+    }
 
     struct ScanProgress: Equatable {
         var total = 0
@@ -26,7 +30,23 @@ final class AppModel {
     var downloadForAnalysis = UserDefaults.standard.object(forKey: "downloadForAnalysis") as? Bool ?? true {
         didSet { UserDefaults.standard.set(downloadForAnalysis, forKey: "downloadForAnalysis") }
     }
-    var scope = ScanScope()
+    // The last scan selection is remembered so later launches go straight to review.
+    var collectionID = UserDefaults.standard.string(forKey: "collectionID") {
+        didSet { UserDefaults.standard.set(collectionID, forKey: "collectionID") }
+    }
+    var dateRange = DateRange(rawValue: UserDefaults.standard.string(forKey: "dateRange") ?? "") ?? .any {
+        didSet { UserDefaults.standard.set(dateRange.rawValue, forKey: "dateRange") }
+    }
+    var customStart = UserDefaults.standard.object(forKey: "customStart") as? Date
+        ?? Calendar.current.date(byAdding: .month, value: -1, to: .now) ?? .now {
+        didSet { UserDefaults.standard.set(customStart, forKey: "customStart") }
+    }
+    var customEnd = UserDefaults.standard.object(forKey: "customEnd") as? Date ?? .now {
+        didSet { UserDefaults.standard.set(customEnd, forKey: "customEnd") }
+    }
+    private(set) var hasScanned = UserDefaults.standard.bool(forKey: "hasScanned") {
+        didSet { UserDefaults.standard.set(hasScanned, forKey: "hasScanned") }
+    }
     var hasCompletedOnboarding = UserDefaults.standard.bool(forKey: "hasCompletedOnboarding") {
         didSet { UserDefaults.standard.set(hasCompletedOnboarding, forKey: "hasCompletedOnboarding") }
     }
@@ -46,7 +66,8 @@ final class AppModel {
     private var overrides: [String: Bool] = [:]
     private(set) var selection: String?
     var focusedPhoto: String?
-    var showingScanSetup = true
+    /// Setup shows on first launch and on request; afterwards the last selection is rescanned (fast, cached).
+    var showingScanSetup = !UserDefaults.standard.bool(forKey: "hasScanned")
     var layout = Layout.grid
     var inspecting = false
     var confirming = false
@@ -70,6 +91,21 @@ final class AppModel {
     var canResume: Bool { !groups.isEmpty || progress != nil }
     var canReview: Bool { screen == .review && !confirming && currentGroup != nil }
     var currentGroup: PhotoGroup? { groups.first { $0.id == selection } }
+
+    var scope: ScanScope {
+        let calendar = Calendar.current
+        switch dateRange {
+        case .any:
+            return ScanScope(collectionID: collectionID)
+        case .month:
+            return ScanScope(collectionID: collectionID, start: calendar.date(byAdding: .day, value: -30, to: .now))
+        case .year:
+            return ScanScope(collectionID: collectionID, start: calendar.date(byAdding: .year, value: -1, to: .now))
+        case .custom:
+            return ScanScope(collectionID: collectionID, start: calendar.startOfDay(for: customStart),
+                             end: calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: customEnd)))
+        }
+    }
     var pendingRemoval: [String] { decisions.filter { !$0.value.committed && !$0.value.keep }.map(\.key).sorted() }
     var hasStagedDecisions: Bool { decisions.values.contains { !$0.committed } }
     var reviewedCount: Int { groups.count { isDone($0) } }
@@ -93,7 +129,10 @@ final class AppModel {
         } catch {
             errorMessage = "Auslese couldn't open its local database. Decisions won't be remembered.\n\(error)"
         }
-        if hasAccess { collections = await source.collections() }
+        guard hasAccess else { return }
+        collections = await source.collections()
+        if let id = collectionID, !collections.contains(where: { $0.id == id }) { collectionID = nil }
+        if hasScanned, progress == nil, groups.isEmpty { scan() }
     }
 
     func requestAccess() async {
@@ -113,6 +152,7 @@ final class AppModel {
         scanTask?.cancel()
         undoManager.removeAllActions()
         showingScanSetup = false
+        hasScanned = true
         (groups, selection, focusedPhoto, skippedInCloud) = ([], nil, nil, 0)
         progress = ScanProgress()
         let scope = scope
