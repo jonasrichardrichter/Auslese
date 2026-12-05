@@ -61,7 +61,9 @@ A camera-import source later implements the same protocol (scope = a mounted dev
    histogram exposure via Accelerate. Cached in SQLite keyed by asset id + modification date.
 2. **Group** (`Grouper`) — photos sorted by time; each is compared with neighbors inside a time
    window. Linked when feature-print distance is below the mode threshold (strict / balanced /
-   aggressive), relaxed for shots with the same number of faces (same people, new pose).
+   aggressive), relaxed for shots with the same number of faces (same people, new pose)
+   and for shots seconds apart (a shaky frame still joins its siblings). The print is computed
+   on a 128 px copy, which measured far more tolerant of blur without merging different scenes.
    Burst ids always link. Union-find gives groups of any size.
 3. **Rank** (`Ranker`) — signals are normalized *within the group*, weighted by learned
    preferences. Output is ordinal (Best / Good / Weaker) plus reasons such as

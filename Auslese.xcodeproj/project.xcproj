@@ -12,11 +12,13 @@
   },
   "files": [
     { "kind": "folder", "path": "Auslese", "target-membership": [ "Auslese" ] },
+    { "kind": "folder", "path": "AusleseTests", "target-membership": [ "AusleseTests" ] },
     {
       "kind": "group",
       "name": "Products",
       "children": [
         { "path": "<PRODUCTS>/Auslese.app", "id": "000000000000000000000120", "type": "wrapper.application", "index": false },
+        { "path": "<PRODUCTS>/AusleseTests.xctest", "id": "000000000000000000000121", "type": "wrapper.cfbundle", "index": false },
       ],
     },
   ],
@@ -58,6 +60,34 @@
         "SWIFT_EMIT_LOC_STRINGS": "YES",
         "SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY": "YES",
         "SWIFT_VERSION": "5.0",
+      },
+    }, {
+      "name": "AusleseTests",
+      "id": "000000000000000200000000",
+      "product": "Products/AusleseTests.xctest",
+      "product-type": "bundle.unit-test",
+      "test-host-target": "Auslese",
+      "dependencies": [
+        "Auslese",
+      ],
+      "build-phases": [
+        "compile-sources",
+        "frameworks",
+        "resources",
+      ],
+      "build-settings": {
+        "BUNDLE_LOADER": "$(TEST_HOST)",
+        "CODE_SIGN_STYLE": "Automatic",
+        "DEVELOPMENT_TEAM": "FAEXU5NUQ2",
+        "GENERATE_INFOPLIST_FILE": "YES",
+        "PRODUCT_BUNDLE_IDENTIFIER": "devplaceholder.$(PROJECT_UNIQUE_VALUE:identifier).AusleseTests",
+        "PRODUCT_NAME": "$(TARGET_NAME)",
+        "SDKROOT": "macosx",
+        "SUPPORTED_PLATFORMS": "macosx",
+        "SWIFT_APPROACHABLE_CONCURRENCY": "YES",
+        "SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY": "YES",
+        "SWIFT_VERSION": "5.0",
+        "TEST_HOST": "$(BUILT_PRODUCTS_DIR)/Auslese.app/Contents/MacOS/Auslese",
       },
     },
   ],

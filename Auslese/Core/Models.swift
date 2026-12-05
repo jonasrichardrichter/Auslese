@@ -1,0 +1,81 @@
+import Foundation
+
+/// A photo as its source describes it, before any pixels are loaded.
+nonisolated struct PhotoAsset: Sendable, Hashable, Identifiable {
+    let id: String
+    let creationDate: Date?
+    let modificationDate: Date?
+    let pixelWidth: Int
+    let pixelHeight: Int
+    let burstID: String?
+    let isFavorite: Bool
+
+    /// Changes whenever the photo is edited, so cached analysis can be invalidated.
+    var version: Double { modificationDate?.timeIntervalSinceReferenceDate ?? 0 }
+}
+
+/// Where the full-quality version of a photo is right now.
+nonisolated enum Availability: Sendable, Equatable {
+    case local
+    case iCloud
+    case downloading(Double)
+    case failed
+}
+
+/// On-device measurements for one version of a photo.
+nonisolated struct PhotoAnalysis: Sendable {
+    var featurePrint: [Float]  // L2-normalized scene embedding
+    var signals: QualitySignals
+}
+
+nonisolated struct QualitySignals: Sendable, Codable {
+    var sharpness: Float  // log Laplacian variance of the whole frame
+    var exposure: Float  // 0…1, penalizes clipping and extreme brightness
+    var aesthetics: Float  // Vision overall score, -1…1
+    var lensClean: Float  // 1 - Vision smudge confidence
+    var faceCount: Int
+    var faceQuality: Float?  // mean Vision face capture quality
+    var faceSharpness: Float?  // log Laplacian variance of the largest face
+    var eyesOpen: Float?  // smallest eye aspect ratio across faces
+}
+
+nonisolated enum GroupingMode: String, CaseIterable, Identifiable, Sendable {
+    case strict, balanced, aggressive
+    var id: Self { self }
+}
+
+nonisolated enum GroupKind: Sendable { case burst, nearDuplicate, similar }
+
+nonisolated enum Standing: Sendable { case best, good, weaker }
+
+nonisolated struct RankedPhoto: Sendable, Identifiable {
+    let id: String
+    let score: Double
+    let standing: Standing
+    /// Best photo: strengths over the runner-up. Others: weaknesses against the best.
+    let reasons: [String]
+}
+
+nonisolated struct PhotoGroup: Sendable, Identifiable {
+    let id: String
+    let kind: GroupKind
+    let date: Date?
+    let photos: [RankedPhoto]  // best first
+}
+
+nonisolated struct Decision: Sendable, Equatable {
+    var keep: Bool
+    var committed: Bool
+}
+
+nonisolated struct ScanScope: Sendable, Equatable {
+    var collectionID: String?
+    var start: Date?
+    var end: Date?
+}
+
+nonisolated struct PhotoCollection: Sendable, Identifiable, Hashable {
+    let id: String
+    let title: String
+    let isSmart: Bool
+}

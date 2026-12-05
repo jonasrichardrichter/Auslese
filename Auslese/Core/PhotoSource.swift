@@ -1,0 +1,20 @@
+import CoreGraphics
+
+/// Where photos come from. Today: the Apple Photos library, including iCloud Photos.
+/// A camera-import source can conform later without touching analysis, grouping or ranking.
+nonisolated protocol PhotoSource: Sendable {
+    func collections() async -> [PhotoCollection]
+    func assets(in scope: ScanScope) async -> [PhotoAsset]
+    /// An oriented image no larger than `maxPixel` on its long side.
+    /// With `allowNetwork == false` this never downloads and returns `.inCloud` instead.
+    func image(for id: String, maxPixel: Int, allowNetwork: Bool, progress: (@Sendable (Double) -> Void)?) async -> ImageLoad
+    func fileSizes(for ids: [String]) async -> [String: Int64]
+    /// Removes photos recoverably (Photos: Recently Deleted).
+    func remove(_ ids: [String]) async throws
+}
+
+nonisolated enum ImageLoad: @unchecked Sendable {  // CGImage is immutable
+    case image(CGImage)
+    case inCloud
+    case failed
+}
