@@ -53,7 +53,12 @@ nonisolated struct RankedPhoto: Sendable, Identifiable {
     let score: Double
     let standing: Standing
     /// Best photo: strengths over the runner-up. Others: weaknesses against the best.
-    let reasons: [String]
+    let reasons: [Reason]
+}
+
+nonisolated struct Reason: Sendable, Hashable {
+    let signal: Signal
+    let text: String
 }
 
 nonisolated struct PhotoGroup: Sendable, Identifiable {

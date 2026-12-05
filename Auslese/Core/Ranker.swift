@@ -128,14 +128,14 @@ nonisolated enum Ranker {
 
         return order.enumerated().map { rank, i in
             if rank == 0 {
-                let strengths = order.count > 1 ? differences(best, order[1]).prefix(3).map(\.strength) : []
+                let strengths = order.count > 1 ? differences(best, order[1]).prefix(3).map { Reason(signal: $0, text: $0.strength) } : []
                 return RankedPhoto(id: members[i].asset.id, score: scores[i], standing: .best, reasons: strengths)
             }
-            let weaknesses = differences(best, i).prefix(2).compactMap { signal -> String? in
+            let weaknesses = differences(best, i).prefix(2).compactMap { signal -> Reason? in
                 guard signal == .eyesOpen,
                       let mine = members[i].signals.eyesOpen, let theirs = members[best].signals.eyesOpen,
-                      mine < theirs * 0.6 else { return signal.weakness }
-                return "Eyes closed"
+                      mine < theirs * 0.6 else { return signal.weakness.map { Reason(signal: signal, text: $0) } }
+                return Reason(signal: signal, text: "Eyes closed")
             }
             let standing: Standing = scores[best] - scores[i] < goodGap ? .good : .weaker
             return RankedPhoto(id: members[i].asset.id, score: scores[i], standing: standing, reasons: weaknesses)

@@ -13,6 +13,7 @@ struct ContentView: View {
             }
         }
         .frame(minWidth: 920, minHeight: 620)
+        .tint(Color.brand)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             model.refreshAccess()
         }
@@ -33,15 +34,15 @@ struct AccessView: View {
             Text("Auslese looks for similar shots in your Photos library, including iCloud Photos. Everything is analyzed on this Mac.")
         } actions: {
             if model.canAskForAccess {
-                Button("Continue") { Task { await model.requestAccess() } }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                Button("Continue", systemImage: "photo.badge.checkmark") { Task { await model.requestAccess() } }
+                    .buttonStyle(VividButtonStyle())
             } else {
-                Button("Open Privacy Settings") {
+                Button("Open Privacy Settings", systemImage: "gearshape") {
                     NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Photos")!)
                 }
-                .controlSize(.large)
+                .buttonStyle(VividButtonStyle())
             }
         }
+        .vividBackground()
     }
 }

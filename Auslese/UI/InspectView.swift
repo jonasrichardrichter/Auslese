@@ -38,14 +38,12 @@ struct InspectView: View {
             }
 
             VStack {
-                HStack(alignment: .top, spacing: 12) {
+                HStack(spacing: 12) {
                     RankBadge(rank: rank)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(photo.standingTitle).font(.headline)
-                        Text(photo.explanation).foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Text(status).foregroundStyle(.secondary)
+                    Explanation(photo: photo)
+                    Label(status, systemImage: statusSymbol)
+                        .foregroundStyle(.secondary)
+                        .fixedSize()
                     Button("Close", systemImage: "xmark") { model.inspecting = false }
                         .labelStyle(.iconOnly)
                         .keyboardShortcut(.cancelAction)
@@ -56,11 +54,13 @@ struct InspectView: View {
                 Spacer()
 
                 HStack(spacing: 16) {
-                    Button("Keep", systemImage: "checkmark.circle") { model.setKeep(true) }
+                    Button { model.setKeep(true) } label: { KeyHint(keys: ["K"], action: "Keep") }
                         .tint(keep ? .green : nil)
-                    Button("Delete", systemImage: "trash") { model.setKeep(false) }
+                    Button { model.setKeep(false) } label: { KeyHint(keys: ["D"], action: "Delete") }
                         .tint(keep ? nil : .red)
                     Divider().frame(height: 20)
+                    KeyHint(keys: ["←", "→"], action: "Photo").foregroundStyle(.secondary)
+                    KeyHint(keys: ["esc"], action: "Close").foregroundStyle(.secondary)
                     Text(zoomed ? "100 %" : "Fit").monospacedDigit().foregroundStyle(.secondary)
                 }
                 .buttonStyle(.glass)
@@ -74,6 +74,15 @@ struct InspectView: View {
         .task(id: photo.id) {
             (image, zoomed) = (nil, false)
             image = await model.image(photo.id, maxPixel: AppModel.inspectPixel)
+        }
+    }
+
+    private var statusSymbol: String {
+        switch model.availability[photo.id] {
+        case .iCloud: "icloud"
+        case .downloading: "icloud.and.arrow.down"
+        case .failed: "exclamationmark.icloud"
+        case .local, nil: "desktopcomputer"
         }
     }
 

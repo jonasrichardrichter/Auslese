@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 
 extension GroupingMode {
     var title: String {
@@ -26,6 +26,48 @@ extension GroupKind {
         case .similar: "Similar"
         }
     }
+
+    var symbol: String {
+        switch self {
+        case .burst: "square.stack.3d.down.right"
+        case .nearDuplicate: "square.on.square"
+        case .similar: "photo.on.rectangle.angled"
+        }
+    }
+}
+
+extension Signal {
+    var symbol: String {
+        switch self {
+        case .sharpness: "camera.aperture"
+        case .faceSharpness: "person.crop.square"
+        case .faceQuality: "face.smiling"
+        case .eyesOpen: "eye"
+        case .exposure: "sun.max"
+        case .aesthetics: "camera.viewfinder"
+        case .lensClean: "drop"
+        case .resolution: "arrow.up.left.and.arrow.down.right"
+        case .favorite: "heart.fill"
+        }
+    }
+}
+
+extension Standing {
+    var symbol: String {
+        switch self {
+        case .best: "star.fill"
+        case .good: "hand.thumbsup.fill"
+        case .weaker: "arrow.down.right"
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .best: .gold
+        case .good: .green
+        case .weaker: .orange
+        }
+    }
 }
 
 extension RankedPhoto {
@@ -38,11 +80,14 @@ extension RankedPhoto {
     }
 
     var explanation: String {
-        if !reasons.isEmpty { return reasons.joined(separator: " · ") }
+        reasons.isEmpty ? fallbackReason : reasons.map(\.text).joined(separator: " · ")
+    }
+
+    var fallbackReason: String {
         switch standing {
-        case .best: return "Close call"
-        case .good: return "Nearly as good"
-        case .weaker: return "Slightly weaker overall"
+        case .best: "Close call"
+        case .good: "Nearly as good"
+        case .weaker: "Slightly weaker overall"
         }
     }
 }

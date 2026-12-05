@@ -32,25 +32,42 @@ struct PhotoImage: View {
     }
 }
 
-/// "★ Best" on the winner, a quiet rank number on the rest.
+/// Rank number: gold with a star for the winner, quiet glass for the rest.
 struct RankBadge: View {
     let rank: Int
 
     var body: some View {
         if rank == 1 {
-            Label("Best", systemImage: "star.fill")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(.tint, in: .capsule)
+            Image(systemName: "star.fill")
+                .font(.caption.weight(.bold))
+                .foregroundStyle(.black)
+                .frame(width: 26, height: 26)
+                .background(Color.gold, in: .circle)
+                .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
+                .accessibilityLabel("Rank 1")
         } else {
             Text(rank, format: .number)
                 .font(.caption.weight(.semibold))
                 .monospacedDigit()
-                .frame(minWidth: 24, minHeight: 24)
+                .frame(minWidth: 26, minHeight: 26)
                 .glassEffect(in: .circle)
+                .accessibilityLabel("Rank \(rank)")
         }
+    }
+}
+
+/// "★ Best", "👍 Good" or "↘ Weaker" as a colored tag.
+struct StandingTag: View {
+    let standing: Standing
+    let title: String
+
+    var body: some View {
+        Label(title, systemImage: standing.symbol)
+            .font(.caption.weight(.bold))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .foregroundStyle(standing == .best ? Color.black : standing.color)
+            .background(standing == .best ? standing.color : standing.color.opacity(0.18), in: .capsule)
     }
 }
 
@@ -104,18 +121,42 @@ struct VerdictBadge: View {
     }
 }
 
+/// Standing tag plus reasons with icons; reasons collapse to icons when space is tight.
 struct Explanation: View {
     let photo: RankedPhoto
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(photo.standingTitle).font(.headline)
-            Text(photo.explanation)
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .lineLimit(2)
+        HStack(spacing: 10) {
+            StandingTag(standing: photo.standing, title: photo.standingTitle)
+            ViewThatFits(in: .horizontal) {
+                reasons(iconsOnly: false)
+                reasons(iconsOnly: true)
+            }
+            Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .font(.callout)
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private func reasons(iconsOnly: Bool) -> some View {
+        if photo.reasons.isEmpty {
+            Text(photo.fallbackReason).foregroundStyle(.secondary).lineLimit(1)
+        } else {
+            HStack(spacing: iconsOnly ? 8 : 12) {
+                ForEach(photo.reasons, id: \.self) { reason in
+                    Label {
+                        if !iconsOnly { Text(reason.text).foregroundStyle(.secondary) }
+                    } icon: {
+                        Image(systemName: reason.signal.symbol)
+                            .foregroundStyle(photo.standing == .best ? Color.green : Color.orange)
+                    }
+                    .lineLimit(1)
+                    .fixedSize()
+                    .help(reason.text)
+                }
+            }
+        }
     }
 }
 

@@ -28,11 +28,11 @@ struct OnboardingView: View {
         /// Three colors the background mesh flows between.
         var palette: [Color] {
             switch self {
-            case .welcome: [Color(red: 0.29, green: 0.24, blue: 0.94), Color(red: 0.56, green: 0.27, blue: 0.96), Color(red: 0.12, green: 0.39, blue: 0.94)]
-            case .grouping: [Color(red: 0.04, green: 0.42, blue: 0.94), Color(red: 0.02, green: 0.62, blue: 0.72), Color(red: 0.23, green: 0.22, blue: 0.84)]
-            case .best: [Color(red: 0.91, green: 0.35, blue: 0.05), Color(red: 0.84, green: 0.2, blue: 0.42), Color(red: 0.44, green: 0.28, blue: 0.91)]
-            case .learning: [Color(red: 0.44, green: 0.28, blue: 0.91), Color(red: 0.05, green: 0.6, blue: 0.47), Color(red: 0.11, green: 0.49, blue: 0.84)]
-            case .privacy: [Color(red: 0.11, green: 0.12, blue: 0.37), Color(red: 0.23, green: 0.36, blue: 0.86), Color(red: 0.37, green: 0.24, blue: 0.77)]
+            case .welcome: [.brand, .brandViolet, .brandDeep]
+            case .grouping: [.brand, Color(red: 0.02, green: 0.62, blue: 0.72), .brandDeep]
+            case .best: [Color(red: 0.91, green: 0.35, blue: 0.05), Color(red: 0.84, green: 0.2, blue: 0.42), .brand]
+            case .learning: [.brandViolet, Color(red: 0.05, green: 0.6, blue: 0.47), .brand]
+            case .privacy: [Color(red: 0.11, green: 0.1, blue: 0.35), .brand, .brandViolet]
             }
         }
     }
@@ -77,7 +77,6 @@ struct OnboardingView: View {
                 HStack {
                     Button("Back") { go(to: Page(rawValue: page.rawValue - 1) ?? .welcome) }
                         .buttonStyle(.glass)
-                        .controlSize(.large)
                         .keyboardShortcut(.leftArrow, modifiers: [])
                         .opacity(page == .welcome ? 0 : 1)
                         .disabled(page == .welcome)
@@ -85,15 +84,12 @@ struct OnboardingView: View {
                     PageDots(count: Page.allCases.count, current: page.rawValue)
                     Spacer()
                     Button(action: next) {
-                        Text(isLast ? (model.canAskForAccess ? "Allow Access to Photos" : "Get Started") : "Continue")
-                            .font(.headline)
-                            .foregroundStyle(.black)
-                            .padding(.horizontal, 22)
-                            .padding(.vertical, 11)
-                            .background(.white, in: .capsule)
-                            .shadow(color: .black.opacity(0.2), radius: 10, y: 4)
+                        HStack(spacing: 8) {
+                            Text(isLast ? (model.canAskForAccess ? "Allow Access to Photos" : "Get Started") : "Continue")
+                            Image(systemName: isLast ? "photo.badge.checkmark" : "arrow.right")
+                        }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(VividButtonStyle())
                     .keyboardShortcut(.defaultAction)
                     .disabled(finishing)
                 }
@@ -102,7 +98,7 @@ struct OnboardingView: View {
             .padding(.vertical, 28)
         }
         .foregroundStyle(.white)
-        .environment(\.colorScheme, .dark)
+        .preferredColorScheme(.dark)
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         .toolbar(removing: .title)
     }
@@ -130,7 +126,7 @@ private struct PageContent: View {
     let page: OnboardingView.Page
 
     var body: some View {
-        VStack(spacing: 34) {
+        VStack(spacing: 24) {
             Group {
                 switch page {
                 case .welcome: WelcomeIllustration()
@@ -140,17 +136,17 @@ private struct PageContent: View {
                 case .privacy: PromisesIllustration()
                 }
             }
-            .frame(height: 270)
+            .frame(height: 210)
 
             VStack(spacing: 12) {
                 Text(page.title)
-                    .font(.system(size: 40, weight: .bold, design: .rounded))
+                    .font(.system(size: 30, weight: .bold).width(.expanded))
                     .entrance(delay: 0.1)
                 Text(page.message)
-                    .font(.title3)
+                    .font(.system(size: 14))
                     .foregroundStyle(.white.opacity(0.85))
                     .multilineTextAlignment(.center)
-                    .frame(maxWidth: 540)
+                    .frame(maxWidth: 460)
                     .entrance(delay: 0.22)
             }
         }
@@ -172,51 +168,6 @@ private struct PageDots: View {
         .animation(.spring(duration: 0.4), value: current)
         .accessibilityElement()
         .accessibilityLabel("Page \(current + 1) of \(count)")
-    }
-}
-
-/// Fades, lifts and un-blurs a view into place after a short delay.
-private struct Entrance: ViewModifier {
-    let delay: Double
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var shown = false
-
-    func body(content: Content) -> some View {
-        content
-            .opacity(shown ? 1 : 0)
-            .offset(y: shown || reduceMotion ? 0 : 18)
-            .blur(radius: shown || reduceMotion ? 0 : 8)
-            .onAppear { withAnimation(.spring(duration: 0.8).delay(delay)) { shown = true } }
-    }
-}
-
-private extension View {
-    func entrance(delay: Double) -> some View { modifier(Entrance(delay: delay)) }
-}
-
-/// A slowly flowing 3×3 mesh gradient.
-private struct FlowingBackground: View {
-    let colors: [Color]
-    let still: Bool
-
-    var body: some View {
-        TimelineView(.animation(paused: still)) { context in
-            let t = still ? 0 : context.date.timeIntervalSinceReferenceDate
-            MeshGradient(width: 3, height: 3, points: points(at: t), colors: [
-                colors[0], colors[1], colors[2],
-                colors[1], colors[2], colors[0],
-                colors[2], colors[0], colors[1],
-            ])
-        }
-    }
-
-    private func points(at t: Double) -> [SIMD2<Float>] {
-        func wave(_ phase: Double, _ amount: Double) -> Float { Float(0.5 + sin(t * 0.4 + phase) * amount) }
-        return [
-            [0, 0], [wave(2.1, 0.2), 0], [1, 0],
-            [0, wave(0.9, 0.15)], [wave(0, 0.15), wave(1.7, 0.15)], [1, wave(3.3, 0.15)],
-            [0, 1], [wave(4.4, 0.2), 1], [1, 1],
-        ]
     }
 }
 
@@ -265,11 +216,11 @@ private struct Hills: Shape {
 private struct BestBadge: View {
     var body: some View {
         Label("Best", systemImage: "star.fill")
-            .font(.callout.weight(.bold))
+            .font(.caption.weight(.bold))
             .foregroundStyle(.black)
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
-            .background(Color(red: 1, green: 0.78, blue: 0.15), in: .capsule)
+            .background(Color.gold, in: .capsule)
             .overlay { Capsule().strokeBorder(.white, lineWidth: 2) }
             .shadow(color: .black.opacity(0.3), radius: 8, y: 4)
     }
@@ -283,14 +234,14 @@ private struct WelcomeIllustration: View {
         ZStack {
             Circle()
                 .fill(.white.opacity(0.18))
-                .frame(width: 230)
+                .frame(width: 180)
                 .blur(radius: 30)
                 .phaseAnimator(reduceMotion ? [1.0] : [0.9, 1.15]) { view, scale in
                     view.scaleEffect(scale)
                 } animation: { _ in .easeInOut(duration: 2.4) }
-            Image(nsImage: NSApplication.shared.applicationIconImage)
+            Image(.appIconArtwork)
                 .resizable()
-                .frame(width: 190, height: 190)
+                .frame(width: 140, height: 140)
                 .shadow(color: .black.opacity(0.3), radius: 24, y: 14)
                 .phaseAnimator(reduceMotion ? [0.0] : [-7.0, 7.0]) { view, y in
                     view.offset(y: y)
@@ -308,12 +259,12 @@ private struct GroupingIllustration: View {
     private struct Shot { let hue: Double; let scattered: CGSize; let angle: Double; let stack: Int; let depth: Int }
 
     private let shots = [
-        Shot(hue: 0.03, scattered: CGSize(width: -250, height: -70), angle: -12, stack: 0, depth: 0),
-        Shot(hue: 0.55, scattered: CGSize(width: -70, height: -95), angle: 8, stack: 1, depth: 0),
-        Shot(hue: 0.06, scattered: CGSize(width: 140, height: -75), angle: -6, stack: 0, depth: 1),
-        Shot(hue: 0.58, scattered: CGSize(width: -190, height: 75), angle: 10, stack: 1, depth: 1),
-        Shot(hue: 0.09, scattered: CGSize(width: 20, height: 80), angle: -9, stack: 0, depth: 2),
-        Shot(hue: 0.61, scattered: CGSize(width: 250, height: 60), angle: 14, stack: 1, depth: 2),
+        Shot(hue: 0.03, scattered: CGSize(width: -200, height: -56), angle: -12, stack: 0, depth: 0),
+        Shot(hue: 0.55, scattered: CGSize(width: -56, height: -76), angle: 8, stack: 1, depth: 0),
+        Shot(hue: 0.06, scattered: CGSize(width: 112, height: -60), angle: -6, stack: 0, depth: 1),
+        Shot(hue: 0.58, scattered: CGSize(width: -152, height: 60), angle: 10, stack: 1, depth: 1),
+        Shot(hue: 0.09, scattered: CGSize(width: 16, height: 64), angle: -9, stack: 0, depth: 2),
+        Shot(hue: 0.61, scattered: CGSize(width: 200, height: 48), angle: 14, stack: 1, depth: 2),
     ]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -322,21 +273,21 @@ private struct GroupingIllustration: View {
             ZStack {
                 ForEach(shots.indices, id: \.self) { index in
                     let shot = shots[index]
-                    let stackX: CGFloat = shot.stack == 0 ? -140 : 140
-                    MockPhoto(hue: shot.hue, width: 140)
+                    let stackX: CGFloat = shot.stack == 0 ? -112 : 112
+                    MockPhoto(hue: shot.hue, width: 112)
                         .rotationEffect(.degrees(grouped ? Double(shot.depth - 1) * 6 : shot.angle))
                         .offset(grouped
-                                ? CGSize(width: stackX + CGFloat(shot.depth) * 12 - 12, height: CGFloat(shot.depth) * -8 - 10)
+                                ? CGSize(width: stackX + CGFloat(shot.depth) * 10 - 10, height: CGFloat(shot.depth) * -6 - 8)
                                 : shot.scattered)
                         .zIndex(Double(shot.depth))
                 }
                 ForEach(0..<2, id: \.self) { stack in
-                    Text(stack == 0 ? "Burst · 3 photos" : "Same moment · 3 photos")
-                        .font(.callout.weight(.semibold))
+                    Label(stack == 0 ? "Burst · 3 photos" : "Same moment · 3 photos", systemImage: stack == 0 ? "square.stack.3d.down.right" : "clock")
+                        .font(.caption.weight(.semibold))
                         .padding(.horizontal, 12)
                         .padding(.vertical, 6)
                         .glassEffect(in: .capsule)
-                        .offset(x: stack == 0 ? -140 : 140, y: 105)
+                        .offset(x: stack == 0 ? -112 : 112, y: 80)
                         .opacity(grouped ? 1 : 0)
                         .scaleEffect(grouped ? 1 : 0.8)
                 }
@@ -357,28 +308,28 @@ private struct BestPickIllustration: View {
     var body: some View {
         PhaseAnimator(reduceMotion ? [Phase.reasons] : Phase.allCases) { phase in
             let picked = phase != .row
-            VStack(spacing: 30) {
-                HStack(spacing: 22) {
-                    MockPhoto(hue: 0.55, width: 160).blur(radius: 3)
+            VStack(spacing: 22) {
+                HStack(spacing: 18) {
+                    MockPhoto(hue: 0.55, width: 128).blur(radius: 3)
                         .opacity(picked ? 0.5 : 1)
                         .scaleEffect(picked ? 0.9 : 1)
-                    MockPhoto(hue: 0.55, width: 160)
+                    MockPhoto(hue: 0.55, width: 128)
                         .overlay(alignment: .top) {
                             if picked { BestBadge().offset(y: -16).transition(.scale(scale: 0.4).combined(with: .opacity)) }
                         }
                         .scaleEffect(picked ? 1.2 : 1)
                         .offset(y: picked ? -10 : 0)
                         .zIndex(1)
-                    MockPhoto(hue: 0.55, width: 160).brightness(-0.35)
+                    MockPhoto(hue: 0.55, width: 128).brightness(-0.35)
                         .opacity(picked ? 0.5 : 1)
                         .scaleEffect(picked ? 0.9 : 1)
                 }
                 HStack(spacing: 10) {
                     ForEach(reasons.indices, id: \.self) { index in
                         Label(reasons[index], systemImage: "checkmark")
-                            .font(.callout.weight(.medium))
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 7)
+                            .font(.caption.weight(.medium))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
                             .glassEffect(in: .capsule)
                             .opacity(phase == .reasons ? 1 : 0)
                             .offset(y: phase == .reasons ? 0 : 12)
@@ -415,12 +366,12 @@ private struct LearningIllustration: View {
                     let signal = signals[index]
                     let value = learned ? signal.after : signal.before
                     HStack(spacing: 14) {
-                        Text(signal.name).frame(width: 130, alignment: .leading)
+                        Text(signal.name).frame(width: 110, alignment: .leading)
                         Capsule()
                             .fill(.white.opacity(0.18))
-                            .frame(width: 260, height: 10)
+                            .frame(width: 200, height: 8)
                             .overlay(alignment: .leading) {
-                                Capsule().fill(.white).frame(width: 260 * value)
+                                Capsule().fill(.white).frame(width: 200 * value)
                             }
                         Image(systemName: signal.after > signal.before ? "arrow.up" : "arrow.down")
                             .frame(width: 18)
@@ -430,8 +381,8 @@ private struct LearningIllustration: View {
                     .font(.callout)
                 }
             }
-            .padding(26)
-            .glassEffect(in: .rect(cornerRadius: 26))
+            .padding(20)
+            .glassEffect(in: .rect(cornerRadius: 22))
         } animation: { learned in
             .spring(duration: 1.2, bounce: 0.2).delay(learned ? 1.2 : 2.6)
         }
@@ -441,7 +392,7 @@ private struct LearningIllustration: View {
 
 private struct PromisesIllustration: View {
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        VStack(alignment: .leading, spacing: 16) {
             Promise(symbol: "lock.shield.fill", title: "Analyzed on this Mac",
                     detail: "No uploads, no accounts, no tracking.", delay: 0.15)
             Promise(symbol: "icloud.fill", title: "Made for iCloud Photos",
@@ -449,9 +400,9 @@ private struct PromisesIllustration: View {
             Promise(symbol: "arrow.uturn.backward.circle.fill", title: "Nothing is lost by accident",
                     detail: "You confirm every deletion, and Recently Deleted keeps photos for 30 days.", delay: 0.45)
         }
-        .padding(28)
-        .frame(width: 520)
-        .glassEffect(in: .rect(cornerRadius: 28))
+        .padding(22)
+        .frame(width: 440)
+        .glassEffect(in: .rect(cornerRadius: 24))
     }
 }
 
@@ -465,8 +416,8 @@ private struct Promise: View {
     var body: some View {
         HStack(alignment: .top, spacing: 16) {
             Image(systemName: symbol)
-                .font(.title)
-                .frame(width: 36)
+                .font(.title2)
+                .frame(width: 30)
                 .symbolEffect(.bounce, value: bounce)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).font(.headline)

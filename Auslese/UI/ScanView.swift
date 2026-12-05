@@ -16,22 +16,26 @@ struct ScanView: View {
 
     var body: some View {
         @Bindable var model = model
-        VStack(spacing: 32) {
-            VStack(spacing: 10) {
-                Image(systemName: "photo.stack")
-                    .font(.system(size: 52, weight: .thin))
-                    .foregroundStyle(.tint)
+        VStack(spacing: 28) {
+            VStack(spacing: 12) {
+                Image(.appIconArtwork)
+                    .resizable()
+                    .frame(width: 96, height: 96)
+                    .shadow(color: .black.opacity(0.3), radius: 16, y: 8)
+                    .entrance(delay: 0)
                 Text("Find Similar Photos")
-                    .font(.largeTitle.weight(.semibold))
+                    .font(.system(size: 30, weight: .bold).width(.expanded))
+                    .entrance(delay: 0.08)
                 Text("Auslese groups similar shots, suggests the best of each and tells you why. Everything is analyzed on this Mac.")
                     .multilineTextAlignment(.center)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.white.opacity(0.85))
                     .frame(maxWidth: 420)
+                    .entrance(delay: 0.16)
             }
 
-            Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 14) {
+            Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 14, verticalSpacing: 16) {
                 GridRow {
-                    label("Photos")
+                    label("Photos", systemImage: "photo.on.rectangle")
                     Picker("Photos", selection: $model.scope.collectionID) {
                         Text("All Photos").tag(String?.none)
                         collections("Smart Albums", smart: true)
@@ -41,7 +45,7 @@ struct ScanView: View {
                     .fixedSize()
                 }
                 GridRow {
-                    label("Date")
+                    label("Date", systemImage: "calendar")
                     Picker("Date", selection: $range) {
                         ForEach(DateRange.allCases) { Text($0.rawValue).tag($0) }
                     }
@@ -53,13 +57,13 @@ struct ScanView: View {
                         Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
                         HStack {
                             DatePicker("From", selection: $from, displayedComponents: .date).labelsHidden()
-                            Text("to").foregroundStyle(.secondary)
+                            Text("to").foregroundStyle(.white.opacity(0.7))
                             DatePicker("To", selection: $to, in: from..., displayedComponents: .date).labelsHidden()
                         }
                     }
                 }
                 GridRow {
-                    label("Grouping")
+                    label("Grouping", systemImage: "square.stack.3d.up")
                     VStack(alignment: .leading, spacing: 6) {
                         Picker("Grouping", selection: $model.grouping) {
                             ForEach(GroupingMode.allCases) { Text($0.title).tag($0) }
@@ -69,28 +73,41 @@ struct ScanView: View {
                         .fixedSize()
                         Text(model.grouping.detail)
                             .font(.callout)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.white.opacity(0.7))
                     }
                 }
             }
+            .padding(24)
+            .glassEffect(in: .rect(cornerRadius: 24))
+            .entrance(delay: 0.24)
 
-            HStack(spacing: 12) {
+            HStack(spacing: 14) {
                 if model.canResume {
-                    Button("Back to Review") { model.showingScanSetup = false }
-                        .controlSize(.extraLarge)
+                    Button("Back to Review", systemImage: "chevron.left") { model.showingScanSetup = false }
+                        .buttonStyle(.glass)
+                        .controlSize(.large)
                 }
-                Button("Scan", action: scan)
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.extraLarge)
-                    .keyboardShortcut(.defaultAction)
+                Button(action: scan) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "sparkle.magnifyingglass")
+                        Text("Scan")
+                        KeyCap("↩").environment(\.colorScheme, .light)
+                    }
+                }
+                .buttonStyle(VividButtonStyle())
+                .keyboardShortcut(.defaultAction)
             }
+            .entrance(delay: 0.32)
         }
         .padding(48)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .vividBackground()
     }
 
-    private func label(_ text: String) -> some View {
-        Text(text).foregroundStyle(.secondary).gridColumnAlignment(.trailing)
+    private func label(_ text: String, systemImage: String) -> some View {
+        Label(text, systemImage: systemImage)
+            .foregroundStyle(.white.opacity(0.85))
+            .gridColumnAlignment(.trailing)
     }
 
     @ViewBuilder
