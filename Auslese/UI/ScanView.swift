@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Scan setup: shown on first launch and when the user starts a new scan.
+/// Scan configuration: shown on first launch and on request. Scanning itself runs continuously.
 struct ScanView: View {
     private static let collapsedCount = 7
 
@@ -16,9 +16,9 @@ struct ScanView: View {
                         .resizable()
                         .frame(width: 72, height: 72)
                         .shadow(color: .black.opacity(0.2), radius: 10, y: 5)
-                    Text("New Scan")
+                    Text("Configure Scanning")
                         .font(.system(size: 28, weight: .bold).width(.expanded))
-                    Text("Choose which photos to look through. Everything is analyzed on this Mac.")
+                    Text("Choose which photos Auslese keeps an eye on. Groups stay up to date as your library changes, all on this Mac.")
                         .foregroundStyle(.secondary)
                 }
                 .multilineTextAlignment(.center)
@@ -72,9 +72,9 @@ struct ScanView: View {
 
                 HStack(spacing: 12) {
                     if model.canResume {
-                        Button("Back to Review", systemImage: "chevron.left") { model.showingScanSetup = false }
+                        Button("Cancel") { model.showingScanSetup = false }
                     }
-                    Button("Scan", systemImage: "sparkle.magnifyingglass", action: model.scan)
+                    Button(model.canResume ? "Apply" : "Start Scanning", systemImage: "sparkle.magnifyingglass", action: model.scan)
                         .buttonStyle(.borderedProminent)
                         .keyboardShortcut(.defaultAction)
                 }

@@ -11,6 +11,8 @@ nonisolated protocol PhotoSource: Sendable {
     func fileSizes(for ids: [String]) async -> [String: Int64]
     /// Removes photos recoverably (Photos: Recently Deleted).
     func remove(_ ids: [String]) async throws
+    /// Fires whenever the underlying library changes; ends when the consumer stops listening.
+    func changes() -> AsyncStream<Void>
 }
 
 nonisolated enum ImageLoad: @unchecked Sendable {  // CGImage is immutable

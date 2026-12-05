@@ -111,9 +111,23 @@ nonisolated struct PhotosLibrarySource: PhotoSource {
         try await PHPhotoLibrary.shared().performChanges { PHAssetChangeRequest.deleteAssets(assets) }
     }
 
+    func changes() -> AsyncStream<Void> {
+        AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
+            let observer = ChangeObserver { continuation.yield() }
+            PHPhotoLibrary.shared().register(observer)
+            continuation.onTermination = { _ in PHPhotoLibrary.shared().unregisterChangeObserver(observer) }
+        }
+    }
+
     private static func fetch(_ ids: [String]) -> PHFetchResult<PHAsset> {
         let options = PHFetchOptions()
         options.includeAllBurstAssets = true
         return PHAsset.fetchAssets(withLocalIdentifiers: ids, options: options)
     }
+}
+
+private nonisolated final class ChangeObserver: NSObject, PHPhotoLibraryChangeObserver, Sendable {
+    let onChange: @Sendable () -> Void
+    init(_ onChange: @escaping @Sendable () -> Void) { self.onChange = onChange }
+    func photoLibraryDidChange(_ changeInstance: PHChange) { onChange() }
 }

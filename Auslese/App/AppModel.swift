@@ -80,6 +80,10 @@ final class AppModel {
     @ObservationIgnored private var analyses: [String: PhotoAnalysis] = [:]
     @ObservationIgnored private var requestedSizes: Set<String> = []
     @ObservationIgnored private var scanTask: Task<Void, Never>?
+    @ObservationIgnored private var libraryTask: Task<Void, Never>?
+    @ObservationIgnored private var analyzedVersions: [String: Double] = [:]
+    @ObservationIgnored private var updateGeneration = 0
+    @ObservationIgnored private var refreshQueued = false
     @ObservationIgnored private var regroupTask: Task<Void, Never>?
     @ObservationIgnored private var persistence: Task<Void, Never>?
 
@@ -138,7 +142,8 @@ final class AppModel {
         guard hasAccess else { return }
         collections = await source.collections()
         if let id = collectionID, !collections.contains(where: { $0.id == id }) { collectionID = nil }
-        if hasScanned, progress == nil, groups.isEmpty { scan() }
+        observeLibrary()
+        if hasScanned, progress == nil, groups.isEmpty { update() }
     }
 
     func requestAccess() async {
@@ -149,50 +154,102 @@ final class AppModel {
     func refreshAccess() {
         let wasAllowed = hasAccess
         access = PHPhotoLibrary.authorizationStatus(for: .readWrite)
-        if hasAccess, !wasAllowed { Task { collections = await source.collections() } }
+        if hasAccess, !wasAllowed {
+            Task { collections = await source.collections() }
+            observeLibrary()
+        }
     }
 
     // MARK: Scanning
 
+    /// Applies the configuration from the setup screen and starts over.
     func scan() {
         scanTask?.cancel()
         undoManager.removeAllActions()
         showingScanSetup = false
         hasScanned = true
         (groups, selection, focusedPhoto, skippedInCloud) = ([], nil, nil, 0)
-        progress = ScanProgress()
-        let scope = scope
-        scanTask = Task {
-            let list = await source.assets(in: scope)
-            let cached = await store?.analyses() ?? [:]
-            guard !Task.isCancelled else { return }
-            assets = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-            analyses = [:]
-            var todo: [PhotoAsset] = []
-            for asset in list {
-                if let hit = cached[asset.id], hit.version == asset.version { analyses[asset.id] = hit.analysis } else { todo.append(asset) }
-            }
-            progress = ScanProgress(total: list.count, done: list.count - todo.count)
-            regroup()
+        (analyses, analyzedVersions) = ([:], [:])
+        refreshQueued = false
+        update()
+    }
 
-            // Local photos first; iCloud-only ones afterwards as small previews, if allowed.
-            let inCloud = await analyze(todo, allowNetwork: false)
-            if downloadForAnalysis, !inCloud.isEmpty, !Task.isCancelled {
-                progress?.downloading = true
-                progress?.remainingInCloud = inCloud.count
-                _ = await analyze(inCloud, allowNetwork: true)
-            }
-            guard !Task.isCancelled else { return }
-            skippedInCloud = inCloud.count { analyses[$0.id] == nil }
-            progress = nil
-            regroup()
-        }
+    /// Brings groups up to date with the library without disturbing the review.
+    func refresh() {
+        guard hasAccess, hasScanned else { return }
+        if scanTask != nil { refreshQueued = true } else { update() }
     }
 
     func stopScan() {
         scanTask?.cancel()
+        scanTask = nil
         progress = nil
         regroup()
+    }
+
+    /// Re-reads the library, analyzes what's new or edited, drops what's gone.
+    private func update() {
+        updateGeneration += 1
+        let generation = updateGeneration
+        let scope = scope
+        scanTask = Task {
+            await runUpdate(scope: scope)
+            guard generation == updateGeneration else { return }
+            scanTask = nil
+            if refreshQueued {
+                refreshQueued = false
+                refresh()
+            }
+        }
+    }
+
+    private func runUpdate(scope: ScanScope) async {
+        let list = await source.assets(in: scope)
+        guard !Task.isCancelled else { return }
+        assets = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        analyses = analyses.filter { assets[$0.key] != nil }
+
+        var todo: [PhotoAsset] = []
+        var cached: [String: (version: Double, analysis: PhotoAnalysis)]?
+        for asset in list where analyses[asset.id] == nil || analyzedVersions[asset.id] != asset.version {
+            if cached == nil { cached = await store?.analyses() ?? [:] }
+            if let hit = cached?[asset.id], hit.version == asset.version {
+                (analyses[asset.id], analyzedVersions[asset.id]) = (hit.analysis, hit.version)
+            } else {
+                todo.append(asset)
+            }
+        }
+        guard !Task.isCancelled else { return }
+        if !todo.isEmpty { progress = ScanProgress(total: list.count, done: list.count - todo.count) }
+        regroup()
+        guard !todo.isEmpty else { return }
+
+        // Local photos first; iCloud-only ones afterwards as small previews, if allowed.
+        let inCloud = await analyze(todo, allowNetwork: false)
+        if downloadForAnalysis, !inCloud.isEmpty, !Task.isCancelled {
+            progress?.downloading = true
+            progress?.remainingInCloud = inCloud.count
+            _ = await analyze(inCloud, allowNetwork: true)
+        }
+        guard !Task.isCancelled else { return }
+        skippedInCloud = inCloud.count { analyses[$0.id] == nil }
+        progress = nil
+        regroup()
+    }
+
+    /// Library changes (new photos, edits, deletions, iCloud sync) arrive in bursts; settle, then update.
+    private func observeLibrary() {
+        guard libraryTask == nil else { return }
+        libraryTask = Task {
+            var settle: Task<Void, Never>?
+            for await _ in source.changes() {
+                settle?.cancel()
+                settle = Task {
+                    try? await Task.sleep(for: .seconds(2))
+                    if !Task.isCancelled { refresh() }
+                }
+            }
+        }
     }
 
     /// Returns the photos that are only in iCloud.
@@ -204,6 +261,7 @@ final class AppModel {
             switch event {
             case .analyzed(let id, let analysis):
                 analyses[id] = analysis
+                analyzedVersions[id] = assets[id]?.version
                 progress?.done += 1
                 if allowNetwork { availability[id] = .iCloud; progress?.remainingInCloud -= 1 }
             case .inCloud(let asset):

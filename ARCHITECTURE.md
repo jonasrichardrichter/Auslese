@@ -25,6 +25,7 @@ protocol PhotoSource: Sendable {
     func image(for: id, maxPixel:, allowNetwork:, progress:) async -> ImageLoad
     func fileSizes(for: [id]) async -> [id: Int64]
     func remove(_ ids: [String]) async throws              // recoverable removal
+    func changes() -> AsyncStream<Void>                    // library changed
 }
 enum ImageLoad { case image(CGImage), inCloud, failed }
 ```
@@ -35,6 +36,10 @@ mixed libraries are handled:
 1. Scan pass 1 analyzes everything already on the Mac (network off).
 2. Pass 2 asks Photos for small iCloud previews of the rest (setting, on by default).
 3. Review loads local first and only downloads what the user is looking at, with progress.
+
+Scanning is continuous: the configuration (album, time range, grouping) is remembered, every
+launch updates from the cache, and library changes trigger an incremental update that analyzes
+new or edited photos and drops removed ones without disturbing the review.
 
 `Availability` (`local`, `iCloud`, `downloading(p)`, `failed`) is tracked per photo in the app
 and shown as a quiet badge only when it is not local.

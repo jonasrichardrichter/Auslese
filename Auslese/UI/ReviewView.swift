@@ -20,7 +20,7 @@ struct ReviewView: View {
                 } description: {
                     Text("Nothing here needs review. Try another album or a broader grouping.")
                 } actions: {
-                    Button("New Scan") { model.showingScanSetup = true }
+                    Button("Configure Scanning", systemImage: "slider.horizontal.3") { model.showingScanSetup = true }
                 }
             } else {
                 ContentUnavailableView("Select a Group", systemImage: "square.stack")
@@ -49,8 +49,8 @@ struct GroupList: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { ScanStatus() }
         .toolbar {
-            Button("New Scan", systemImage: "plus.magnifyingglass") { model.showingScanSetup = true }
-                .help("New Scan (⌘N)")
+            Button("Configure Scanning", systemImage: "slider.horizontal.3") { model.showingScanSetup = true }
+                .help("Configure Scanning (⌘N)")
         }
     }
 }

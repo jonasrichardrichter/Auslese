@@ -20,7 +20,7 @@ calm native UI, keyboard first.
 
 - [ ] Calibrate grouping thresholds on labeled real libraries (today: synthetic edits)
 - [ ] Cancel image requests for tiles that scroll away
-- [ ] React to Photos library changes during review (`PHPhotoLibraryChangeObserver`)
+- [x] React to Photos library changes live (`PHPhotoLibraryChangeObserver`)
 - [ ] Prune cached analyses of photos that no longer exist
 - [ ] Measure and tune a 50 000-photo library (memory, scan time, regroup time)
 - [ ] Public file sizes if PhotoKit ever offers them (today: guarded undocumented key)

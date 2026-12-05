@@ -6,7 +6,7 @@ struct ReviewCommands: Commands {
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
-            Button("New Scan…") { model.showingScanSetup = true }
+            Button("Configure Scanning…") { model.showingScanSetup = true }
                 .keyboardShortcut("n")
                 .disabled(!model.hasAccess || model.confirming)
         }
