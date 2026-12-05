@@ -79,7 +79,11 @@ struct LoadTests {
                     aesthetics: .random(in: -0.5...0.5, using: &random), lensClean: 1, faceCount: faces,
                     faceQuality: faces > 0 ? .random(in: 0...1, using: &random) : nil,
                     faceSharpness: faces > 0 ? .random(in: 2...8, using: &random) : nil,
-                    eyesOpen: faces > 0 ? .random(in: 0...0.4, using: &random) : nil)
+                    eyesOpen: faces > 0 ? .random(in: 0...0.4, using: &random) : nil,
+                    othersEyesOpen: faces > 1 ? .random(in: 0...0.4, using: &random) : nil,
+                    othersFaceQuality: faces > 1 ? .random(in: 0...1, using: &random) : nil,
+                    contrast: .random(in: 0.1...0.3, using: &random), colorfulness: .random(in: 0...0.4, using: &random),
+                    horizonTilt: nil, framing: .random(in: 0...1, using: &random))
                 let asset = PhotoAsset(
                     id: String(items.count), creationDate: Date(timeIntervalSinceReferenceDate: time), modificationDate: nil,
                     pixelWidth: 4032, pixelHeight: 3024, burstID: nil, isFavorite: false)

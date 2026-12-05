@@ -143,6 +143,12 @@ extension Signal {
         case .lensClean: "drop"
         case .resolution: "arrow.up.left.and.arrow.down.right"
         case .favorite: "heart.fill"
+        case .contrast: "circle.lefthalf.filled"
+        case .colorfulness: "paintpalette"
+        case .horizon: "level"
+        case .framing: "squareshape.split.3x3"
+        case .othersEyesOpen: "eyes"
+        case .othersFaceQuality: "person.2"
         }
     }
 }

@@ -28,5 +28,7 @@ func featurePrint(_ axis: Int, tilt: Float = 0) -> [Float] {
 func signals(sharpness: Float = 5, faceSharpness: Float? = nil, eyes: Float? = nil, faces: Int = 0) -> QualitySignals {
     QualitySignals(
         sharpness: sharpness, exposure: 0.8, aesthetics: 0.2, lensClean: 1, faceCount: faces,
-        faceQuality: faces > 0 ? 0.5 : nil, faceSharpness: faceSharpness, eyesOpen: eyes)
+        faceQuality: faces > 0 ? 0.5 : nil, faceSharpness: faceSharpness, eyesOpen: eyes,
+        othersEyesOpen: faces > 1 ? eyes : nil, othersFaceQuality: faces > 1 ? 0.5 : nil,
+        contrast: 0.2, colorfulness: 0.15, horizonTilt: nil, framing: 0.5)
 }

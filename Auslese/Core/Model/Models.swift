@@ -37,15 +37,23 @@ nonisolated struct PhotoAnalysis: Sendable {
     var signals: QualitySignals
 }
 
+/// "Main person" is the most prominent face: the largest, discounted by its distance from the middle.
+/// Everyone else counts separately, so learning can tell how much the others matter.
 nonisolated struct QualitySignals: Sendable, Codable {
     var sharpness: Float  // log Laplacian variance of the whole frame
     var exposure: Float  // 0…1, penalizes clipping and extreme brightness
     var aesthetics: Float  // Vision overall score, -1…1
     var lensClean: Float  // 1 - Vision smudge confidence
     var faceCount: Int
-    var faceQuality: Float?  // mean Vision face capture quality
-    var faceSharpness: Float?  // log Laplacian variance of the largest face
-    var eyesOpen: Float?  // smallest eye aspect ratio across faces
+    var faceQuality: Float?  // Vision face capture quality of the main person
+    var faceSharpness: Float?  // log Laplacian variance of the main person's face
+    var eyesOpen: Float?  // eye aspect ratio of the main person
+    var othersEyesOpen: Float?  // smallest eye aspect ratio among everyone else
+    var othersFaceQuality: Float?  // mean face capture quality of everyone else
+    var contrast: Float  // RMS contrast of the luminance, 0…0.5
+    var colorfulness: Float  // Hasler–Süsstrunk colorfulness, 0 for gray
+    var horizonTilt: Float?  // degrees off level, when Vision finds a horizon
+    var framing: Float?  // 0…1, how close the subject sits to a thirds or golden-section crossing
 }
 
 nonisolated enum GroupingMode: String, CaseIterable, Identifiable, Sendable {

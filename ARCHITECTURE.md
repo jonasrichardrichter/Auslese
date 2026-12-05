@@ -78,7 +78,7 @@ A camera-import source later implements the same protocol (scope = a mounted dev
 |---|---|
 | `PhotoAsset` | id, dates, pixel size, burst id, favorite — what the source knows without pixels |
 | `PhotoAnalysis` | L2-normalized Vision feature print + `QualitySignals` |
-| `QualitySignals` | sharpness, exposure, aesthetics, lens smudge, face count/quality/sharpness, eye openness |
+| `QualitySignals` | sharpness, exposure, aesthetics, lens smudge, contrast, colorfulness, horizon tilt, framing; the main person's face quality, sharpness and eyes, and everyone else's eyes and faces |
 | `PhotoGroup` | id, kind (burst / near-duplicate / similar), date, ranked photos |
 | `RankedPhoto` | score, standing (best / good / weaker), human reasons |
 | `Decision` | keep or delete per photo; `committed` once applied in Photos |
@@ -88,8 +88,12 @@ A camera-import source later implements the same protocol (scope = a mounted dev
 ## Pipeline
 
 1. **Analyze** (`Analyzer`) — one 1024 px image per photo, one Vision pass (feature print,
-   face landmarks, face capture quality, aesthetics, lens smudge) plus Laplacian sharpness and
-   histogram exposure via Accelerate. Cached in SwiftData keyed by asset id + modification date.
+   face landmarks, face capture quality, aesthetics, lens smudge, horizon, attention saliency) plus
+   Laplacian sharpness, histogram exposure and RMS contrast via Accelerate and colorfulness on the
+   small print copy. The main person is the most prominent face (largest, discounted by distance from
+   the middle); everyone else is measured separately, so learning finds out how much they matter.
+   Framing scores how close the main face, or else the most salient object, sits to a thirds or
+   golden-section crossing. Cached in SwiftData keyed by asset id + modification date.
 2. **Group** (`Grouper`) — photos sorted by time; each is compared with neighbors inside a time
    window. Linked when feature-print distance is below the mode threshold (strict / balanced /
    aggressive), relaxed for shots with the same number of faces (same people, new pose)

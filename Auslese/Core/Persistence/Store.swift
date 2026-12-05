@@ -116,9 +116,11 @@ actor Store {
 
     func preferences() -> Preferences {
         guard let profile = fetch(FetchDescriptor<LearnedProfile>()).first,
-            profile.weights.count == Signal.allCases.count
+            profile.weights.count <= Signal.allCases.count
         else { return Preferences() }
-        return Preferences(weights: profile.weights, groupingBias: profile.groupingBias, learnedGroups: profile.learnedGroups)
+        // Signals added since the profile was saved start at their prior; what was learned stays.
+        let weights = profile.weights + Signal.allCases.dropFirst(profile.weights.count).map(\.prior)
+        return Preferences(weights: weights, groupingBias: profile.groupingBias, learnedGroups: profile.learnedGroups)
     }
 
     func save(_ preferences: Preferences) {

@@ -53,6 +53,20 @@ struct StoreTests {
         #expect(await store.cleanups().isEmpty)
     }
 
+    @Test func newSignalsStartAtTheirPriorAndLearnedWeightsStay() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try Store(directory: directory)
+        var preferences = Preferences()
+        preferences.weights = Array(repeating: 3, count: 9)  // saved when there were nine signals
+        preferences.learnedGroups = 12
+        await store.save(preferences)
+        let loaded = await store.preferences()
+        #expect(loaded.weights.count == Signal.allCases.count && loaded.learnedGroups == 12)
+        #expect(loaded.weights.prefix(9).allSatisfy { $0 == 3 })
+        #expect(loaded.weights.last == Signal.allCases.last?.prior)
+    }
+
     @Test func keepsCleanupsInOrder() async throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

@@ -12,6 +12,7 @@ import Foundation
 /// A quality signal the ranker weighs. Order is the index into `Preferences.weights`.
 nonisolated enum Signal: Int, CaseIterable, Identifiable, Sendable {
     case sharpness, faceSharpness, faceQuality, eyesOpen, exposure, aesthetics, lensClean, resolution, favorite
+    case contrast, colorfulness, horizon, framing, othersEyesOpen, othersFaceQuality
 
     var id: Self { self }
 
@@ -26,6 +27,12 @@ nonisolated enum Signal: Int, CaseIterable, Identifiable, Sendable {
         case .lensClean: .signalLensClean
         case .resolution: .signalResolution
         case .favorite: .signalFavorite
+        case .contrast: .signalContrast
+        case .colorfulness: .signalColorfulness
+        case .horizon: .signalHorizon
+        case .framing: .signalFraming
+        case .othersEyesOpen: .signalOthersEyesOpen
+        case .othersFaceQuality: .signalOthersFaceQuality
         }
     }
 
@@ -40,6 +47,12 @@ nonisolated enum Signal: Int, CaseIterable, Identifiable, Sendable {
         case .lensClean: .signalLensClean
         case .resolution: .reasonHigherResolution
         case .favorite: .reasonFavorite
+        case .contrast: .reasonMoreContrast
+        case .colorfulness: .reasonMoreColorful
+        case .horizon: .reasonStraighterHorizon
+        case .framing: .reasonSubjectWellPlaced
+        case .othersEyesOpen: .reasonOthersEyesOpen
+        case .othersFaceQuality: .reasonOthersLookBetter
         }
     }
 
@@ -54,6 +67,12 @@ nonisolated enum Signal: Int, CaseIterable, Identifiable, Sendable {
         case .lensClean: .reasonLensSmudge
         case .resolution: .reasonLowerResolution
         case .favorite: nil
+        case .contrast: .reasonFlatter
+        case .colorfulness: .reasonDullerColors
+        case .horizon: .reasonTiltedHorizon
+        case .framing: .reasonSubjectLessWellPlaced
+        case .othersEyesOpen: .reasonOthersEyesLessOpen
+        case .othersFaceQuality: .reasonOthersLookWorse
         }
     }
 
@@ -61,11 +80,15 @@ nonisolated enum Signal: Int, CaseIterable, Identifiable, Sendable {
     var scale: Double {
         switch self {
         case .sharpness, .faceSharpness, .resolution, .favorite: 1
-        case .faceQuality: 0.2
-        case .eyesOpen: 0.15
+        case .faceQuality, .othersFaceQuality: 0.2
+        case .eyesOpen, .othersEyesOpen: 0.15
         case .exposure: 0.15
         case .aesthetics: 0.3
         case .lensClean: 0.4
+        case .contrast: 0.06
+        case .colorfulness: 0.1
+        case .horizon: 4  // degrees
+        case .framing: 0.4
         }
     }
 
@@ -81,6 +104,12 @@ nonisolated enum Signal: Int, CaseIterable, Identifiable, Sendable {
         case .lensClean: 0.5
         case .resolution: 0.4
         case .favorite: 2
+        case .contrast: 0.4
+        case .colorfulness: 0.3
+        case .horizon: 0.5
+        case .framing: 0.3
+        case .othersEyesOpen: 0.8
+        case .othersFaceQuality: 0.5
         }
     }
 
@@ -95,6 +124,12 @@ nonisolated enum Signal: Int, CaseIterable, Identifiable, Sendable {
         case .lensClean: Double(s.lensClean)
         case .resolution: log2(Double(max(1, asset.pixelWidth * asset.pixelHeight)))
         case .favorite: asset.isFavorite ? 1 : 0
+        case .contrast: Double(s.contrast)
+        case .colorfulness: Double(s.colorfulness)
+        case .horizon: -Double(s.horizonTilt ?? 0)  // no horizon found: nothing to straighten
+        case .framing: s.framing.map(Double.init)
+        case .othersEyesOpen: s.othersEyesOpen.map(Double.init)
+        case .othersFaceQuality: s.othersFaceQuality.map(Double.init)
         }
     }
 }
