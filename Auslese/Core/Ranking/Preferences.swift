@@ -34,8 +34,7 @@ nonisolated struct Preferences: Codable, Sendable, Equatable {
     /// Fits the weights to every finished group at once: pairwise logistic (Bradley–Terry) regression in
     /// which each kept photo should outscore each deleted one, pulled toward the priors so a few groups
     /// can't dominate. Each group counts once, however many pairs it has.
-    /// `factors` are the user's priorities the ranking multiplies the weights with (1 = normal).
-    mutating func train(on examples: [Example], factors: [Double]) {
+    mutating func train(on examples: [Example]) {
         let priors = Signal.allCases.map(\.prior)
         var pairs: [(x: [Double], weight: Double)] = []
         for example in examples {
@@ -44,7 +43,7 @@ nonisolated struct Preferences: Codable, Sendable, Equatable {
             for k in keep {
                 for d in drop {
                     let x = priors.indices.map { s in
-                        (example.features[k][safe: s] - example.features[d][safe: s]) * factors[s]
+                        example.features[k][safe: s] - example.features[d][safe: s]
                     }
                     pairs.append((x, 1 / Double(keep.count * drop.count)))
                 }

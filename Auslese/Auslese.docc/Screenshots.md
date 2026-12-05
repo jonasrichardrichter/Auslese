@@ -21,4 +21,4 @@ Dolomiti), settings and database. Allow screen recording for your terminal when 
 3. Compare, side by side.
 4. Inspect, full window.
 5. The confirmation sheet.
-6. Settings → Priorities.
+6. Settings → Learning, with the personal style.

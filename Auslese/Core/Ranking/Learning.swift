@@ -26,9 +26,9 @@ nonisolated extension Preferences {
     /// Both models refit to every finished group, off the main actor: the ranking weights and, once
     /// there are enough groups, the personal-style network.
     @concurrent
-    func fitted(to examples: [Example], factors: [Double]) async -> (weights: [Double], style: StyleModel?) {
+    func fitted(to examples: [Example]) async -> (weights: [Double], style: StyleModel?) {
         var fitted = self
-        fitted.train(on: examples, factors: factors)
+        fitted.train(on: examples)
         do {
             return (fitted.weights, try await StyleModel.train(on: examples))
         } catch {

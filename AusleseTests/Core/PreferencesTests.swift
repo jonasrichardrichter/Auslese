@@ -13,8 +13,6 @@ import Testing
 @testable import Auslese
 
 struct PreferencesTests {
-    private let normal = Signal.allCases.map { _ in Priority.normal.factor }
-
     @Test @MainActor func learnsWhatTheUserKeeps() {
         // The user keeps the higher-resolution photo even though it is less sharp, group after group.
         var preferences = Preferences()
@@ -23,7 +21,7 @@ struct PreferencesTests {
             (asset: asset("small", at: 1, pixels: 2000), signals: signals(sharpness: 5)),
         ]
         let example = Example(features: Ranker.features(members), kept: [true, false], prints: [])
-        preferences.train(on: Array(repeating: example, count: 40), factors: normal)
+        preferences.train(on: Array(repeating: example, count: 40))
         #expect(preferences.emphasis(.resolution) == .more)
         #expect(preferences.weights[Signal.sharpness.rawValue] < Signal.sharpness.prior)
         let best = Ranker.rank(members, weights: preferences.weights)[0]
@@ -53,24 +51,9 @@ struct PreferencesTests {
         var features = Ranker.features(members)
         features = features.map { Array($0.dropLast()) }  // saved before the newest signal existed
         var preferences = Preferences()
-        preferences.train(on: [Example(features: features, kept: [true, false], prints: [])], factors: normal)
+        preferences.train(on: [Example(features: features, kept: [true, false], prints: [])])
         let sharpness = preferences.weights[Signal.sharpness.rawValue]
         #expect(sharpness > Signal.sharpness.prior && sharpness < Signal.sharpness.prior * 1.5)
-    }
-
-    @Test func lowerPriorityLearnsLess() {
-        let members = [
-            (asset: asset("sharp", at: 0), signals: signals(sharpness: 6)),
-            (asset: asset("soft", at: 1), signals: signals(sharpness: 4)),
-        ]
-        let example = Example(features: Ranker.features(members), kept: [true, false], prints: [])
-        var normal = Preferences()
-        var less = Preferences()
-        normal.train(on: [example], factors: self.normal)
-        less.train(on: [example], factors: Signal.allCases.map { $0 == .sharpness ? Priority.less.factor : 1 })
-        let sharpness = Signal.sharpness.rawValue
-        #expect(less.weights[sharpness] > Signal.sharpness.prior)
-        #expect(less.weights[sharpness] < normal.weights[sharpness])
     }
 
     @Test func personalStyleLearnsWhatKeptPhotosLookLike() async throws {

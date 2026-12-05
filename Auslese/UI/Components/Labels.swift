@@ -67,16 +67,6 @@ extension AppModel.RemovalTarget {
     }
 }
 
-extension Priority {
-    var title: LocalizedStringResource {
-        switch self {
-        case .less: .priorityLess
-        case .normal: .priorityNormal
-        case .more: .priorityMore
-        }
-    }
-}
-
 extension Preferences.Emphasis {
     var title: LocalizedStringResource {
         switch self {

@@ -133,9 +133,7 @@ models are refit in the background on all of them:
   any other; examples store the style feature as it was at review time, so that weight stays honest.
 
 Groups where everything was kept nudge the grouping threshold tighter; groups with deletions nudge it
-looser (`Preferences.learn`).
-Settings shows what was learned in words ("Matters more to you"). Users can also set a priority per
-signal (Less / Normal / More); it multiplies the learned weight for ranking, and learning accounts for it.
+looser (`Preferences.learn`). Ranking is learned only: there are no manual weights to set.
 
 Decisions are persisted per photo. A group is only suggested again if it contains a photo
 without a decision.

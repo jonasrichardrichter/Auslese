@@ -11,7 +11,7 @@ import SwiftUI
 
 /// Settings in the macOS style: one toolbar tab per topic, grouped forms, changes apply immediately.
 struct SettingsView: View {
-    enum Pane: String { case general, scanning, priorities, learning, advanced }
+    enum Pane: String { case general, scanning, learning, advanced }
 
     /// Shared with `ConfigureScanningButton`, which opens Settings on the Scanning pane.
     @AppStorage("settingsPane") private var pane = Pane.general
@@ -20,7 +20,6 @@ struct SettingsView: View {
         TabView(selection: $pane) {
             Tab(.settingsPaneGeneral, systemImage: "gearshape", value: Pane.general) { GeneralPane() }
             Tab(.settingsPaneScanning, systemImage: "sparkle.magnifyingglass", value: Pane.scanning) { ScanningPane() }
-            Tab(.settingsPanePriorities, systemImage: "slider.horizontal.3", value: Pane.priorities) { PrioritiesPane() }
             Tab(.settingsPaneLearning, systemImage: "sparkles", value: Pane.learning) { LearningPane() }
             Tab(.settingsPaneAdvanced, systemImage: "wrench.and.screwdriver", value: Pane.advanced) { AdvancedPane() }
         }

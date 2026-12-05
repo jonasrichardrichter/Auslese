@@ -73,20 +73,6 @@ final class AppModel {
             loadSizes()
         }
     }
-    /// The user's say in ranking, per signal; learning builds on top. Stored by signal name.
-    var priorities: [Signal: Priority] = {
-        let stored = AppModel.defaults.dictionary(forKey: "priorities") as? [String: Int] ?? [:]
-        return Dictionary(
-            uniqueKeysWithValues: Signal.allCases.compactMap { signal in
-                stored["\(signal)"].flatMap(Priority.init).map { (signal, $0) }
-            })
-    }()
-    {
-        didSet {
-            AppModel.defaults.set(Dictionary(uniqueKeysWithValues: priorities.map { ("\($0.key)", $0.value.rawValue) }), forKey: "priorities")
-            regroup()
-        }
-    }
     var removalTarget = RemovalTarget(rawValue: AppModel.defaults.string(forKey: "removalTarget") ?? "") ?? .recentlyDeleted {
         didSet { AppModel.defaults.set(removalTarget.rawValue, forKey: "removalTarget") }
     }
@@ -220,8 +206,6 @@ final class AppModel {
         return scope
     }
 
-    /// Per signal, the user's priority as a weight multiplier.
-    var priorityFactors: [Double] { Signal.allCases.map { (priorities[$0] ?? .normal).factor } }
     var pendingRemoval: [String] { decisions.filter { !$0.value.committed && !$0.value.keep }.map(\.key).sorted() }
     var hasStagedDecisions: Bool { decisions.values.contains { !$0.committed } }
     var reviewedCount: Int { groups.count { isDone($0) } }
@@ -467,11 +451,11 @@ final class AppModel {
 
     private func rebuildGroups() async {
         let started = ContinuousClock.now
-        let (assets, analyses, mode, preferences, factors) = (assets, analyses, grouping, preferences, priorityFactors)
+        let (assets, analyses, mode, preferences) = (assets, analyses, grouping, preferences)
         let settled = Set(decisions.filter(\.value.committed).keys)
         let (groups, memo) = await Grouper.rankedGroups(
             assets: assets, analyses: analyses, mode: mode, bias: preferences.groupingBias,
-            weights: zip(preferences.weights, factors).map(*), settled: settled, memo: self.memo, style: style)
+            weights: preferences.weights, settled: settled, memo: self.memo, style: style)
         self.memo.copies = memo.copies  // still right if this pass was superseded, and the next one needn't search again
         guard !Task.isCancelled else { return }
         self.memo.styleScores = memo.styleScores
@@ -717,13 +701,13 @@ extension AppModel {
 
     /// Refits the weights and the personal style to every finished group, one training at a time.
     private func retrain() {
-        let (previous, store, factors) = (trainTask, store, priorityFactors)
+        let (previous, store) = (trainTask, store)
         previous?.cancel()
         trainTask = Task {
             await previous?.value
             guard let examples = await store?.examples(), !Task.isCancelled else { return }
             let started = ContinuousClock.now
-            let (weights, style) = await preferences.fitted(to: examples, factors: factors)
+            let (weights, style) = await preferences.fitted(to: examples)
             guard !Task.isCancelled else { return }
             Log.review.info("Learned from \(examples.count) groups, personal style \(style == nil ? "waiting" : "active") (\(started.elapsed))")
             (preferences.weights, self.style, memo.styleScores, styleGroups) = (weights, style, [:], examples.count(where: \.hasChoice))
