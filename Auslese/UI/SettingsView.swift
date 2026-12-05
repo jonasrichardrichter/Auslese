@@ -1,23 +1,53 @@
 import SwiftUI
 
 struct SettingsView: View {
+    enum Pane: String { case scanning, learning }
+
+    /// Shared with `ConfigureScanningButton`, which opens Settings on the Scanning pane.
+    @AppStorage("settingsPane") private var pane = Pane.scanning
+
+    var body: some View {
+        TabView(selection: $pane) {
+            Tab("Scanning", systemImage: "sparkle.magnifyingglass", value: Pane.scanning) { ScanningPane() }
+            Tab("Learning", systemImage: "sparkles", value: Pane.learning) { LearningPane() }
+        }
+        .tint(Color.brand)
+    }
+}
+
+/// What Auslese watches. Changes apply on their own; groups update in the background.
+private struct ScanningPane: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var model = model
+        ScrollView {
+            VStack(alignment: .leading, spacing: 26) {
+                ScanConfigurationForm()
+                Toggle(isOn: $model.downloadForAnalysis) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Download previews from iCloud for analysis")
+                        Text("Photos fetches small previews of photos that are only in iCloud. They're analyzed on this Mac like everything else.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .padding(24)
+        }
+        .frame(width: 640, height: 560)
+    }
+}
+
+private struct LearningPane: View {
     @Environment(AppModel.self) private var model
     @State private var confirmingForget = false
 
     var body: some View {
-        @Bindable var model = model
         let learned = Signal.allCases.filter { model.preferences.emphasis($0) != .usual }
         let bias = model.preferences.groupingBias
 
         Form {
-            Section {
-                Toggle(isOn: $model.downloadForAnalysis) {
-                    Label("Download previews from iCloud for analysis", systemImage: "icloud.and.arrow.down")
-                }
-            } footer: {
-                Text("Photos fetches small previews of photos that are only in iCloud. They're analyzed on this Mac like everything else.")
-            }
-
             Section {
                 if model.preferences.learnedGroups == 0 {
                     Text("Auslese learns from the groups you finish. Nothing yet.")
@@ -59,7 +89,6 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .tint(Color.brand)
         .frame(width: 480)
         .fixedSize(horizontal: false, vertical: true)
         .confirmationDialog("Forget your review history?", isPresented: $confirmingForget) {
@@ -68,4 +97,20 @@ struct SettingsView: View {
             Text("Staged choices that haven't been applied yet are discarded too.")
         }
     }
+}
+
+/// Opens Settings on the Scanning pane.
+struct ConfigureScanningButton: View {
+    @Environment(\.openSettings) private var openSettings
+
+    var body: some View {
+        Button("Configure Scanning", systemImage: "slider.horizontal.3") {
+            UserDefaults.standard.set(SettingsView.Pane.scanning.rawValue, forKey: "settingsPane")
+            openSettings()
+        }
+    }
+}
+
+#Preview("Settings") {
+    SettingsView().environment(AppModel())
 }

@@ -70,8 +70,9 @@ struct AllClearView: View {
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: 400)
-                Button("Configure Scanning", systemImage: "slider.horizontal.3") { model.showingScanSetup = true }
+                ConfigureScanningButton()
                     .buttonStyle(.glass)
+                    .tint(nil)
                     .padding(.top, 6)
             }
             .padding(40)

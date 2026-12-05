@@ -8,7 +8,6 @@ struct ContentView: View {
             switch model.screen {
             case .onboarding: OnboardingView()
             case .access: AccessView()
-            case .setup: ScanView()
             case .review: ReviewView()
             }
         }

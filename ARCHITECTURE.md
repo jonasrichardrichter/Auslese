@@ -37,7 +37,8 @@ mixed libraries are handled:
 2. Pass 2 asks Photos for small iCloud previews of the rest (setting, on by default).
 3. Review loads local first and only downloads what the user is looking at, with progress.
 
-Scanning is continuous: the configuration (album, time range, grouping) is remembered, every
+Scanning is continuous: the configuration (album, time range, grouping) is set in the last
+onboarding step and later in Settings → Scanning, and is remembered; every
 launch updates from the cache, and library changes trigger an incremental update that analyzes
 new or edited photos and drops removed ones without disturbing the review.
 

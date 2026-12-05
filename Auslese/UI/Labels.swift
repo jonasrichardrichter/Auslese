@@ -13,7 +13,7 @@ extension GroupingMode {
         switch self {
         case .strict: "Near-duplicates and bursts only."
         case .balanced: "Similar shots of the same moment."
-        case .aggressive: "The same scene across a longer stretch of time."
+        case .aggressive: "The same scene over a longer time."
         }
     }
 

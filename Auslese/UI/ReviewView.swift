@@ -49,8 +49,8 @@ struct GroupList: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { ScanStatus() }
         .toolbar {
-            Button("Configure Scanning", systemImage: "slider.horizontal.3") { model.showingScanSetup = true }
-                .help("Configure Scanning (⌘N)")
+            ConfigureScanningButton()
+                .help("Configure Scanning (⌘,)")
         }
     }
 }

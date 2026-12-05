@@ -5,11 +5,7 @@ struct ReviewCommands: Commands {
     let model: AppModel
 
     var body: some Commands {
-        CommandGroup(replacing: .newItem) {
-            Button("Configure Scanning…") { model.showingScanSetup = true }
-                .keyboardShortcut("n")
-                .disabled(!model.hasAccess || model.confirming)
-        }
+        CommandGroup(replacing: .newItem) {}  // no documents; scanning is configured in Settings
 
         CommandGroup(replacing: .undoRedo) {
             Button("Undo") { model.undoManager.undo() }.keyboardShortcut("z")

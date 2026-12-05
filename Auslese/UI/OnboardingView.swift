@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// First-launch welcome: five animated pages that end by asking for Photos access.
+/// First-launch welcome: animated pages, then Photos access, then a real Configure Scanning step.
 struct OnboardingView: View {
     enum Page: Int, CaseIterable {
-        case welcome, grouping, best, learning, privacy
+        case welcome, grouping, best, learning, privacy, configure
 
         var title: String {
             switch self {
@@ -12,6 +12,7 @@ struct OnboardingView: View {
             case .best: "The Best One, and Why"
             case .learning: "It Learns What You Like"
             case .privacy: "Private by Design"
+            case .configure: "Configure Scanning"
             }
         }
 
@@ -22,6 +23,7 @@ struct OnboardingView: View {
             case .best: "No percentages. Auslese picks its favorite in every group and tells you plainly why it wins."
             case .learning: "Every group you finish teaches Auslese which details matter to you. The next suggestions get better."
             case .privacy: "Auslese needs access to your Photos library to find similar shots. Here's what it promises."
+            case .configure: "Pick the photos Auslese keeps an eye on. You can change this anytime in Settings."
             }
         }
 
@@ -33,6 +35,7 @@ struct OnboardingView: View {
             case .best: [Color(red: 0.91, green: 0.35, blue: 0.05), Color(red: 0.84, green: 0.2, blue: 0.42), .brand]
             case .learning: [.brandViolet, Color(red: 0.05, green: 0.6, blue: 0.47), .brand]
             case .privacy: [Color(red: 0.11, green: 0.1, blue: 0.35), .brand, .brandViolet]
+            case .configure: [.brandDeep, .brand, .brandViolet]
             }
         }
     }
@@ -45,7 +48,21 @@ struct OnboardingView: View {
 
     init(startingAt page: Page = .welcome) { _page = State(initialValue: page) }
 
-    private var isLast: Bool { page == Page.allCases.last }
+    private var actionTitle: String {
+        switch page {
+        case .privacy: model.canAskForAccess ? "Allow Access to Photos" : "Continue"
+        case .configure: "Start Scanning"
+        default: "Continue"
+        }
+    }
+
+    private var actionSymbol: String {
+        switch page {
+        case .privacy: "photo.badge.checkmark"
+        case .configure: "sparkle.magnifyingglass"
+        default: "arrow.right"
+        }
+    }
 
     var body: some View {
         ZStack {
@@ -60,7 +77,7 @@ struct OnboardingView: View {
             VStack(spacing: 0) {
                 HStack {
                     Spacer()
-                    if !isLast {
+                    if page.rawValue < Page.privacy.rawValue {
                         Button("Skip") { go(to: .privacy) }
                             .buttonStyle(ClearGlassButtonStyle())
                     }
@@ -84,8 +101,8 @@ struct OnboardingView: View {
                     Spacer()
                     Button(action: next) {
                         HStack(spacing: 8) {
-                            Text(isLast ? (model.canAskForAccess ? "Allow Access to Photos" : "Get Started") : "Continue")
-                            Image(systemName: isLast ? "photo.badge.checkmark" : "arrow.right")
+                            Text(actionTitle)
+                            Image(systemName: actionSymbol)
                         }
                     }
                     .buttonStyle(VividButtonStyle())
@@ -109,13 +126,24 @@ struct OnboardingView: View {
     }
 
     private func next() {
-        if let following = Page(rawValue: page.rawValue + 1) { return go(to: following) }
-        finishing = true
-        Task {
-            if model.canAskForAccess { await model.requestAccess() }
-            withAnimation(.smooth(duration: 0.5)) { model.hasCompletedOnboarding = true }
-            finishing = false
+        switch page {
+        case .privacy:
+            finishing = true
+            Task {
+                if model.canAskForAccess { await model.requestAccess() }
+                finishing = false
+                // Without access there is nothing to configure; the access screen explains how to allow it.
+                if model.hasAccess { go(to: .configure) } else { finish() }
+            }
+        case .configure:
+            finish()
+        default:
+            if let following = Page(rawValue: page.rawValue + 1) { go(to: following) }
         }
+    }
+
+    private func finish() {
+        withAnimation(.smooth(duration: 0.5)) { model.finishOnboarding() }
     }
 }
 
@@ -125,6 +153,10 @@ private struct PageContent: View {
     let page: OnboardingView.Page
 
     var body: some View {
+        if page == .configure { ConfigureStep() } else { explainer }
+    }
+
+    private var explainer: some View {
         VStack(spacing: 24) {
             Group {
                 switch page {
@@ -132,7 +164,7 @@ private struct PageContent: View {
                 case .grouping: GroupingIllustration()
                 case .best: BestPickIllustration()
                 case .learning: LearningIllustration()
-                case .privacy: PromisesIllustration()
+                case .privacy, .configure: PromisesIllustration()
                 }
             }
             .frame(height: 210)
@@ -148,6 +180,34 @@ private struct PageContent: View {
                     .frame(maxWidth: 460)
                     .entrance(delay: 0.22)
             }
+        }
+    }
+}
+
+/// The last step: the same scan configuration as in Settings, on clear glass.
+private struct ConfigureStep: View {
+    private let page = OnboardingView.Page.configure
+
+    var body: some View {
+        VStack(spacing: 18) {
+            VStack(spacing: 8) {
+                Text(page.title)
+                    .font(.system(size: 30, weight: .bold).width(.expanded))
+                    .entrance(delay: 0.1)
+                Text(page.message)
+                    .font(.system(size: 14))
+                    .foregroundStyle(.white.opacity(0.85))
+                    .multilineTextAlignment(.center)
+                    .entrance(delay: 0.18)
+            }
+            ScrollView {
+                ScanConfigurationForm(accent: .white, collapsedCount: 5)
+                    .padding(20)
+            }
+            .scrollIndicators(.hidden)
+            .glassEffect(.clear, in: .rect(cornerRadius: 24))
+            .frame(maxWidth: 680)
+            .entrance(delay: 0.26)
         }
     }
 }
@@ -435,6 +495,6 @@ private struct Promise: View {
     OnboardingView().environment(AppModel())
 }
 
-#Preview("Onboarding, grouping", traits: .fixedLayout(width: 860, height: 600)) {
-    OnboardingView(startingAt: .grouping).environment(AppModel())
+#Preview("Onboarding, configure", traits: .fixedLayout(width: 860, height: 600)) {
+    OnboardingView(startingAt: .configure).environment(AppModel())
 }

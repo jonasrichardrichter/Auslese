@@ -4,7 +4,7 @@ import SwiftUI
 /// App state and flow: scan → group → review → confirm. Owns decisions and undo.
 @Observable
 final class AppModel {
-    enum Screen { case onboarding, access, setup, review }
+    enum Screen { case onboarding, access, review }
     enum Layout { case grid, compare }
     enum DateRange: String, CaseIterable, Identifiable {
         case any, month, year, custom
@@ -40,20 +40,17 @@ final class AppModel {
     }
     // The last scan selection is remembered so later launches go straight to review.
     var collectionID = UserDefaults.standard.string(forKey: "collectionID") {
-        didSet { UserDefaults.standard.set(collectionID, forKey: "collectionID") }
+        didSet { UserDefaults.standard.set(collectionID, forKey: "collectionID"); scheduleRescan() }
     }
     var dateRange = DateRange(rawValue: UserDefaults.standard.string(forKey: "dateRange") ?? "") ?? .any {
-        didSet { UserDefaults.standard.set(dateRange.rawValue, forKey: "dateRange") }
+        didSet { UserDefaults.standard.set(dateRange.rawValue, forKey: "dateRange"); scheduleRescan() }
     }
     var customStart = UserDefaults.standard.object(forKey: "customStart") as? Date
         ?? Calendar.current.date(byAdding: .month, value: -1, to: .now) ?? .now {
-        didSet { UserDefaults.standard.set(customStart, forKey: "customStart") }
+        didSet { UserDefaults.standard.set(customStart, forKey: "customStart"); scheduleRescan() }
     }
     var customEnd = UserDefaults.standard.object(forKey: "customEnd") as? Date ?? .now {
-        didSet { UserDefaults.standard.set(customEnd, forKey: "customEnd") }
-    }
-    private(set) var hasScanned = UserDefaults.standard.bool(forKey: "hasScanned") {
-        didSet { UserDefaults.standard.set(hasScanned, forKey: "hasScanned") }
+        didSet { UserDefaults.standard.set(customEnd, forKey: "customEnd"); scheduleRescan() }
     }
     var hasCompletedOnboarding = UserDefaults.standard.bool(forKey: "hasCompletedOnboarding") {
         didSet { UserDefaults.standard.set(hasCompletedOnboarding, forKey: "hasCompletedOnboarding") }
@@ -74,8 +71,6 @@ final class AppModel {
     private var overrides: [String: Bool] = [:]
     private(set) var selection: String?
     var focusedPhoto: String?
-    /// Setup shows on first launch and on request; afterwards the last selection is rescanned (fast, cached).
-    var showingScanSetup = !UserDefaults.standard.bool(forKey: "hasScanned")
     var layout = Layout.grid
     var inspecting = false
     var confirming = false
@@ -92,6 +87,7 @@ final class AppModel {
     @ObservationIgnored private var requestedSizes: Set<String> = []
     @ObservationIgnored private var scanTask: Task<Void, Never>?
     @ObservationIgnored private var libraryTask: Task<Void, Never>?
+    @ObservationIgnored private var rescanTask: Task<Void, Never>?
     @ObservationIgnored private var analyzedVersions: [String: Double] = [:]
     @ObservationIgnored private var updateGeneration = 0
     @ObservationIgnored private var refreshQueued = false
@@ -101,9 +97,8 @@ final class AppModel {
     var hasAccess: Bool { access == .authorized || access == .limited }
     var canAskForAccess: Bool { access == .notDetermined }
     var screen: Screen {
-        !hasCompletedOnboarding ? .onboarding : !hasAccess ? .access : showingScanSetup ? .setup : .review
+        !hasCompletedOnboarding ? .onboarding : !hasAccess ? .access : .review
     }
-    var canResume: Bool { !groups.isEmpty || progress != nil }
     var canReview: Bool { screen == .review && !confirming && celebration == nil && currentGroup != nil }
     var currentGroup: PhotoGroup? { groups.first { $0.id == selection } }
 
@@ -154,7 +149,7 @@ final class AppModel {
         collections = await source.collections()
         if let id = collectionID, !collections.contains(where: { $0.id == id }) { collectionID = nil }
         observeLibrary()
-        if hasScanned, progress == nil, groups.isEmpty { update() }
+        if hasCompletedOnboarding, progress == nil, groups.isEmpty { update() }
     }
 
     func requestAccess() async {
@@ -168,6 +163,7 @@ final class AppModel {
         if hasAccess, !wasAllowed {
             Task { collections = await source.collections() }
             observeLibrary()
+            if hasCompletedOnboarding { update() }
         }
     }
 
@@ -177,17 +173,31 @@ final class AppModel {
     func scan() {
         scanTask?.cancel()
         undoManager.removeAllActions()
-        showingScanSetup = false
-        hasScanned = true
         (groups, selection, focusedPhoto, skippedInCloud) = ([], nil, nil, 0)
         (analyses, analyzedVersions) = ([:], [:])
         refreshQueued = false
         update()
     }
 
+    /// The last onboarding step: from here on scanning runs continuously.
+    func finishOnboarding() {
+        hasCompletedOnboarding = true
+        if hasAccess { scan() }
+    }
+
+    /// Configuration changed in Settings: start over once the user stops clicking.
+    private func scheduleRescan() {
+        guard hasCompletedOnboarding, hasAccess else { return }
+        rescanTask?.cancel()
+        rescanTask = Task {
+            try? await Task.sleep(for: .seconds(0.6))
+            if !Task.isCancelled { scan() }
+        }
+    }
+
     /// Brings groups up to date with the library without disturbing the review.
     func refresh() {
-        guard hasAccess, hasScanned else { return }
+        guard hasAccess, hasCompletedOnboarding else { return }
         if scanTask != nil { refreshQueued = true } else { update() }
     }
 
