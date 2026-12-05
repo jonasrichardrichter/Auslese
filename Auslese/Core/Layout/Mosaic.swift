@@ -28,8 +28,9 @@ nonisolated enum Mosaic {
 
         func rows(_ count: Int) -> [Range<Int>] { (0..<count).map { r in (r * n / count)..<((r + 1) * n / count) } }
         func widthSum(_ row: Range<Int>) -> CGFloat { row.reduce(0) { $0 + aspects[$1] } }
+        // A row whose gaps alone are wider than `size` gets no height, so it never wins.
         func fullWidthHeights(_ rows: [Range<Int>]) -> [CGFloat] {
-            rows.map { (size.width - spacing * CGFloat($0.count - 1)) / widthSum($0) }
+            rows.map { max(0, size.width - spacing * CGFloat($0.count - 1)) / widthSum($0) }
         }
 
         // Fit everything into the box.

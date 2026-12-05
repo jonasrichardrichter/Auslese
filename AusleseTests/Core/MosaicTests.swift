@@ -43,6 +43,14 @@ struct MosaicTests {
         #expect((frames.map(\.maxY).max() ?? 0) > 500)
     }
 
+    @Test func manyPhotosInANarrowBoxStayInsideItsWidth() {
+        // 40 photos: the gaps of a single row (39 × 20) are wider than the box.
+        let frames = Mosaic.frames(
+            aspects: Array(repeating: 4 / 3, count: 40), in: CGSize(width: 592, height: 420), spacing: 20, caption: 34, minRowHeight: 120)
+        #expect(frames.allSatisfy { $0.minX >= 0 && $0.maxX <= 592.001 && $0.height - 34 >= 120 - 0.001 })
+        #expect((frames.map(\.maxY).max() ?? 0) > 420)
+    }
+
     @Test func photosAreComparedAtSimilarSizes() {
         // Three 4:3 shots in a landscape area: one even row beats a 2 + 1 layout with one oversized photo.
         let frames = Mosaic.frames(aspects: [4 / 3, 4 / 3, 4 / 3], in: CGSize(width: 912, height: 560), spacing: 20, caption: 34, minRowHeight: 160)
