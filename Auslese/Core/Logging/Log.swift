@@ -25,6 +25,10 @@ nonisolated struct Log: Sendable {
     static let store = Log("store")
     static let review = Log("review")
 
+    /// Intervals for Instruments (Points of Interest): update, image, analyze, group, rank.
+    /// `scripts/profile.sh` records and summarizes them.
+    static let signposter = OSSignposter(subsystem: subsystem, category: .pointsOfInterest)
+
     let category: String
     private let logger: Logger
 

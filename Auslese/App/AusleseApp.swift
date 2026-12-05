@@ -23,7 +23,12 @@ struct AusleseApp: App {
                     await model.start()
                 }
         }
-        .defaultSize(UserDefaults.standard.bool(forKey: "hasCompletedOnboarding") ? WindowSize.app : WindowSize.onboarding)
+        .defaultSize(
+            WindowSize.screenshots
+                ? WindowSize.screenshot
+                : UserDefaults.standard.bool(forKey: "hasCompletedOnboarding") ? WindowSize.app : WindowSize.onboarding
+        )
+        .restorationBehavior(WindowSize.screenshots ? .disabled : .automatic)
         .commands { ReviewCommands(model: model) }
 
         Window(.menuAbout, id: "about") {
@@ -45,4 +50,9 @@ struct AusleseApp: App {
 enum WindowSize {
     static let onboarding = CGSize(width: 860, height: 600)
     static let app = CGSize(width: 1240, height: 820)
+
+    /// `-AusleseScreenshots YES` (scripts/screenshots.sh): a fresh window that fits a 1440×900 App Store
+    /// screenshot with a margin around it.
+    static let screenshots = UserDefaults.standard.bool(forKey: "AusleseScreenshots")
+    static let screenshot = CGSize(width: 1240, height: 740)
 }

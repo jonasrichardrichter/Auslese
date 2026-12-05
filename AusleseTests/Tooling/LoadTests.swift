@@ -1,0 +1,136 @@
+//
+//  LoadTests.swift
+//  AusleseTests
+//
+//  Created by Jonas Richard Richter on 05.12.26.
+//  Copyright © 2026 Jonas Richard Richter.
+//  SPDX-License-Identifier: GPL-3.0-or-later
+//
+
+import Darwin
+import Foundation
+import Testing
+
+@testable import Auslese
+
+/// Times grouping, ranking and the store on a synthetic library, 50 000 photos by default.
+/// Run optimized with `scripts/measure.sh load [count]`; real scan time comes from `scripts/profile.sh scan`.
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["AUSLESE_LOAD"] != nil), .serialized)
+struct LoadTests {
+    static let count = Int(ProcessInfo.processInfo.environment["AUSLESE_LOAD"] ?? "") ?? 50_000
+    /// Vision's feature print length (revision 2).
+    static let dimensions = 768
+
+    @Test func groupingAndRanking() {
+        let (items, analyses) = measure("Build \(Self.count) synthetic photos") { Self.library() }
+        let printBytes = Self.count * Self.dimensions * MemoryLayout<Float>.size
+        print("Feature prints alone: \(Int64(printBytes).formatted(.byteCount(style: .memory)))")
+
+        for mode in GroupingMode.allCases {
+            let clusters = measure("Group (\(mode))") { Grouper.cluster(items, mode: mode) }
+            let weights = Preferences().weights
+            let ranked = measure("Rank \(clusters.count) groups") {
+                clusters.map { cluster in
+                    Ranker.rank(cluster.ids.map { (asset: items[Int($0)!].asset, signals: analyses[Int($0)!].signals) }, weights: weights)
+                }
+            }
+            #expect(ranked.count == clusters.count)
+        }
+    }
+
+    @Test func storeSavesAndLoads() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try Store(directory: directory)
+        let (items, analyses) = Self.library()
+
+        let started = ContinuousClock.now
+        for (item, analysis) in zip(items, analyses) { await store.save(analysis, id: item.asset.id, version: 0) }
+        report("Save \(Self.count) analyses one by one (as a scan does)", ContinuousClock.now - started)
+
+        let loaded = await measureAsync("Load all analyses (each launch)") { await store.analyses() }
+        #expect(loaded.count == Self.count)
+        _ = await measureAsync("Read analyzed IDs (prune)") { await store.analyzedIDs() }
+        let size = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.fileSizeKey])
+            .reduce(0) { $0 + ((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
+        print("Store on disk: \(Int64(size).formatted(.byteCount(style: .file)))")
+    }
+
+    // MARK: Synthetic library
+
+    /// Sessions a few hours apart; within one, bursts of 1–8 shots seconds apart, mostly of one scene.
+    static func library() -> ([Grouper.Item], [PhotoAnalysis]) {
+        var random = SplitMix(seed: 42)
+        var items: [Grouper.Item] = []
+        var analyses: [PhotoAnalysis] = []
+        items.reserveCapacity(count)
+        analyses.reserveCapacity(count)
+        var time: TimeInterval = 0
+        var scene = unitVector(&random)
+        while items.count < count {
+            time += Double.random(in: 600...14_400, using: &random)
+            if Double.random(in: 0..<1, using: &random) < 0.7 { scene = unitVector(&random) }
+            for _ in 0..<min(Int.random(in: 1...8, using: &random), count - items.count) {
+                time += Double.random(in: 1...20, using: &random)
+                let print = normalized(zip(scene, unitVector(&random)).map { $0 + 0.18 * $1 })
+                let faces = Int.random(in: 0...2, using: &random)
+                let signals = QualitySignals(
+                    sharpness: .random(in: 2...8, using: &random), exposure: .random(in: 0.4...1, using: &random),
+                    aesthetics: .random(in: -0.5...0.5, using: &random), lensClean: 1, faceCount: faces,
+                    faceQuality: faces > 0 ? .random(in: 0...1, using: &random) : nil,
+                    faceSharpness: faces > 0 ? .random(in: 2...8, using: &random) : nil,
+                    eyesOpen: faces > 0 ? .random(in: 0...0.4, using: &random) : nil)
+                let asset = PhotoAsset(
+                    id: String(items.count), creationDate: Date(timeIntervalSinceReferenceDate: time), modificationDate: nil,
+                    pixelWidth: 4032, pixelHeight: 3024, burstID: nil, isFavorite: false)
+                items.append(Grouper.Item(asset: asset, print: print, faces: faces))
+                analyses.append(PhotoAnalysis(featurePrint: print, signals: signals))
+            }
+        }
+        return (items, analyses)
+    }
+
+    static func unitVector(_ random: inout SplitMix) -> [Float] {
+        normalized((0..<dimensions).map { _ in Float.random(in: -1...1, using: &random) })
+    }
+
+    static func normalized(_ v: [Float]) -> [Float] {
+        let length = v.reduce(0) { $0 + $1 * $1 }.squareRoot()
+        return v.map { $0 / length }
+    }
+}
+
+/// Fast, seeded, good enough for test data.
+struct SplitMix: RandomNumberGenerator {
+    var seed: UInt64
+
+    mutating func next() -> UInt64 {
+        seed &+= 0x9E37_79B9_7F4A_7C15
+        var z = seed
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return z ^ (z >> 31)
+    }
+}
+
+private func measure<T>(_ label: String, _ work: () -> T) -> T {
+    let started = ContinuousClock.now
+    let result = work()
+    report(label, ContinuousClock.now - started)
+    return result
+}
+
+private func measureAsync<T>(_ label: String, _ work: () async -> T) async -> T {
+    let started = ContinuousClock.now
+    let result = await work()
+    report(label, ContinuousClock.now - started)
+    return result
+}
+
+/// Time, plus the process's peak resident memory so far.
+private func report(_ label: String, _ duration: Duration) {
+    var usage = rusage()
+    getrusage(RUSAGE_SELF, &usage)
+    let peak = Int64(usage.ru_maxrss).formatted(.byteCount(style: .memory))  // bytes on macOS
+    print("\(label): \(duration.formatted(.units(allowed: [.seconds, .milliseconds], fractionalPart: .show(length: 0)))), peak memory \(peak)")
+}

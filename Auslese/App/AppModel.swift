@@ -7,6 +7,7 @@
 //  SPDX-License-Identifier: GPL-3.0-or-later
 //
 
+import OSLog
 import Photos
 import SwiftUI
 
@@ -323,6 +324,8 @@ final class AppModel {
 
     private func runUpdate(scope: ScanScope) async {
         let started = ContinuousClock.now
+        let interval = Log.signposter.beginInterval("Update")
+        defer { Log.signposter.endInterval("Update", interval) }
         let list = await source.assets(in: scope)
         guard !Task.isCancelled else { return }
         assets = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -452,7 +455,13 @@ final class AppModel {
         let items = analyses.compactMap { id, analysis in
             assets[id].map { Grouper.Item(asset: $0, print: analysis.featurePrint, faces: analysis.signals.faceCount) }
         }
-        return Grouper.cluster(items, mode: mode, bias: Float(bias))
+        let clusters = Log.signposter.withIntervalSignpost("Group", "\(items.count) photos") {
+            Grouper.cluster(items, mode: mode, bias: Float(bias))
+        }
+        let ranking = Log.signposter.beginInterval("Rank", "\(clusters.count) groups")
+        defer { Log.signposter.endInterval("Rank", ranking) }
+        return
+            clusters
             .filter { $0.ids.contains { !settled.contains($0) } }
             .map { cluster in
                 let members = cluster.ids.compactMap { id in assets[id].flatMap { a in analyses[id].map { (asset: a, signals: $0.signals) } } }

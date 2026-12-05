@@ -8,6 +8,7 @@
 //
 
 import Foundation
+import OSLog
 
 /// Analyzes photos in the background with bounded concurrency and caches each result.
 nonisolated enum Pipeline {
@@ -29,9 +30,15 @@ nonisolated enum Pipeline {
                     let id = asset.id
                     let report: @Sendable (Double) -> Void = { value in continuation.yield(.downloading(id, value)) }
                     let progress = allowNetwork ? report : nil
-                    switch await source.image(for: asset.id, maxPixel: Analyzer.maxPixel, allowNetwork: allowNetwork, progress: progress) {
+                    let loading = Log.signposter.beginInterval("Image")
+                    let load = await source.image(for: asset.id, maxPixel: Analyzer.maxPixel, allowNetwork: allowNetwork, progress: progress)
+                    Log.signposter.endInterval("Image", loading)
+                    switch load {
                     case .image(let image):
-                        if let analysis = try? await Analyzer.analyze(image) {
+                        let analyzing = Log.signposter.beginInterval("Analyze")
+                        let analysis = try? await Analyzer.analyze(image)
+                        Log.signposter.endInterval("Analyze", analyzing)
+                        if let analysis {
                             await store.save(analysis, id: asset.id, version: asset.version)
                             continuation.yield(.analyzed(asset.id, analysis))
                         } else {
