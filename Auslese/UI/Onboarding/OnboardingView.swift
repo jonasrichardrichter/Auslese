@@ -14,26 +14,26 @@ struct OnboardingView: View {
     enum Page: Int, CaseIterable {
         case welcome, grouping, best, learning, privacy, configure
 
-        var title: String {
+        var title: LocalizedStringResource {
             switch self {
-            case .welcome: "Welcome to Auslese"
-            case .grouping: "Similar Shots, Together"
-            case .best: "The Best One, and Why"
-            case .learning: "It Learns What You Like"
-            case .privacy: "Private by Design"
-            case .configure: "Configure Scanning"
+            case .welcome: .onboardingWelcomeTitle
+            case .grouping: .onboardingGroupingTitle
+            case .best: .onboardingBestTitle
+            case .learning: .onboardingLearningTitle
+            case .privacy: .onboardingPrivacyTitle
+            case .configure: .onboardingConfigureTitle
             }
         }
 
-        var message: String {
+        var message: LocalizedStringResource {
             switch self {
-            case .welcome: "Keep the best shot. Let go of the rest."
+            case .welcome: .onboardingWelcomeMessage
             case .grouping:
-                "Bursts, near-duplicates and the same moment from a slightly different angle are grouped for you, as strictly or as generously as you like."
-            case .best: "No percentages. Auslese picks its favorite in every group and tells you plainly why it wins."
-            case .learning: "Every group you finish teaches Auslese which details matter to you. The next suggestions get better."
-            case .privacy: "Auslese needs access to your Photos library to find similar shots. Here's what it promises."
-            case .configure: "Pick the photos Auslese keeps an eye on. You can change this anytime in Settings."
+                .onboardingGroupingMessage
+            case .best: .onboardingBestMessage
+            case .learning: .onboardingLearningMessage
+            case .privacy: .onboardingPrivacyMessage
+            case .configure: .onboardingConfigureMessage
             }
         }
 
@@ -58,11 +58,11 @@ struct OnboardingView: View {
 
     init(startingAt page: Page = .welcome) { _page = State(initialValue: page) }
 
-    private var actionTitle: String {
+    private var actionTitle: LocalizedStringResource {
         switch page {
-        case .privacy: model.canAskForAccess ? "Allow Access to Photos" : "Continue"
-        case .configure: "Start Scanning"
-        default: "Continue"
+        case .privacy: model.canAskForAccess ? .onboardingActionAllowAccess : .actionContinue
+        case .configure: .onboardingActionStartScanning
+        default: .actionContinue
         }
     }
 
@@ -88,7 +88,7 @@ struct OnboardingView: View {
                 HStack {
                     Spacer()
                     if page.rawValue < Page.privacy.rawValue {
-                        Button("Skip") { go(to: .privacy) }
+                        Button(.actionSkip) { go(to: .privacy) }
                             .buttonStyle(ClearGlassButtonStyle())
                     }
                 }
@@ -101,7 +101,7 @@ struct OnboardingView: View {
                 Spacer(minLength: 12)
 
                 HStack {
-                    Button("Back") { go(to: Page(rawValue: page.rawValue - 1) ?? .welcome) }
+                    Button(.actionBack) { go(to: Page(rawValue: page.rawValue - 1) ?? .welcome) }
                         .buttonStyle(ClearGlassButtonStyle())
                         .keyboardShortcut(.leftArrow, modifiers: [])
                         .opacity(page == .welcome ? 0 : 1)
@@ -236,7 +236,7 @@ private struct PageDots: View {
         }
         .animation(.spring(duration: 0.4), value: current)
         .accessibilityElement()
-        .accessibilityLabel("Page \(current + 1) of \(count)")
+        .accessibilityLabel(.onboardingPageIndicator(page: current + 1, count: count))
     }
 }
 
@@ -287,7 +287,7 @@ nonisolated private struct Hills: Shape {
 
 private struct BestBadge: View {
     var body: some View {
-        Label("Best", systemImage: "star.fill")
+        Label(.standingBest, systemImage: "star.fill")
             .font(.caption.weight(.bold))
             .foregroundStyle(.black)
             .padding(.horizontal, 12)
@@ -367,7 +367,8 @@ private struct GroupingIllustration: View {
                 }
                 ForEach(0..<2, id: \.self) { stack in
                     Label(
-                        stack == 0 ? "Burst · 3 photos" : "Same moment · 3 photos", systemImage: stack == 0 ? "square.stack.3d.down.right" : "clock"
+                        stack == 0 ? .onboardingDemoBurst : .onboardingDemoSameMoment,
+                        systemImage: stack == 0 ? "square.stack.3d.down.right" : "clock"
                     )
                     .font(.caption.weight(.semibold))
                     .padding(.horizontal, 12)
@@ -388,7 +389,7 @@ private struct GroupingIllustration: View {
 /// Three takes; the sharpest, best-exposed one rises with a badge and its reasons.
 private struct BestPickIllustration: View {
     private enum Phase: CaseIterable { case row, pick, reasons }
-    private let reasons = ["Sharper", "Better exposure", "Higher resolution"]
+    private let reasons: [LocalizedStringResource] = [.reasonSharper, .reasonBetterExposure, .reasonHigherResolution]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -436,35 +437,37 @@ private struct BestPickIllustration: View {
 
 /// Signal weights shift toward what the user keeps choosing.
 private struct LearningIllustration: View {
-    private let signals: [(name: String, before: Double, after: Double)] = [
-        ("Faces in focus", 0.55, 0.92), ("Open eyes", 0.6, 0.85), ("Exposure", 0.7, 0.45), ("Resolution", 0.5, 0.28),
+    private let signals: [(signal: Signal, before: Double, after: Double)] = [
+        (.faceSharpness, 0.55, 0.92), (.eyesOpen, 0.6, 0.85), (.exposure, 0.7, 0.45), (.resolution, 0.5, 0.28),
     ]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         PhaseAnimator(reduceMotion ? [true] : [false, true]) { learned in
             VStack(alignment: .leading, spacing: 16) {
-                Label(learned ? "Learned from your choices" : "Default preferences", systemImage: "sparkles")
+                Label(learned ? .onboardingDemoLearned : .onboardingDemoDefaultPreferences, systemImage: "sparkles")
                     .font(.headline)
                     .contentTransition(.opacity)
                     .symbolEffect(.bounce, value: learned)
-                ForEach(signals.indices, id: \.self) { index in
-                    let signal = signals[index]
-                    let value = learned ? signal.after : signal.before
-                    HStack(spacing: 14) {
-                        Text(signal.name).frame(width: 110, alignment: .leading)
-                        Capsule()
-                            .fill(.white.opacity(0.18))
-                            .frame(width: 200, height: 8)
-                            .overlay(alignment: .leading) {
-                                Capsule().fill(.white).frame(width: 200 * value)
-                            }
-                        Image(systemName: signal.after > signal.before ? "arrow.up" : "arrow.down")
-                            .frame(width: 18)
-                            .opacity(learned ? 1 : 0)
-                            .scaleEffect(learned ? 1 : 0.5)
+                Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 16) {  // names size the column
+                    ForEach(signals.indices, id: \.self) { index in
+                        let signal = signals[index]
+                        let value = learned ? signal.after : signal.before
+                        GridRow {
+                            Text(signal.signal.title)
+                            Capsule()
+                                .fill(.white.opacity(0.18))
+                                .frame(width: 200, height: 8)
+                                .overlay(alignment: .leading) {
+                                    Capsule().fill(.white).frame(width: 200 * value)
+                                }
+                            Image(systemName: signal.after > signal.before ? "arrow.up" : "arrow.down")
+                                .frame(width: 18)
+                                .opacity(learned ? 1 : 0)
+                                .scaleEffect(learned ? 1 : 0.5)
+                        }
+                        .font(.callout)
                     }
-                    .font(.callout)
                 }
             }
             .padding(20)
@@ -480,14 +483,14 @@ private struct PromisesIllustration: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Promise(
-                symbol: "lock.shield.fill", title: "Analyzed on this Mac",
-                detail: "No uploads, no accounts, no tracking.", delay: 0.15)
+                symbol: "lock.shield.fill", title: .promiseOnDeviceTitle,
+                detail: .promiseOnDeviceDetail, delay: 0.15)
             Promise(
-                symbol: "icloud.fill", title: "Made for iCloud Photos",
-                detail: "Photos downloads only what you're looking at.", delay: 0.3)
+                symbol: "icloud.fill", title: .promiseIcloudTitle,
+                detail: .promiseIcloudDetail, delay: 0.3)
             Promise(
-                symbol: "arrow.uturn.backward.circle.fill", title: "Nothing is lost by accident",
-                detail: "You confirm every deletion, and Recently Deleted keeps photos for 30 days.", delay: 0.45)
+                symbol: "arrow.uturn.backward.circle.fill", title: .promiseSafeTitle,
+                detail: .promiseSafeDetail, delay: 0.45)
         }
         .padding(22)
         .frame(width: 440)
@@ -497,8 +500,8 @@ private struct PromisesIllustration: View {
 
 private struct Promise: View {
     let symbol: String
-    let title: String
-    let detail: String
+    let title: LocalizedStringResource
+    let detail: LocalizedStringResource
     let delay: Double
     @State private var bounce = false
 

@@ -28,23 +28,26 @@
                     RankedPhoto(
                         id: "preview-0", score: 3, standing: .best,
                         reasons: [
-                            Reason(signal: .eyesOpen, text: Signal.eyesOpen.strength),
-                            Reason(signal: .faceSharpness, text: Signal.faceSharpness.strength),
+                            Reason(signal: .eyesOpen, text: String(localized: Signal.eyesOpen.strength)),
+                            Reason(signal: .faceSharpness, text: String(localized: Signal.faceSharpness.strength)),
                         ]),
                     RankedPhoto(id: "preview-3", score: 2.7, standing: .good, reasons: []),
                     RankedPhoto(
                         id: "preview-6", score: 1, standing: .weaker,
                         reasons: [
-                            Reason(signal: .eyesOpen, text: "Eyes closed"),
-                            Reason(signal: .sharpness, text: Signal.sharpness.weakness ?? ""),
+                            Reason(signal: .eyesOpen, text: String(localized: .reasonEyesClosed)),
+                            Reason(signal: .sharpness, text: Signal.sharpness.weakness.map { String(localized: $0) } ?? ""),
                         ]),
                 ]),
             PhotoGroup(
                 id: "preview-1", kind: .similar, date: assets[1].creationDate,
                 photos: [
-                    RankedPhoto(id: "preview-1", score: 2, standing: .best, reasons: [Reason(signal: .exposure, text: Signal.exposure.strength)]),
                     RankedPhoto(
-                        id: "preview-4", score: 1.2, standing: .weaker, reasons: [Reason(signal: .exposure, text: Signal.exposure.weakness ?? "")]),
+                        id: "preview-1", score: 2, standing: .best,
+                        reasons: [Reason(signal: .exposure, text: String(localized: Signal.exposure.strength))]),
+                    RankedPhoto(
+                        id: "preview-4", score: 1.2, standing: .weaker,
+                        reasons: [Reason(signal: .exposure, text: Signal.exposure.weakness.map { String(localized: $0) } ?? "")]),
                     RankedPhoto(id: "preview-7", score: 1.1, standing: .weaker, reasons: []),
                 ]),
             PhotoGroup(

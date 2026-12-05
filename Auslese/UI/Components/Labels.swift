@@ -10,19 +10,19 @@
 import SwiftUI
 
 extension GroupingMode {
-    var title: String {
+    var title: LocalizedStringResource {
         switch self {
-        case .strict: "Strict"
-        case .balanced: "Balanced"
-        case .aggressive: "Aggressive"
+        case .strict: .groupingStrictTitle
+        case .balanced: .groupingBalancedTitle
+        case .aggressive: .groupingAggressiveTitle
         }
     }
 
-    var detail: String {
+    var detail: LocalizedStringResource {
         switch self {
-        case .strict: "Near-duplicates and bursts only."
-        case .balanced: "Similar shots of the same moment."
-        case .aggressive: "The same scene over a longer time."
+        case .strict: .groupingStrictDetail
+        case .balanced: .groupingBalancedDetail
+        case .aggressive: .groupingAggressiveDetail
         }
     }
 
@@ -36,48 +36,58 @@ extension GroupingMode {
 }
 
 extension AppModel.KeepSuggestion {
-    var title: String {
+    var title: LocalizedStringResource {
         switch self {
-        case .best: "Only the best photo"
-        case .allGood: "Every photo ranked Good"
+        case .best: .keepSuggestionBestTitle
+        case .allGood: .keepSuggestionAllGoodTitle
         }
     }
 
-    var detail: String {
+    var detail: LocalizedStringResource {
         switch self {
-        case .best: "Everything else in a group starts out as Delete."
-        case .allGood: "Close calls stay; only clearly weaker shots start out as Delete."
+        case .best: .keepSuggestionBestDetail
+        case .allGood: .keepSuggestionAllGoodDetail
         }
     }
 }
 
 extension Priority {
-    var title: String {
+    var title: LocalizedStringResource {
         switch self {
-        case .less: "Less"
-        case .normal: "Normal"
-        case .more: "More"
+        case .less: .priorityLess
+        case .normal: .priorityNormal
+        case .more: .priorityMore
+        }
+    }
+}
+
+extension Preferences.Emphasis {
+    var title: LocalizedStringResource {
+        switch self {
+        case .more: .emphasisMore
+        case .usual: .emphasisUsual
+        case .less: .emphasisLess
         }
     }
 }
 
 extension AppModel.DateRange {
-    var title: String {
+    var title: LocalizedStringResource {
         switch self {
-        case .any: "Any Time"
-        case .month: "Last 30 Days"
-        case .year: "Last 12 Months"
-        case .custom: "Custom"
+        case .any: .dateRangeAny
+        case .month: .dateRangeMonth
+        case .year: .dateRangeYear
+        case .custom: .dateRangeCustom
         }
     }
 }
 
 extension GroupKind {
-    var title: String {
+    var title: LocalizedStringResource {
         switch self {
-        case .burst: "Burst"
-        case .nearDuplicate: "Same shot"
-        case .similar: "Same moment"
+        case .burst: .groupKindBurst
+        case .nearDuplicate: .groupKindNearDuplicate
+        case .similar: .groupKindSimilar
         }
     }
 
@@ -92,7 +102,7 @@ extension GroupKind {
 
 extension PhotoGroup {
     /// "Burst · 3 photos", as in the onboarding.
-    var summary: String { "\(kind.title) · \(photos.count) photos" }
+    var summary: LocalizedStringResource { .groupSummary(kind: String(localized: kind.title), photos: photos.count) }
 }
 
 extension Signal {
@@ -130,32 +140,29 @@ extension Standing {
 }
 
 extension RankedPhoto {
-    var standingTitle: String {
+    var standingTitle: LocalizedStringResource {
         switch standing {
-        case .best: "Best"
-        case .good: "Good"
-        case .weaker: "Weaker"
+        case .best: .standingBest
+        case .good: .standingGood
+        case .weaker: .standingWeaker
         }
-    }
-
-    var explanation: String {
-        reasons.isEmpty ? fallbackReason : reasons.map(\.text).joined(separator: " · ")
     }
 
     /// What VoiceOver reads for a photo: rank, verdict and why,
     /// e.g. "Photo 2 of 4, Good, deleting. Eyes closed and less sharp."
     func spokenDescription(rank: Int, of count: Int, keep: Bool) -> String {
-        let why = reasons.isEmpty ? fallbackReason : reasons.map(\.text).formatted(.list(type: .and))
+        let why = reasons.isEmpty ? String(localized: fallbackReason) : reasons.map(\.text).formatted(.list(type: .and))
+        let standing = String(localized: standingTitle)
         return keep
-            ? String(localized: "Photo \(rank) of \(count), \(standingTitle), keeping. \(why)")
-            : String(localized: "Photo \(rank) of \(count), \(standingTitle), deleting. \(why)")
+            ? String(localized: .accessibilityPhotoKeeping(rank: rank, count: count, standing: standing, reasons: why))
+            : String(localized: .accessibilityPhotoDeleting(rank: rank, count: count, standing: standing, reasons: why))
     }
 
-    var fallbackReason: String {
+    var fallbackReason: LocalizedStringResource {
         switch standing {
-        case .best: "Close call"
-        case .good: "Nearly as good"
-        case .weaker: "Slightly weaker overall"
+        case .best: .standingBestFallback
+        case .good: .standingGoodFallback
+        case .weaker: .standingWeakerFallback
         }
     }
 }

@@ -29,12 +29,12 @@ struct PrioritiesPane: View {
                     }
                 }
             } header: {
-                Label("What Matters to You", systemImage: "slider.horizontal.3")
+                Label(.settingsPrioritiesHeader, systemImage: "slider.horizontal.3")
             } footer: {
                 HStack(alignment: .firstTextBaseline) {
-                    Text("Auslese starts from these and keeps learning from the groups you finish.")
+                    Text(.settingsPrioritiesFooter)
                     Spacer()
-                    Button("Reset", systemImage: "arrow.counterclockwise") { model.priorities = [:] }
+                    Button(.actionReset, systemImage: "arrow.counterclockwise") { model.priorities = [:] }
                         .buttonStyle(.glass)
                         .disabled(model.priorities.values.allSatisfy { $0 == .normal })
                 }

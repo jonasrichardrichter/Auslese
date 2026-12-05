@@ -8,6 +8,9 @@
     "development": "en",
     "supported": [
       "Base",
+      "de",
+      "es",
+      "fr",
     ],
   },
   "files": [

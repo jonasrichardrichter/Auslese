@@ -74,9 +74,9 @@ struct AllClearView: View {
                     .font(.system(size: 56, weight: .light))
                     .foregroundStyle(Color.brand)
                     .symbolEffect(.bounce, options: .nonRepeating, value: appeared)
-                Text("All Tidy!")
+                Text(.celebrationAllTidyTitle)
                     .font(.system(size: 30, weight: .bold).width(.expanded))
-                Text("No similar photos left to review. New ones show up here as soon as they land in your library.")
+                Text(.celebrationAllTidyMessage)
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: 400)
@@ -109,30 +109,32 @@ struct CelebrationView: View {
                     .foregroundStyle(Color.brand)
                     .symbolEffect(.bounce, options: .nonRepeating, value: appeared)
                 VStack(spacing: 6) {
-                    Text(summary.deleted > 0 ? "Nice Cleanup!" : "All Set!")
+                    Text(summary.deleted > 0 ? .celebrationDeletedTitle : .celebrationSavedTitle)
                         .font(.system(size: 28, weight: .bold).width(.expanded))
                     Text(
                         summary.deleted > 0
-                            ? "\(summary.deleted) \(summary.deleted == 1 ? "photo" : "photos") moved to Recently Deleted."
-                            : "Your choices are saved and won't be suggested again."
+                            ? .celebrationDeletedMessage(count: summary.deleted)
+                            : .celebrationSavedMessage
                     )
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                 }
                 HStack(spacing: 10) {
-                    if summary.bytes > 0 { stat(summary.bytes.fileSize, "freed", symbol: "internaldrive") }
-                    stat(summary.groups.formatted(), summary.groups == 1 ? "group reviewed" : "groups reviewed", symbol: "square.stack")
-                    stat(summary.kept.formatted(), "kept", symbol: "checkmark.circle")
+                    if summary.bytes > 0 { stat(summary.bytes.fileSize, .celebrationStatFreed, symbol: "internaldrive") }
+                    stat(
+                        summary.groups.formatted(), summary.groups == 1 ? .celebrationStatGroupReviewed : .celebrationStatGroupsReviewed,
+                        symbol: "square.stack")
+                    stat(summary.kept.formatted(), .celebrationStatKept, symbol: "checkmark.circle")
                 }
                 if summary.deleted > 0 {
-                    Text("Changed your mind? Photos keeps them in Recently Deleted for 30 days.")
+                    Text(.celebrationRecentlyDeletedHint)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
                 Button {
                     model.celebration = nil
                 } label: {
-                    Text("Done").fontWeight(.semibold).frame(minWidth: 120)
+                    Text(.actionDone).fontWeight(.semibold).frame(minWidth: 120)
                 }
                 .buttonStyle(.glassProminent)
                 .tint(Color.brand)
@@ -148,7 +150,7 @@ struct CelebrationView: View {
         .onAppear { appeared = true }
     }
 
-    private func stat(_ value: String, _ label: String, symbol: String) -> some View {
+    private func stat(_ value: String, _ label: LocalizedStringResource, symbol: String) -> some View {
         VStack(spacing: 4) {
             Image(systemName: symbol).foregroundStyle(Color.brand).frame(height: 20)
             Text(value).font(.title3.weight(.semibold)).monospacedDigit()

@@ -25,12 +25,12 @@ struct ConfirmView: View {
         let removing = candidates.filter { model.decisions[$0]?.keep == false }
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(removing.isEmpty ? "Save Your Choices?" : "Delete \(removing.count) \(removing.count == 1 ? "Photo" : "Photos")?")
+                Text(removing.isEmpty ? .confirmTitleSave : .confirmTitleDelete(count: removing.count))
                     .font(.title2.weight(.bold).width(.expanded))
                 Text(
                     removing.isEmpty
-                        ? "Nothing will be deleted."
-                        : "They move to Recently Deleted in Photos for 30 days · about \(model.bytes(removing).fileSize)"
+                        ? .confirmMessageSave
+                        : .confirmMessageDelete(size: model.bytes(removing).fileSize)
                 )
                 .foregroundStyle(.secondary)
             }
@@ -48,8 +48,8 @@ struct ConfirmView: View {
                                     }
                                     .accessibilityLabel(
                                         model.decisions[id]?.keep == true
-                                            ? "Photo \(index + 1) of \(candidates.count), keeping instead"
-                                            : "Photo \(index + 1) of \(candidates.count), deleting"
+                                            ? .accessibilityConfirmKeeping(position: index + 1, count: candidates.count)
+                                            : .accessibilityConfirmDeleting(position: index + 1, count: candidates.count)
                                     )
                                     .accessibilityAction {
                                         cursor = index
@@ -78,10 +78,10 @@ struct ConfirmView: View {
             HStack {
                 if working { ProgressView().controlSize(.small) }
                 Spacer()
-                Button("Cancel", role: .cancel) { dismiss() }
+                Button(.actionCancel, role: .cancel) { dismiss() }
                     .buttonStyle(.glass)
                     .keyboardShortcut(.cancelAction)
-                Button(removing.isEmpty ? "Save" : "Delete", role: removing.isEmpty ? nil : .destructive) {
+                Button(removing.isEmpty ? .actionSave : .actionDelete, role: removing.isEmpty ? nil : .destructive) {
                     working = true
                     Task {
                         await model.commit()
@@ -119,7 +119,7 @@ struct ConfirmView: View {
             }
             .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(Color.brand, lineWidth: focused ? 3 : 0) }
             .contentShape(.rect)
-            .help(keep ? "Keeping. Click to delete after all." : "Click to keep this photo")
+            .help(keep ? .confirmPhotoKeepingHelp : .confirmPhotoDeletingHelp)
             .accessibilityElement()
             .accessibilityAddTraits(.isButton)
     }

@@ -89,14 +89,14 @@ struct RankBadge: View {
                 .frame(width: 26, height: 26)
                 .background(Color.gold, in: .circle)
                 .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
-                .accessibilityLabel("Rank 1")
+                .accessibilityLabel(.accessibilityRankFirst)
         } else {
             Text(rank, format: .number)
                 .font(.caption.weight(.semibold))
                 .monospacedDigit()
                 .frame(minWidth: 26, minHeight: 26)
                 .glassEffect(in: .circle)
-                .accessibilityLabel("Rank \(rank)")
+                .accessibilityLabel(.accessibilityRank(rank: rank))
         }
     }
 }
@@ -134,16 +134,16 @@ struct AvailabilityBadge: View {
     var body: some View {
         switch model.availability[id] {
         case .iCloud:
-            icon("icloud").help("In iCloud. Downloads when you look closer.")
+            icon("icloud").help(.photoIcloudHelp)
         case .downloading(let progress):
             ProgressView(value: progress)
                 .progressViewStyle(.circular)
                 .controlSize(.mini)
                 .padding(6)
                 .glassEffect(in: .circle)
-                .help("Downloading from iCloud…")
+                .help(.photoDownloadingHelp)
         case .failed:
-            icon("exclamationmark.icloud").help("Couldn't download from iCloud.")
+            icon("exclamationmark.icloud").help(.photoDownloadFailedHelp)
         case .local, nil:
             EmptyView()
         }
@@ -171,8 +171,8 @@ struct VerdictBadge: View {
                 .contentTransition(.symbolEffect(.replace))
         }
         .buttonStyle(.plain)
-        .help(keep ? "Keeping. Click to delete (D)." : "Deleting. Click to keep (K).")
-        .accessibilityLabel(keep ? "Keep" : "Delete")
+        .help(keep ? .photoVerdictKeepingHelp : .photoVerdictDeletingHelp)
+        .accessibilityLabel(keep ? .actionKeep : .actionDelete)
     }
 }
 
@@ -183,7 +183,7 @@ struct Explanation: View {
     var body: some View {
         GlassEffectContainer(spacing: 6) {
             HStack(spacing: 6) {
-                CaptionChip(text: photo.standingTitle, symbol: photo.standing.symbol, standing: photo.standing)
+                CaptionChip(text: String(localized: photo.standingTitle), symbol: photo.standing.symbol, standing: photo.standing)
                 ViewThatFits(in: .horizontal) {
                     ForEach((0...reasons.count).reversed(), id: \.self) { count in
                         HStack(spacing: 6) {
@@ -200,7 +200,7 @@ struct Explanation: View {
     /// Reasons, or one chip saying how close the call is.
     private var reasons: [(text: String, symbol: String)] {
         guard !photo.reasons.isEmpty else {
-            return [(photo.fallbackReason, photo.standing == .weaker ? "minus" : "equal")]
+            return [(String(localized: photo.fallbackReason), photo.standing == .weaker ? "minus" : "equal")]
         }
         return photo.reasons.map { ($0.text, photo.standing == .best ? "checkmark" : "xmark") }
     }
@@ -246,16 +246,16 @@ struct PhotoCard: View {
         .accessibilityLabel(photo.spokenDescription(rank: rank, of: group.photos.count, keep: keep))
         .accessibilityAddTraits(focused ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { model.focusedPhoto = photo.id }
-        .accessibilityAction(named: keep ? "Delete" : "Keep") { model.setKeep(!keep, photo: photo.id) }
-        .accessibilityAction(named: "Inspect") {
+        .accessibilityAction(named: keep ? .actionDelete : .actionKeep) { model.setKeep(!keep, photo: photo.id) }
+        .accessibilityAction(named: .actionInspect) {
             model.focusedPhoto = photo.id
             model.inspecting = true
         }
         .contextMenu {
-            Button("Keep") { model.setKeep(true, photo: photo.id) }
-            Button("Delete") { model.setKeep(false, photo: photo.id) }
+            Button(.actionKeep) { model.setKeep(true, photo: photo.id) }
+            Button(.actionDelete) { model.setKeep(false, photo: photo.id) }
             Divider()
-            Button("Inspect") {
+            Button(.actionInspect) {
                 model.focusedPhoto = photo.id
                 model.inspecting = true
             }
@@ -269,15 +269,17 @@ struct PhotoCard: View {
             photo: RankedPhoto(
                 id: "a", score: 3, standing: .best,
                 reasons: [
-                    Reason(signal: .eyesOpen, text: "Eyes open"), Reason(signal: .faceSharpness, text: "Sharper face"),
-                    Reason(signal: .exposure, text: "Better exposure"),
+                    Reason(signal: .eyesOpen, text: String(localized: .reasonEyesOpen)),
+                    Reason(signal: .faceSharpness, text: String(localized: .reasonSharperFace)),
+                    Reason(signal: .exposure, text: String(localized: .reasonBetterExposure)),
                 ]))
         Explanation(photo: RankedPhoto(id: "b", score: 2.8, standing: .good, reasons: []))
         Explanation(
             photo: RankedPhoto(
                 id: "c", score: 1, standing: .weaker,
                 reasons: [
-                    Reason(signal: .eyesOpen, text: "Eyes closed"), Reason(signal: .sharpness, text: "Less sharp"),
+                    Reason(signal: .eyesOpen, text: String(localized: .reasonEyesClosed)),
+                    Reason(signal: .sharpness, text: String(localized: .reasonLessSharp)),
                 ]))
     }
     .padding()

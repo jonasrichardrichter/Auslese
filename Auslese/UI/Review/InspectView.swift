@@ -40,7 +40,7 @@ struct InspectView: View {
                         .onTapGesture { zoomed = true }
                 }
             } else if case .downloading(let progress) = model.availability[photo.id] {
-                ProgressView(value: progress) { Text("Downloading from iCloud…") }
+                ProgressView(value: progress) { Text(.photoDownloadingHelp) }
                     .frame(width: 220)
             } else {
                 ProgressView()
@@ -53,7 +53,7 @@ struct InspectView: View {
                     Label(status, systemImage: statusSymbol)
                         .foregroundStyle(.secondary)
                         .fixedSize()
-                    Button("Close", systemImage: "xmark") { model.inspecting = false }
+                    Button(.actionClose, systemImage: "xmark") { model.inspecting = false }
                         .labelStyle(.iconOnly)
                         .buttonStyle(.glass)
                         .buttonBorderShape(.circle)
@@ -66,12 +66,15 @@ struct InspectView: View {
 
                 HStack(spacing: 12) {
                     VerdictSwitch(keep: keep, showsKeys: false) { model.setKeep($0) }
-                    Label(zoomed ? "100 %" : "Fit", systemImage: zoomed ? "plus.magnifyingglass" : "arrow.down.right.and.arrow.up.left")
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 9)
-                        .glassEffect(in: .capsule)
+                    Label(
+                        zoomed ? .inspectZoomActual : .inspectZoomFit,
+                        systemImage: zoomed ? "plus.magnifyingglass" : "arrow.down.right.and.arrow.up.left"
+                    )
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 9)
+                    .glassEffect(in: .capsule)
                 }
                 .controlSize(.large)
             }
@@ -93,12 +96,12 @@ struct InspectView: View {
         }
     }
 
-    private var status: String {
+    private var status: LocalizedStringResource {
         switch model.availability[photo.id] {
-        case .iCloud: "In iCloud"
-        case .downloading(let progress): "Downloading \(progress.formatted(.percent.precision(.fractionLength(0))))"
-        case .failed: "Couldn't download"
-        case .local, nil: "On this Mac"
+        case .iCloud: .inspectStatusIcloud
+        case .downloading(let progress): .inspectStatusDownloading(progress: progress.formatted(.percent.precision(.fractionLength(0))))
+        case .failed: .inspectStatusFailed
+        case .local, nil: .inspectStatusLocal
         }
     }
 }

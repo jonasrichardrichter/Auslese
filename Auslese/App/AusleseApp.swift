@@ -14,7 +14,7 @@ struct AusleseApp: App {
     @State private var model = AppModel()
 
     var body: some Scene {
-        Window("Auslese", id: "main") {
+        Window(.appName, id: "main") {
             ContentView()
                 .environment(model)
                 .task {
@@ -26,7 +26,7 @@ struct AusleseApp: App {
         .defaultSize(UserDefaults.standard.bool(forKey: "hasCompletedOnboarding") ? WindowSize.app : WindowSize.onboarding)
         .commands { ReviewCommands(model: model) }
 
-        Window("About Auslese", id: "about") {
+        Window(.menuAbout, id: "about") {
             AboutView()
         }
         .windowStyle(.hiddenTitleBar)

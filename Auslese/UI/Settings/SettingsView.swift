@@ -18,11 +18,11 @@ struct SettingsView: View {
 
     var body: some View {
         TabView(selection: $pane) {
-            Tab("General", systemImage: "gearshape", value: Pane.general) { GeneralPane() }
-            Tab("Scanning", systemImage: "sparkle.magnifyingglass", value: Pane.scanning) { ScanningPane() }
-            Tab("Priorities", systemImage: "slider.horizontal.3", value: Pane.priorities) { PrioritiesPane() }
-            Tab("Learning", systemImage: "sparkles", value: Pane.learning) { LearningPane() }
-            Tab("Advanced", systemImage: "wrench.and.screwdriver", value: Pane.advanced) { AdvancedPane() }
+            Tab(.settingsPaneGeneral, systemImage: "gearshape", value: Pane.general) { GeneralPane() }
+            Tab(.settingsPaneScanning, systemImage: "sparkle.magnifyingglass", value: Pane.scanning) { ScanningPane() }
+            Tab(.settingsPanePriorities, systemImage: "slider.horizontal.3", value: Pane.priorities) { PrioritiesPane() }
+            Tab(.settingsPaneLearning, systemImage: "sparkles", value: Pane.learning) { LearningPane() }
+            Tab(.settingsPaneAdvanced, systemImage: "wrench.and.screwdriver", value: Pane.advanced) { AdvancedPane() }
         }
         .tint(Color.brand)
     }
@@ -46,7 +46,7 @@ struct ConfigureScanningButton: View {
     @Environment(\.openSettings) private var openSettings
 
     var body: some View {
-        Button("Configure Scanning", systemImage: "slider.horizontal.3") {
+        Button(.onboardingConfigureTitle, systemImage: "slider.horizontal.3") {
             UserDefaults.standard.set(SettingsView.Pane.scanning.rawValue, forKey: "settingsPane")
             openSettings()
         }

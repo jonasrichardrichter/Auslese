@@ -51,11 +51,7 @@ nonisolated struct Preferences: Codable, Sendable, Equatable {
         }
     }
 
-    enum Emphasis: String {
-        case more = "Matters more to you"
-        case usual = "As expected"
-        case less = "Matters less to you"
-    }
+    enum Emphasis { case more, usual, less }
 
     func emphasis(_ signal: Signal) -> Emphasis {
         let ratio = weights[signal.rawValue] / signal.prior

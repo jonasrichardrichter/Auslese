@@ -22,24 +22,24 @@ struct ScanningPane: View {
                     Section {
                         Toggle(isOn: $model.skipScreenshots) {
                             Label {
-                                Text("Skip screenshots")
-                                Text("Screenshots are left out of scanning and never grouped.")
+                                Text(.settingsScanningSkipScreenshots)
+                                Text(.settingsScanningSkipScreenshotsFooter)
                             } icon: {
                                 Image(systemName: "camera.viewfinder")
                             }
                         }
                         Toggle(isOn: $model.downloadForAnalysis) {
                             Label {
-                                Text("Download previews from iCloud for analysis")
+                                Text(.settingsScanningDownloadPreviews)
                                 Text(
-                                    "Photos fetches small previews of photos that are only in iCloud. They're analyzed on this Mac like everything else."
+                                    .settingsScanningDownloadPreviewsFooter
                                 )
                             } icon: {
                                 Image(systemName: "icloud.and.arrow.down")
                             }
                         }
                     } header: {
-                        Label("Options", systemImage: "switch.2")
+                        Label(.settingsScanningOptions, systemImage: "switch.2")
                             .font(.headline.width(.expanded))
                             .foregroundStyle(Color.brand)
                     }

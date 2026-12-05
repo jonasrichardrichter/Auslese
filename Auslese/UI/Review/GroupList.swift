@@ -29,7 +29,7 @@ struct GroupRow: View {
             PhotoImage(id: group.photos[0].id, maxPixel: 120, cornerRadius: 4)
                 .frame(width: 44, height: 44)
             VStack(alignment: .leading, spacing: 2) {
-                Text(group.date?.formatted(date: .abbreviated, time: .shortened) ?? "Undated")
+                Text(group.date?.formatted(date: .abbreviated, time: .shortened) ?? String(localized: .groupUndated))
                     .lineLimit(1)
                 Label(group.summary, systemImage: group.kind.symbol)
                     .font(.caption)
@@ -40,8 +40,8 @@ struct GroupRow: View {
                 Image(systemName: "checkmark.circle.fill")
                     .symbolRenderingMode(.palette)
                     .foregroundStyle(.white, .green)
-                    .help("Reviewed")
-                    .accessibilityLabel("Reviewed")
+                    .help(.groupReviewed)
+                    .accessibilityLabel(.groupReviewed)
                     .transition(.scale(scale: 0.4).combined(with: .opacity))
             }
         }
@@ -64,46 +64,46 @@ struct ScanStatus: View {
                         .symbolEffect(.pulse)
                     Text(
                         progress.total == 0
-                            ? "Reading library…"
+                            ? .scanStatusReading
                             : progress.downloading
-                                ? "Downloading \(progress.remainingInCloud.formatted()) from iCloud…"
-                                : "Analyzing \(progress.done.formatted()) of \(progress.total.formatted())"
+                                ? .scanStatusDownloading(count: progress.remainingInCloud.formatted())
+                                : .scanStatusAnalyzing(done: progress.done.formatted(), total: progress.total.formatted())
                     )
                     .font(.callout.weight(.medium))
                     Spacer(minLength: 0)
-                    Button("Stop", systemImage: "xmark", action: model.stopScan)
+                    Button(.actionStop, systemImage: "xmark", action: model.stopScan)
                         .labelStyle(.iconOnly)
                         .buttonStyle(.glass)
                         .buttonBorderShape(.circle)
                         .controlSize(.small)
-                        .help("Stop scanning")
+                        .help(.scanStopHelp)
                 }
                 ProgressView(value: Double(progress.done), total: Double(max(progress.total, 1)))
                 if !model.groups.isEmpty {
-                    Text("\(model.groups.count.formatted()) groups found so far").font(.caption).foregroundStyle(.secondary)
+                    Text(.scanStatusGroupsFound(count: model.groups.count)).font(.caption).foregroundStyle(.secondary)
                 }
             } else if model.isUpdating {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
-                    Text("Loading library…").font(.callout.weight(.medium))
+                    Text(.scanStatusLoading).font(.callout.weight(.medium))
                 }
             } else {
                 HStack(spacing: 8) {
                     Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-                    Text("\(model.reviewedCount.formatted()) of \(model.groups.count.formatted()) reviewed")
+                    Text(.scanStatusReviewed(reviewed: model.reviewedCount.formatted(), total: model.groups.count.formatted()))
                         .font(.callout.weight(.medium))
                         .contentTransition(.numericText())
                 }
                 ProgressView(value: Double(model.reviewedCount), total: Double(max(model.groups.count, 1)))
                     .tint(.green)
                 if model.reclaimableBytes > 0 {
-                    Label("About \(model.reclaimableBytes.fileSize) can be freed", systemImage: "internaldrive")
+                    Label(.scanStatusReclaimable(size: model.reclaimableBytes.fileSize), systemImage: "internaldrive")
                         .contentTransition(.numericText())
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
                 if model.skippedInCloud > 0 {
-                    Label("\(model.skippedInCloud.formatted()) iCloud-only photos not analyzed", systemImage: "icloud.slash")
+                    Label(.scanStatusSkippedInCloud(count: model.skippedInCloud), systemImage: "icloud.slash")
                         .font(.caption)
                         .foregroundStyle(.orange)
                 }

@@ -26,22 +26,22 @@ struct GeneralPane: View {
                         .tag(suggestion)
                     }
                 } label: {
-                    Label("Pre-select to keep", systemImage: "checkmark.circle")
+                    Label(.settingsGeneralPreselect, systemImage: "checkmark.circle")
                 }
                 .pickerStyle(.radioGroup)
 
                 Toggle(isOn: $model.protectFavorites) {
                     Label {
-                        Text("Always keep favorites")
-                        Text("Favorites are never suggested for deletion. You can still delete one yourself.")
+                        Text(.settingsGeneralProtectFavorites)
+                        Text(.settingsGeneralProtectFavoritesFooter)
                     } icon: {
                         Image(systemName: "heart.fill").foregroundStyle(.pink)
                     }
                 }
             } header: {
-                Label("Suggestions", systemImage: "wand.and.stars")
+                Label(.settingsGeneralSuggestions, systemImage: "wand.and.stars")
             } footer: {
-                Text("Suggestions only pre-select. Nothing leaves your library until you confirm it.")
+                Text(.settingsGeneralSuggestionsFooter)
             }
         }
         .settingsPane()

@@ -25,7 +25,7 @@ calm native UI, keyboard first.
 - [ ] Measure and tune a 50 000-photo library (memory, scan time, regroup time)
 - [x] Public file sizes if PhotoKit ever offers them (today: guarded undocumented key)
 - [x] VoiceOver pass: describe photos by rank, verdict and reasons
-- [ ] German, French, Spanish localization (String Catalog)
+- [x] German, French, Spanish localization (String Catalog)
 - [x] Logging to console and file, with export option
 - [ ] UI Screenshots for App Store
 - [x] Improved settings in style of Apple and better customazation options

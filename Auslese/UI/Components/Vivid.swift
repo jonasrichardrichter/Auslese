@@ -137,8 +137,8 @@ struct KeyCap: View {
 #Preview("Vivid", traits: .fixedLayout(width: 520, height: 260)) {
     VStack(spacing: 16) {
         HStack {
-            Button("Continue") {}.buttonStyle(VividButtonStyle())
-            Button("Skip") {}.buttonStyle(ClearGlassButtonStyle())
+            Button(.actionContinue) {}.buttonStyle(VividButtonStyle())
+            Button(.actionSkip) {}.buttonStyle(ClearGlassButtonStyle())
         }
         HStack {
             KeyCap("K")

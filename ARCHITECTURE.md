@@ -19,7 +19,7 @@ Auslese/
   UI/              SwiftUI views (macOS), one folder per feature
     Onboarding/  Review/  Confirm/  Settings/
     Components/    shared views, styles and labels
-  Resources/       asset catalog, app icon
+  Resources/       asset catalog, app icon, string catalogs
 AusleseTests/      Swift Testing suites, one file per type under test
 ```
 
@@ -119,6 +119,16 @@ goes to the Keychain. `Store` is a `@ModelActor`, so SwiftData work stays off th
 rest of the app only sees value types. A changed `Analyzer.version` drops the whole cache at launch;
 a changed modification date re-analyzes one photo. Once per launch, cached analyses of photos that
 left the library (deleted, or outside a limited Photos selection) are pruned.
+
+## Localization
+
+English, German, French and Spanish live in `Resources/Localizable.xcstrings` under general keys
+such as `confirm.title.delete`; English is one of the languages there, not the key. Every key is
+added by hand (extraction state "manual"), so Xcode generates a `LocalizedStringResource` symbol
+for it: `Text(.confirmTitleDelete(count: n))`. Argument labels come from the names in the English
+value (`%(count)lld`); plurals are catalog variations. Code passes `LocalizedStringResource`
+around and resolves it with `String(localized:)` only where a `String` is needed, e.g. for
+`%@` arguments. `InfoPlist.xcstrings` translates the Photos permission prompt.
 
 ## Future steps (not built)
 

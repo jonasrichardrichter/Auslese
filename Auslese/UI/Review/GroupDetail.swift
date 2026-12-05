@@ -28,26 +28,28 @@ struct GroupDetail: View {
         // A quick crossfade between groups; short, because it happens on every arrow key.
         .animation(.easeOut(duration: 0.15), value: group.id)
         .safeAreaBar(edge: .bottom) { DecisionBar(group: group) }
-        .navigationTitle(group.date?.formatted(date: .long, time: .shortened) ?? "Undated")
+        .navigationTitle(group.date?.formatted(date: .long, time: .shortened) ?? String(localized: .groupUndated))
         .navigationSubtitle(group.summary)
         .toolbar {
             ToolbarItem {
-                Picker("Layout", selection: $model.layout) {
-                    Label("Grid", systemImage: "square.grid.2x2").tag(AppModel.Layout.grid)
-                    Label("Compare", systemImage: "rectangle.split.2x1").tag(AppModel.Layout.compare)
+                Picker(.reviewToolbarLayout, selection: $model.layout) {
+                    Label(.menuGrid, systemImage: "square.grid.2x2").tag(AppModel.Layout.grid)
+                    Label(.menuCompare, systemImage: "rectangle.split.2x1").tag(AppModel.Layout.compare)
                 }
                 .pickerStyle(.segmented)
-                .help("Grid (⌘1) or side-by-side (⌘2)")
+                .help(.reviewToolbarLayoutHelp)
             }
             ToolbarSpacer(.fixed)
             ToolbarItem {
                 let count = model.pendingRemoval.count
-                Button(count > 0 ? "Review \(count) Deletions" : "Review Deletions", systemImage: "trash") { model.confirming = true }
-                    .labelStyle(.titleAndIcon)
-                    .buttonStyle(.glassProminent)
-                    .tint(Color.brand)
-                    .disabled(!model.hasStagedDecisions)
-                    .help("Review and apply your choices (⌘⌫)")
+                Button(count > 0 ? .reviewToolbarReviewDeletionsCount(count: count) : .reviewToolbarReviewDeletions, systemImage: "trash") {
+                    model.confirming = true
+                }
+                .labelStyle(.titleAndIcon)
+                .buttonStyle(.glassProminent)
+                .tint(Color.brand)
+                .disabled(!model.hasStagedDecisions)
+                .help(.reviewToolbarReviewDeletionsHelp)
             }
             .visibilityPriority(.high)  // the way out of the review never hides in the overflow menu
         }

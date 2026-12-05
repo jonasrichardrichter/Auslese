@@ -25,7 +25,7 @@ struct ReviewView: View {
             } else if model.groups.isEmpty {
                 AllClearView()
             } else {
-                ContentUnavailableView("Select a Group", systemImage: "square.stack")
+                ContentUnavailableView(.reviewEmpty, systemImage: "square.stack")
             }
         }
         .overlay {
@@ -56,11 +56,14 @@ struct LoadingView: View {
             ProgressView()
                 .controlSize(.large)
             VStack(spacing: 4) {
-                Text("Looking for Similar Photos")
+                Text(.reviewScanningTitle)
                     .font(.title3.weight(.semibold).width(.expanded))
-                Text(model.progress.map { "Analyzing \($0.done.formatted()) of \($0.total.formatted())" } ?? "Reading your library…")
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
+                Text(
+                    model.progress.map { .scanStatusAnalyzing(done: $0.done.formatted(), total: $0.total.formatted()) }
+                        ?? .reviewScanningReading
+                )
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

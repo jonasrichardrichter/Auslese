@@ -19,42 +19,42 @@ struct AdvancedPane: View {
         Form {
             Section {
                 LabeledContent {
-                    Button("Export Logs…", systemImage: "square.and.arrow.up") { exportingLogs = true }
+                    Button(.menuExportLogs, systemImage: "square.and.arrow.up") { exportingLogs = true }
                         .buttonStyle(.glass)
                 } label: {
                     Label {
-                        Text("Logs")
-                        Text("Attach them to a bug report. They hold counts, timings and errors, never photos, names or places.")
+                        Text(.settingsAdvancedLogs)
+                        Text(.settingsAdvancedLogsFooter)
                     } icon: {
                         Image(systemName: "doc.text.magnifyingglass")
                     }
                 }
             } header: {
-                Label("Troubleshooting", systemImage: "stethoscope")
+                Label(.settingsAdvancedTroubleshooting, systemImage: "stethoscope")
             }
 
             Section {
                 LabeledContent {
-                    Button("Forget…", role: .destructive) { confirmingForget = true }
+                    Button(.actionForgetEllipsis, role: .destructive) { confirmingForget = true }
                         .buttonStyle(.glass)
                 } label: {
                     Label {
-                        Text("Review history")
-                        Text("Photos you've already reviewed will be suggested again. Nothing in Photos changes.")
+                        Text(.settingsAdvancedHistory)
+                        Text(.settingsAdvancedForgetMessage)
                     } icon: {
                         Image(systemName: "clock.arrow.circlepath")
                     }
                 }
             } header: {
-                Label("Reset", systemImage: "arrow.counterclockwise")
+                Label(.actionReset, systemImage: "arrow.counterclockwise")
             }
         }
         .settingsPane()
         .logExporter(isPresented: $exportingLogs)
-        .confirmationDialog("Forget your review history?", isPresented: $confirmingForget) {
-            Button("Forget", role: .destructive, action: model.forgetHistory)
+        .confirmationDialog(.settingsAdvancedForgetTitle, isPresented: $confirmingForget) {
+            Button(.actionForget, role: .destructive, action: model.forgetHistory)
         } message: {
-            Text("Staged choices that haven't been applied yet are discarded too.")
+            Text(.settingsAdvancedForgetFooter)
         }
     }
 }

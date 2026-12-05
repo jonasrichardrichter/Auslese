@@ -29,8 +29,8 @@ struct DecisionBar: View {
                 if deletesAll {  // safety: easy to miss in a large group
                     Image(systemName: "exclamationmark.triangle.fill")
                         .foregroundStyle(.orange)
-                        .help("Every photo in this group will be deleted")
-                        .accessibilityLabel("Every photo in this group will be deleted")
+                        .help(.decisionAllDeleted)
+                        .accessibilityLabel(.decisionAllDeleted)
                 }
                 Button(action: model.reset) {
                     HStack(spacing: 6) {
@@ -40,11 +40,11 @@ struct DecisionBar: View {
                 }
                 .buttonStyle(.glass)
                 .tint(nil)  // neutral, not the app-wide brand tint
-                .help("Back to the suggestion")
-                .accessibilityLabel("Reset")
+                .help(.decisionResetHelp)
+                .accessibilityLabel(.actionReset)
                 Button(action: model.accept) {
                     HStack(spacing: 8) {
-                        Text(model.isDone(group) ? "Next Group" : "Done").fontWeight(.semibold)
+                        Text(model.isDone(group) ? .actionNextGroup : .actionDone).fontWeight(.semibold)
                         KeyCap("↩")
                     }
                 }
@@ -70,8 +70,8 @@ struct VerdictSwitch: View {
 
     var body: some View {
         HStack(spacing: 2) {
-            option("Keep", symbol: "checkmark", key: "K", selected: keep) { set(true) }
-            option("Delete", symbol: "trash", key: "D", selected: !keep) { set(false) }
+            option(.actionKeep, symbol: "checkmark", key: "K", selected: keep) { set(true) }
+            option(.actionDelete, symbol: "trash", key: "D", selected: !keep) { set(false) }
         }
         .padding(3)
         .glassEffect(in: .capsule)
@@ -79,7 +79,7 @@ struct VerdictSwitch: View {
         .animation(.snappy(duration: 0.25), value: keep)
     }
 
-    private func option(_ title: String, symbol: String, key: String, selected: Bool, action: @escaping () -> Void) -> some View {
+    private func option(_ title: LocalizedStringResource, symbol: String, key: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 6) {
                 Image(systemName: symbol)

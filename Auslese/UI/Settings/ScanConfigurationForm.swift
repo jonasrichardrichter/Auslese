@@ -22,16 +22,16 @@ struct ScanConfigurationForm: View {
     var body: some View {
         @Bindable var model = model
         VStack(alignment: .leading, spacing: 26) {
-            section("Photos", systemImage: "photo.on.rectangle") {
+            section(.scanOptionsSectionPhotos, systemImage: "photo.on.rectangle") {
                 let visible = showAllCollections ? model.collections : Array(model.collections.prefix(collapsedCount))
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 10)], spacing: 10) {
                     ChoiceCard(
-                        title: "All Photos", subtitle: "Your whole library", symbol: "photo.on.rectangle.angled",
+                        title: Text(.scanOptionsAllPhotos), subtitle: Text(.scanOptionsAllPhotosDetail), symbol: "photo.on.rectangle.angled",
                         selected: model.collectionID == nil, accent: accent
                     ) { model.collectionID = nil }
                     ForEach(visible) { collection in
                         ChoiceCard(
-                            title: collection.title, subtitle: "\(collection.count.formatted()) photos",
+                            title: Text(collection.title), subtitle: Text(.scanOptionsAlbumPhotoCount(count: collection.count)),
                             symbol: collection.symbol, selected: model.collectionID == collection.id, accent: accent
                         ) {
                             model.collectionID = collection.id
@@ -39,7 +39,7 @@ struct ScanConfigurationForm: View {
                     }
                 }
                 if model.collections.count > collapsedCount {
-                    Button(showAllCollections ? "Show Fewer" : "Show All \(model.collections.count) Albums") {
+                    Button(showAllCollections ? .scanOptionsAlbumsShowFewer : .scanOptionsAlbumsShowAll(count: model.collections.count)) {
                         withAnimation(.snappy) { showAllCollections.toggle() }
                     }
                     .buttonStyle(.glass)
@@ -48,7 +48,7 @@ struct ScanConfigurationForm: View {
                 }
             }
 
-            section("Time", systemImage: "calendar") {
+            section(.scanOptionsSectionTime, systemImage: "calendar") {
                 HStack(spacing: 8) {
                     ForEach(AppModel.DateRange.allCases) { range in
                         Chip(title: range.title, selected: model.dateRange == range, accent: accent) {
@@ -58,19 +58,19 @@ struct ScanConfigurationForm: View {
                 }
                 if model.dateRange == .custom {
                     HStack(spacing: 10) {
-                        DatePicker("From", selection: $model.customStart, displayedComponents: .date)
-                        DatePicker("To", selection: $model.customEnd, in: model.customStart..., displayedComponents: .date)
+                        DatePicker(.scanOptionsDateFrom, selection: $model.customStart, displayedComponents: .date)
+                        DatePicker(.scanOptionsDateTo, selection: $model.customEnd, in: model.customStart..., displayedComponents: .date)
                     }
                     .datePickerStyle(.field)
                     .transition(.opacity.combined(with: .move(edge: .top)))
                 }
             }
 
-            section("Grouping", systemImage: "square.stack.3d.up") {
+            section(.groupingHeader, systemImage: "square.stack.3d.up") {
                 HStack(spacing: 10) {
                     ForEach(GroupingMode.allCases) { mode in
                         ChoiceCard(
-                            title: mode.title, subtitle: mode.detail, symbol: mode.symbol,
+                            title: Text(mode.title), subtitle: Text(mode.detail), symbol: mode.symbol,
                             selected: model.grouping == mode, accent: accent, minHeight: 84
                         ) { model.grouping = mode }
                     }
@@ -79,7 +79,7 @@ struct ScanConfigurationForm: View {
         }
     }
 
-    private func section(_ title: String, systemImage: String, @ViewBuilder content: () -> some View) -> some View {
+    private func section(_ title: LocalizedStringResource, systemImage: String, @ViewBuilder content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Label(title, systemImage: systemImage)
                 .font(.headline.width(.expanded))
@@ -92,8 +92,8 @@ struct ScanConfigurationForm: View {
 
 /// A selectable card: icon, title, detail and a check when chosen.
 private struct ChoiceCard: View {
-    let title: String
-    let subtitle: String
+    let title: Text
+    let subtitle: Text
     let symbol: String
     let selected: Bool
     var accent = Color.brand
@@ -108,8 +108,8 @@ private struct ChoiceCard: View {
                     .foregroundStyle(selected ? accent : .secondary)
                     .frame(width: 26)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.headline).lineLimit(1)
-                    Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                    title.font(.headline).lineLimit(1)
+                    subtitle.font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
@@ -132,7 +132,7 @@ private struct ChoiceCard: View {
 }
 
 private struct Chip: View {
-    let title: String
+    let title: LocalizedStringResource
     let selected: Bool
     var accent = Color.brand
     let action: () -> Void

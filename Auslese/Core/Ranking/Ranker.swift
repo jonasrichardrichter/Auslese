@@ -15,44 +15,44 @@ nonisolated enum Signal: Int, CaseIterable, Identifiable, Sendable {
 
     var id: Self { self }
 
-    var title: String {
+    var title: LocalizedStringResource {
         switch self {
-        case .sharpness: "Overall sharpness"
-        case .faceSharpness: "Faces in focus"
-        case .faceQuality: "Face capture"
-        case .eyesOpen: "Open eyes"
-        case .exposure: "Exposure"
-        case .aesthetics: "Composition"
-        case .lensClean: "Clean lens"
-        case .resolution: "Resolution"
-        case .favorite: "Favorites"
+        case .sharpness: .signalSharpness
+        case .faceSharpness: .signalFaceSharpness
+        case .faceQuality: .signalFaceQuality
+        case .eyesOpen: .signalEyesOpen
+        case .exposure: .signalExposure
+        case .aesthetics: .signalAesthetics
+        case .lensClean: .signalLensClean
+        case .resolution: .signalResolution
+        case .favorite: .signalFavorite
         }
     }
 
-    var strength: String {
+    var strength: LocalizedStringResource {
         switch self {
-        case .sharpness: "Sharper"
-        case .faceSharpness: "Sharper face"
-        case .faceQuality: "Better face capture"
-        case .eyesOpen: "Eyes open"
-        case .exposure: "Better exposure"
-        case .aesthetics: "Better composition"
-        case .lensClean: "Clean lens"
-        case .resolution: "Higher resolution"
-        case .favorite: "Favorite"
+        case .sharpness: .reasonSharper
+        case .faceSharpness: .reasonSharperFace
+        case .faceQuality: .reasonBetterFace
+        case .eyesOpen: .reasonEyesOpen
+        case .exposure: .reasonBetterExposure
+        case .aesthetics: .reasonBetterComposition
+        case .lensClean: .signalLensClean
+        case .resolution: .reasonHigherResolution
+        case .favorite: .reasonFavorite
         }
     }
 
-    var weakness: String? {
+    var weakness: LocalizedStringResource? {
         switch self {
-        case .sharpness: "Less sharp"
-        case .faceSharpness: "Softer face"
-        case .faceQuality: "Weaker face capture"
-        case .eyesOpen: "Eyes less open"
-        case .exposure: "Worse exposure"
-        case .aesthetics: "Weaker composition"
-        case .lensClean: "Lens smudge"
-        case .resolution: "Lower resolution"
+        case .sharpness: .reasonLessSharp
+        case .faceSharpness: .reasonSofterFace
+        case .faceQuality: .reasonWeakerFace
+        case .eyesOpen: .reasonEyesLessOpen
+        case .exposure: .reasonWorseExposure
+        case .aesthetics: .reasonWeakerComposition
+        case .lensClean: .reasonLensSmudge
+        case .resolution: .reasonLowerResolution
         case .favorite: nil
         }
     }
@@ -153,15 +153,16 @@ nonisolated enum Ranker {
 
         return order.enumerated().map { rank, i in
             if rank == 0 {
-                let strengths = order.count > 1 ? differences(best, order[1]).prefix(3).map { Reason(signal: $0, text: $0.strength) } : []
+                let strengths =
+                    order.count > 1 ? differences(best, order[1]).prefix(3).map { Reason(signal: $0, text: String(localized: $0.strength)) } : []
                 return RankedPhoto(id: members[i].asset.id, score: scores[i], standing: .best, reasons: strengths)
             }
             let weaknesses = differences(best, i).prefix(2).compactMap { signal -> Reason? in
                 guard signal == .eyesOpen,
                     let mine = members[i].signals.eyesOpen, let theirs = members[best].signals.eyesOpen,
                     mine < theirs * 0.6
-                else { return signal.weakness.map { Reason(signal: signal, text: $0) } }
-                return Reason(signal: signal, text: "Eyes closed")
+                else { return signal.weakness.map { Reason(signal: signal, text: String(localized: $0)) } }
+                return Reason(signal: signal, text: String(localized: .reasonEyesClosed))
             }
             let standing: Standing = scores[best] - scores[i] < goodGap ? .good : .weaker
             return RankedPhoto(id: members[i].asset.id, score: scores[i], standing: standing, reasons: weaknesses)

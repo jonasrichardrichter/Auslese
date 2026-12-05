@@ -27,7 +27,7 @@ struct ContentView: View {
             NSApp.keyWindow?.animateResize(to: onboarding ? WindowSize.onboarding : WindowSize.app)
         }
         .logExporter(isPresented: $model.exportingLogs)
-        .alert("Something Went Wrong", item: $model.errorMessage) { _ in
+        .alert(.errorTitle, item: $model.errorMessage) { _ in
         } message: { message in
             Text(message)
         }
@@ -40,15 +40,15 @@ struct AccessView: View {
 
     var body: some View {
         ContentUnavailableView {
-            Label("Access to Photos", systemImage: "photo.on.rectangle.angled")
+            Label(.accessTitle, systemImage: "photo.on.rectangle.angled")
         } description: {
-            Text("Auslese looks for similar shots in your Photos library, including iCloud Photos. Everything is analyzed on this Mac.")
+            Text(.accessMessage)
         } actions: {
             if model.canAskForAccess {
-                Button("Continue", systemImage: "photo.badge.checkmark") { Task { await model.requestAccess() } }
+                Button(.actionContinue, systemImage: "photo.badge.checkmark") { Task { await model.requestAccess() } }
                     .buttonStyle(VividButtonStyle())
             } else {
-                Button("Open Privacy Settings", systemImage: "gearshape") {
+                Button(.accessOpenSettings, systemImage: "gearshape") {
                     openURL(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Photos")!)
                 }
                 .buttonStyle(VividButtonStyle())

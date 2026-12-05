@@ -33,37 +33,37 @@ struct AboutView: View {
                 .accessibilityHidden(true)
 
             VStack(spacing: 6) {
-                Text("Auslese")
+                Text(.appName)
                     .font(.system(size: 40, weight: .bold).width(.expanded))
-                Text("Version \(version)")
+                Text(.aboutVersion(version: version))
                     .monospacedDigit()
                     .foregroundStyle(.white.opacity(0.75))
                     .textSelection(.enabled)
             }
             .entrance(delay: 0.1)
 
-            Text("Keep the best shot. Let go of the rest.")
+            Text(.onboardingWelcomeMessage)
                 .font(.title3.weight(.medium))
                 .entrance(delay: 0.2)
 
             GlassEffectContainer(spacing: 8) {
                 HStack(spacing: 8) {
-                    AboutChip(symbol: "lock.shield.fill", text: "Analyzed on this Mac")
-                    AboutChip(symbol: "hand.raised.fill", text: "You confirm every deletion")
-                    AboutChip(symbol: "sparkles", text: "Learns your taste")
+                    AboutChip(symbol: "lock.shield.fill", text: .promiseOnDeviceTitle)
+                    AboutChip(symbol: "hand.raised.fill", text: .aboutPromiseConfirm)
+                    AboutChip(symbol: "sparkles", text: .aboutPromiseLearns)
                 }
             }
             .entrance(delay: 0.3)
 
             HStack(spacing: 12) {
-                Button("Source Code", systemImage: "chevron.left.forwardslash.chevron.right") { openURL(Self.repository) }
+                Button(.aboutSourceCode, systemImage: "chevron.left.forwardslash.chevron.right") { openURL(Self.repository) }
                     .buttonStyle(VividButtonStyle())
-                Button("License", systemImage: "doc.text") { openURL(Self.repository.appending(path: "blob/main/LICENSE")) }
+                Button(.aboutLicense, systemImage: "doc.text") { openURL(Self.repository.appending(path: "blob/main/LICENSE")) }
                     .buttonStyle(ClearGlassButtonStyle())
             }
             .entrance(delay: 0.4)
 
-            Text("© 2026 Jonas Richard Richter · Free software under the GNU GPL, version 3 or later")
+            Text(.aboutCopyright)
                 .font(.caption)
                 .foregroundStyle(.white.opacity(0.7))
                 .multilineTextAlignment(.center)
@@ -80,7 +80,7 @@ struct AboutView: View {
 /// A promise as a small glass capsule with an icon.
 private struct AboutChip: View {
     let symbol: String
-    let text: String
+    let text: LocalizedStringResource
 
     var body: some View {
         Label(text, systemImage: symbol)

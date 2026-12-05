@@ -227,7 +227,7 @@ final class AppModel {
             preferences = await store.preferences()
         } catch {
             Log.store.error("Opening the database failed: \(error)")
-            errorMessage = "Auslese couldn't open its local database. Decisions won't be remembered.\n\(error)"
+            errorMessage = String(localized: .errorDatabase) + "\n\(error)"
         }
         Log.app.info("Photos access: \(access.logName)")
         guard hasAccess else { return }
@@ -586,7 +586,8 @@ final class AppModel {
         } catch {
             Log.review.error("Deleting \(removal.count) photos failed: \(error)")
             if (error as? PHPhotosError)?.code != .userCancelled {
-                errorMessage = "Photos couldn't delete the selected photos. Nothing was changed.\n\(error.localizedDescription)"
+                errorMessage =
+                    String(localized: .errorDeleteFailed) + "\n\(error.localizedDescription)"
             }
             return
         }
