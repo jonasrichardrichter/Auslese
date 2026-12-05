@@ -1,0 +1,402 @@
+import Photos
+import SwiftUI
+
+/// App state and flow: scan → group → review → confirm. Owns decisions and undo.
+@Observable
+final class AppModel {
+    enum Screen { case access, setup, review }
+    enum Layout { case grid, compare }
+
+    struct ScanProgress: Equatable {
+        var total = 0
+        var done = 0
+        var downloading = false  // second pass: fetching iCloud previews
+        var remainingInCloud = 0
+    }
+
+    /// Images at least this large count as full quality for iCloud status.
+    static let fullPixel = 2048
+    static let inspectPixel = 4096
+
+    // MARK: Settings
+
+    var grouping = GroupingMode(rawValue: UserDefaults.standard.string(forKey: "grouping") ?? "") ?? .balanced {
+        didSet { UserDefaults.standard.set(grouping.rawValue, forKey: "grouping"); regroup() }
+    }
+    var downloadForAnalysis = UserDefaults.standard.object(forKey: "downloadForAnalysis") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(downloadForAnalysis, forKey: "downloadForAnalysis") }
+    }
+    var scope = ScanScope()
+
+    // MARK: State
+
+    private(set) var access = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+    private(set) var collections: [PhotoCollection] = []
+    private(set) var groups: [PhotoGroup] = []
+    private(set) var progress: ScanProgress?
+    private(set) var skippedInCloud = 0
+    private(set) var availability: [String: Availability] = [:]
+    private(set) var sizes: [String: Int64] = [:]
+    private(set) var preferences = Preferences()
+    private(set) var decisions: [String: Decision] = [:]
+    /// Choices made in groups that aren't marked done yet. Not persisted.
+    private var overrides: [String: Bool] = [:]
+    private(set) var selection: String?
+    var focusedPhoto: String?
+    var showingScanSetup = true
+    var layout = Layout.grid
+    var inspecting = false
+    var confirming = false
+    var errorMessage: String?
+
+    @ObservationIgnored let undoManager = UndoManager()
+    @ObservationIgnored let source: any PhotoSource = PhotosLibrarySource()
+    @ObservationIgnored private var store: Store?
+    @ObservationIgnored private var assets: [String: PhotoAsset] = [:]
+    @ObservationIgnored private var analyses: [String: PhotoAnalysis] = [:]
+    @ObservationIgnored private var requestedSizes: Set<String> = []
+    @ObservationIgnored private var scanTask: Task<Void, Never>?
+    @ObservationIgnored private var regroupTask: Task<Void, Never>?
+    @ObservationIgnored private var persistence: Task<Void, Never>?
+
+    var hasAccess: Bool { access == .authorized || access == .limited }
+    var canAskForAccess: Bool { access == .notDetermined }
+    var screen: Screen { !hasAccess ? .access : showingScanSetup ? .setup : .review }
+    var canResume: Bool { !groups.isEmpty || progress != nil }
+    var canReview: Bool { screen == .review && !confirming && currentGroup != nil }
+    var currentGroup: PhotoGroup? { groups.first { $0.id == selection } }
+    var pendingRemoval: [String] { decisions.filter { !$0.value.committed && !$0.value.keep }.map(\.key).sorted() }
+    var hasStagedDecisions: Bool { decisions.values.contains { !$0.committed } }
+    var reviewedCount: Int { groups.count { isDone($0) } }
+
+    var reclaimableBytes: Int64 {
+        groups.reduce(0) { total, group in
+            total + group.photos.reduce(0) { $0 + (keeps($1.id, in: group) ? 0 : sizes[$1.id] ?? 0) }
+        }
+    }
+
+    func bytes(_ ids: some Sequence<String>) -> Int64 { ids.reduce(0) { $0 + (sizes[$1] ?? 0) } }
+
+    // MARK: Lifecycle
+
+    func start() async {
+        do {
+            let store = try Store(directory: Store.defaultDirectory)
+            self.store = store
+            decisions = await store.decisions()
+            preferences = await store.preferences()
+        } catch {
+            errorMessage = "Auslese couldn't open its local database. Decisions won't be remembered.\n\(error)"
+        }
+        if hasAccess { collections = await source.collections() }
+    }
+
+    func requestAccess() async {
+        access = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
+        if hasAccess { collections = await source.collections() }
+    }
+
+    func refreshAccess() {
+        let wasAllowed = hasAccess
+        access = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        if hasAccess, !wasAllowed { Task { collections = await source.collections() } }
+    }
+
+    // MARK: Scanning
+
+    func scan() {
+        scanTask?.cancel()
+        undoManager.removeAllActions()
+        showingScanSetup = false
+        (groups, selection, focusedPhoto, skippedInCloud) = ([], nil, nil, 0)
+        progress = ScanProgress()
+        let scope = scope
+        scanTask = Task {
+            let list = await source.assets(in: scope)
+            let cached = await store?.analyses() ?? [:]
+            guard !Task.isCancelled else { return }
+            assets = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            analyses = [:]
+            var todo: [PhotoAsset] = []
+            for asset in list {
+                if let hit = cached[asset.id], hit.version == asset.version { analyses[asset.id] = hit.analysis } else { todo.append(asset) }
+            }
+            progress = ScanProgress(total: list.count, done: list.count - todo.count)
+            regroup()
+
+            // Local photos first; iCloud-only ones afterwards as small previews, if allowed.
+            let inCloud = await analyze(todo, allowNetwork: false)
+            if downloadForAnalysis, !inCloud.isEmpty, !Task.isCancelled {
+                progress?.downloading = true
+                progress?.remainingInCloud = inCloud.count
+                _ = await analyze(inCloud, allowNetwork: true)
+            }
+            guard !Task.isCancelled else { return }
+            skippedInCloud = inCloud.count { analyses[$0.id] == nil }
+            progress = nil
+            regroup()
+        }
+    }
+
+    func stopScan() {
+        scanTask?.cancel()
+        progress = nil
+        regroup()
+    }
+
+    /// Returns the photos that are only in iCloud.
+    private func analyze(_ todo: [PhotoAsset], allowNetwork: Bool) async -> [PhotoAsset] {
+        guard let store, !todo.isEmpty else { return [] }
+        var inCloud: [PhotoAsset] = []
+        var lastRegroup = ContinuousClock.now
+        for await event in Pipeline.run(todo, source: source, store: store, allowNetwork: allowNetwork) {
+            switch event {
+            case .analyzed(let id, let analysis):
+                analyses[id] = analysis
+                progress?.done += 1
+                if allowNetwork { availability[id] = .iCloud; progress?.remainingInCloud -= 1 }
+            case .inCloud(let asset):
+                inCloud.append(asset)
+                availability[asset.id] = .iCloud
+            case .downloading(let id, let value):
+                availability[id] = .downloading(value)
+            case .failed(let id):
+                progress?.done += 1
+                if allowNetwork { availability[id] = .failed; progress?.remainingInCloud -= 1 }
+            }
+            if ContinuousClock.now - lastRegroup > .seconds(3) {
+                regroup()
+                lastRegroup = .now
+            }
+        }
+        return inCloud
+    }
+
+    private func regroup() {
+        let (assets, analyses, mode, preferences) = (assets, analyses, grouping, preferences)
+        let settled = Set(decisions.filter(\.value.committed).keys)
+        regroupTask?.cancel()
+        regroupTask = Task {
+            let groups = await Self.makeGroups(assets: assets, analyses: analyses, mode: mode, preferences: preferences, settled: settled)
+            guard !Task.isCancelled else { return }
+            self.groups = groups
+            repairSelection()
+            loadSizes()
+        }
+    }
+
+    /// Groups that still contain a photo without a final decision, newest first.
+    @concurrent
+    private nonisolated static func makeGroups(
+        assets: [String: PhotoAsset], analyses: [String: PhotoAnalysis], mode: GroupingMode,
+        preferences: Preferences, settled: Set<String>
+    ) async -> [PhotoGroup] {
+        let items = analyses.compactMap { id, analysis in
+            assets[id].map { Grouper.Item(asset: $0, print: analysis.featurePrint, faces: analysis.signals.faceCount) }
+        }
+        return Grouper.cluster(items, mode: mode, bias: Float(preferences.groupingBias))
+            .filter { $0.ids.contains { !settled.contains($0) } }
+            .map { cluster in
+                let members = cluster.ids.compactMap { id in assets[id].flatMap { a in analyses[id].map { (asset: a, signals: $0.signals) } } }
+                return PhotoGroup(id: cluster.ids[0], kind: cluster.kind, date: members.first?.asset.creationDate,
+                                  photos: Ranker.rank(members, weights: preferences.weights))
+            }
+            .sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
+    }
+
+    /// Groups are rebuilt while scanning; keep the user on the photo they were looking at.
+    private func repairSelection() {
+        if currentGroup == nil {
+            selection = (groups.first { $0.photos.contains { $0.id == focusedPhoto } } ?? groups.first)?.id
+        }
+        if let group = currentGroup, !group.photos.contains(where: { $0.id == focusedPhoto }) {
+            focusedPhoto = group.photos.first?.id
+        }
+    }
+
+    private func loadSizes() {
+        let wanted = groups.flatMap { group in group.photos.filter { !keeps($0.id, in: group) }.map(\.id) } + pendingRemoval
+        let missing = Set(wanted).subtracting(requestedSizes)
+        guard !missing.isEmpty else { return }
+        requestedSizes.formUnion(missing)
+        Task {
+            let fetched = await source.fileSizes(for: Array(missing))
+            sizes.merge(fetched) { $1 }
+        }
+    }
+
+    // MARK: Images
+
+    /// Local first; downloads from iCloud only when the user is looking at the photo.
+    func image(_ id: String, maxPixel: Int) async -> CGImage? {
+        if case .image(let image) = await source.image(for: id, maxPixel: maxPixel, allowNetwork: false, progress: nil) {
+            if maxPixel >= Self.fullPixel { availability[id] = .local }
+            return image
+        }
+        availability[id] = .downloading(0)
+        let result = await source.image(for: id, maxPixel: maxPixel, allowNetwork: true) { value in
+            Task { @MainActor in
+                if case .downloading = self.availability[id] { self.availability[id] = .downloading(value) }
+            }
+        }
+        guard case .image(let image) = result else {
+            availability[id] = .failed
+            return nil
+        }
+        availability[id] = maxPixel >= Self.fullPixel ? .local : .iCloud
+        return image
+    }
+
+    // MARK: Decisions
+
+    func keeps(_ id: String, in group: PhotoGroup) -> Bool {
+        overrides[id] ?? decisions[id]?.keep ?? (group.photos.first?.id == id)
+    }
+
+    func isDone(_ group: PhotoGroup) -> Bool { group.photos.allSatisfy { decisions[$0.id] != nil } }
+
+    func setKeep(_ keep: Bool, photo: String? = nil) {
+        guard let group = currentGroup, let id = photo ?? focusedPhoto else { return }
+        registerUndo(group, name: keep ? "Keep" : "Delete")
+        if isDone(group) {
+            write([id: Decision(keep: keep, committed: false)])
+        } else {
+            overrides[id] = keep
+        }
+        loadSizes()
+    }
+
+    /// Marks the current group as reviewed with its current choices and moves on.
+    func accept() {
+        guard let group = currentGroup else { return }
+        registerUndo(group, name: "Done")
+        var changes: [String: Decision?] = [:]
+        for photo in group.photos {
+            let keep = keeps(photo.id, in: group)
+            if decisions[photo.id] != Decision(keep: keep, committed: true) {
+                changes[photo.id] = Decision(keep: keep, committed: false)
+            }
+            overrides[photo.id] = nil
+        }
+        write(changes)
+        let rest = groups.drop { $0.id != group.id }.dropFirst() + groups.prefix { $0.id != group.id }
+        if let next = rest.first(where: { !isDone($0) }) { select(next.id) }
+    }
+
+    /// Back to the suggestion; forgets choices that weren't applied yet.
+    func reset() {
+        guard let group = currentGroup else { return }
+        registerUndo(group, name: "Reset")
+        var changes: [String: Decision?] = [:]
+        for photo in group.photos {
+            overrides[photo.id] = nil
+            if decisions[photo.id]?.committed == false { changes.updateValue(nil, forKey: photo.id) }
+        }
+        write(changes)
+    }
+
+    /// Flip a staged decision from the confirmation sheet.
+    func toggleStaged(_ id: String) {
+        guard let decision = decisions[id], !decision.committed else { return }
+        write([id: Decision(keep: !decision.keep, committed: false)])
+    }
+
+    /// Moves staged deletions to Recently Deleted, then learns from every finished group.
+    func commit() async {
+        let removal = pendingRemoval
+        do {
+            try await source.remove(removal)
+        } catch {
+            if (error as? PHPhotosError)?.code != .userCancelled {
+                errorMessage = "Photos couldn't delete the selected photos. Nothing was changed.\n\(error.localizedDescription)"
+            }
+            return
+        }
+
+        for group in groups where isDone(group) && group.photos.contains(where: { decisions[$0.id]?.committed == false }) {
+            let members = group.photos.compactMap { photo in
+                assets[photo.id].flatMap { asset in analyses[photo.id].map { (asset: asset, signals: $0.signals) } }
+            }
+            guard members.count == group.photos.count else { continue }
+            preferences.learn(features: Ranker.features(members), kept: group.photos.map { decisions[$0.id]?.keep ?? true })
+        }
+        var changes: [String: Decision?] = [:]
+        for (id, decision) in decisions where !decision.committed { changes[id] = Decision(keep: decision.keep, committed: true) }
+        write(changes)
+        for id in removal { (assets[id], analyses[id], availability[id]) = (nil, nil, nil) }
+        let preferences = preferences
+        Task { await store?.save(preferences) }
+        undoManager.removeAllActions()
+        confirming = false
+        regroup()
+    }
+
+    private func write(_ changes: [String: Decision?]) {
+        guard !changes.isEmpty else { return }
+        for (id, decision) in changes { decisions[id] = decision }
+        let (store, previous) = (store, persistence)
+        persistence = Task {
+            await previous?.value  // keep writes in order
+            await store?.setDecisions(changes)
+        }
+    }
+
+    private func registerUndo(_ group: PhotoGroup, name: String) {
+        registerUndo(ids: group.photos.map(\.id), groupID: group.id, name: name)
+    }
+
+    private func registerUndo(ids: [String], groupID: String, name: String) {
+        let savedOverrides = ids.map { overrides[$0] }
+        let savedDecisions = ids.map { decisions[$0] }
+        undoManager.registerUndo(withTarget: self) { model in
+            model.registerUndo(ids: ids, groupID: groupID, name: name)  // makes it redoable
+            var changes: [String: Decision?] = [:]
+            for (index, id) in ids.enumerated() {
+                model.overrides[id] = savedOverrides[index]
+                if model.decisions[id] != savedDecisions[index] { changes.updateValue(savedDecisions[index], forKey: id) }
+            }
+            model.write(changes)
+            if model.groups.contains(where: { $0.id == groupID }) { model.selection = groupID }
+        }
+        undoManager.setActionName(name)
+    }
+
+    // MARK: Navigation
+
+    func select(_ id: String?) {
+        selection = id
+        focusedPhoto = currentGroup?.photos.first?.id
+    }
+
+    func moveGroup(_ delta: Int) {
+        guard !groups.isEmpty else { return }
+        let index = groups.firstIndex { $0.id == selection } ?? 0
+        select(groups[min(max(0, index + delta), groups.count - 1)].id)
+    }
+
+    func movePhoto(_ delta: Int) {
+        guard let photos = currentGroup?.photos, let index = photos.firstIndex(where: { $0.id == focusedPhoto }) else { return }
+        focusedPhoto = photos[min(max(0, index + delta), photos.count - 1)].id
+    }
+
+    // MARK: Settings actions
+
+    func resetLearning() {
+        preferences = Preferences()
+        let preferences = preferences
+        Task { await store?.save(preferences) }
+        regroup()
+    }
+
+    func forgetHistory() {
+        decisions = [:]
+        overrides = [:]
+        undoManager.removeAllActions()
+        let (store, previous) = (store, persistence)
+        persistence = Task {
+            await previous?.value
+            await store?.forgetDecisions()
+        }
+        regroup()
+    }
+}
