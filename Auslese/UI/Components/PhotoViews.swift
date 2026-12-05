@@ -176,7 +176,8 @@ struct VerdictBadge: View {
     }
 }
 
-/// Standing plus reasons, all as the same glass chips. Reasons drop from the end when space is tight.
+/// Standing plus reasons, all as the same glass chips. When space is tight, reasons from the end
+/// fold into a "…" chip that shows them on hover.
 struct Explanation: View {
     let photo: RankedPhoto
 
@@ -188,6 +189,7 @@ struct Explanation: View {
                     ForEach((0...reasons.count).reversed(), id: \.self) { count in
                         HStack(spacing: 6) {
                             ForEach(reasons.prefix(count), id: \.text) { CaptionChip(text: $0.text, symbol: $0.symbol) }
+                            if count < reasons.count { MoreChip(hidden: Array(reasons.dropFirst(count))) }
                         }
                     }
                 }
@@ -203,6 +205,28 @@ struct Explanation: View {
             return [(String(localized: photo.fallbackReason), photo.standing == .weaker ? "minus" : "equal")]
         }
         return photo.reasons.map { ($0.text, photo.standing == .best ? "checkmark" : "xmark") }
+    }
+}
+
+/// "…" for reasons that don't fit; resting the pointer on it shows them.
+private struct MoreChip: View {
+    let hidden: [(text: String, symbol: String)]
+    @State private var hovering = false
+
+    var body: some View {
+        Text(Image(systemName: "ellipsis"))  // as Text, so the chip is as tall as the others
+            .font(.caption.weight(.bold))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .glassEffect(.regular.interactive(), in: .capsule)
+            .onHover { hovering = $0 }
+            .popover(isPresented: $hovering, arrowEdge: .top) {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(hidden, id: \.text) { CaptionChip(text: $0.text, symbol: $0.symbol) }
+                }
+                .padding(10)
+            }
+            .accessibilityLabel(hidden.map(\.text).formatted(.list(type: .and)))
     }
 }
 
@@ -263,7 +287,7 @@ struct PhotoCard: View {
     }
 }
 
-#Preview("Captions", traits: .fixedLayout(width: 420, height: 150)) {
+#Preview("Captions", traits: .fixedLayout(width: 420, height: 190)) {
     VStack(alignment: .leading, spacing: 14) {
         Explanation(
             photo: RankedPhoto(
@@ -281,6 +305,16 @@ struct PhotoCard: View {
                     Reason(signal: .eyesOpen, text: String(localized: .reasonEyesClosed)),
                     Reason(signal: .sharpness, text: String(localized: .reasonLessSharp)),
                 ]))
+        Explanation(
+            photo: RankedPhoto(
+                id: "d", score: 3, standing: .best,
+                reasons: [
+                    Reason(signal: .eyesOpen, text: String(localized: .reasonEyesOpen)),
+                    Reason(signal: .faceSharpness, text: String(localized: .reasonSharperFace)),
+                    Reason(signal: .exposure, text: String(localized: .reasonBetterExposure)),
+                ])
+        )
+        .frame(width: 300, alignment: .leading)
     }
     .padding()
 }
