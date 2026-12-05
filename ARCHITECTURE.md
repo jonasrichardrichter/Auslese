@@ -7,13 +7,14 @@ On-device photo culling for Apple Photos (local + iCloud). macOS 27+. Nothing le
 ```
 Auslese/
   App/             AusleseApp, AppModel (state + flow), menu commands
-  Core/            platform-agnostic: Foundation, CoreGraphics, Vision, Accelerate
+  Core/            platform-agnostic: Foundation, CoreGraphics, Vision, Accelerate, SwiftData, OSLog
     Model/         value types and the PhotoSource protocol
     Analysis/      Analyzer (Vision + Accelerate), Pipeline (bounded concurrency)
     Grouping/      Grouper (feature-print clustering)
     Ranking/       Ranker, Preferences (learning)
     Layout/        Mosaic (photo layout math)
-    Persistence/   Store
+    Persistence/   Store (SwiftData)
+    Logging/       Log (OSLog + rolling file)
   PhotoSources/    PhotoKit adapter (Apple Photos incl. iCloud); PreviewSource for previews (DEBUG)
   UI/              SwiftUI views (macOS), one folder per feature
     Onboarding/  Review/  Confirm/  Settings/
@@ -77,7 +78,7 @@ A camera-import source later implements the same protocol (scope = a mounted dev
 
 1. **Analyze** (`Analyzer`) — one 1024 px image per photo, one Vision pass (feature print,
    face landmarks, face capture quality, aesthetics, lens smudge) plus Laplacian sharpness and
-   histogram exposure via Accelerate. Cached in SQLite keyed by asset id + modification date.
+   histogram exposure via Accelerate. Cached in SwiftData keyed by asset id + modification date.
 2. **Group** (`Grouper`) — photos sorted by time; each is compared with neighbors inside a time
    window. Linked when feature-print distance is below the mode threshold (strict / balanced /
    aggressive), relaxed for shots with the same number of faces (same people, new pose)
@@ -104,10 +105,17 @@ without a decision.
 
 ## Persistence
 
-`~/Library/Containers/…/Application Support/Auslese/`
-- `Library.sqlite` — `analysis(id, version, print BLOB, signals JSON)`,
-  `decision(id, keep, committed, at)`
-- `Preferences.json` — learned weights
+| What | Where | Why |
+|---|---|---|
+| Settings (scan scope, grouping, toggles) | `UserDefaults` | small user preferences |
+| Review decisions, learned weights | SwiftData `Library.store` in Application Support | can't be recomputed |
+| Analysis cache (feature print + signals) | SwiftData `Cache.store` in Caches | recomputable; no backups, may be purged |
+| Logs | `~/Library/Logs/Auslese/` | rolling text file for bug reports |
+
+All paths are inside the app's sandbox container. There are no accounts, keys or secrets, so nothing
+goes to the Keychain. `Store` is a `@ModelActor`, so SwiftData work stays off the main actor and the
+rest of the app only sees value types. A changed `Analyzer.version` drops the whole cache at launch;
+a changed modification date re-analyzes one photo.
 
 ## Future steps (not built)
 

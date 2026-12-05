@@ -17,7 +17,11 @@ struct AusleseApp: App {
         Window("Auslese", id: "main") {
             ContentView()
                 .environment(model)
-                .task { await model.start() }
+                .task {
+                    // Unit tests run inside the app; keep them away from the real library and database.
+                    guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
+                    await model.start()
+                }
         }
         .defaultSize(UserDefaults.standard.bool(forKey: "hasCompletedOnboarding") ? WindowSize.app : WindowSize.onboarding)
         .commands { ReviewCommands(model: model) }

@@ -8,147 +8,201 @@
 //
 
 import Foundation
-import SQLite3
+import SwiftData
 
-/// Local persistence: the analysis cache and review decisions in SQLite, preferences as JSON.
-/// Nothing here is ever uploaded.
+/// Local persistence in SwiftData. Nothing here is ever uploaded.
+///
+/// Two stores, because they deserve different care:
+/// - the analysis cache can always be recomputed, so it lives in Caches (no backups, the system may purge it);
+/// - review decisions and what was learned can't, so they live in Application Support.
+///
+/// Settings are not here: they are `UserDefaults`. Auslese has no secrets, so nothing goes to the Keychain.
+@ModelActor
 actor Store {
-    struct Failure: Error, CustomStringConvertible { let description: String }
-    private static let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
-
-    private let db: OpaquePointer
-    private let preferencesURL: URL
-
-    init(directory: URL) throws {
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        var handle: OpaquePointer?
-        guard sqlite3_open(directory.appending(path: "Library.sqlite").path, &handle) == SQLITE_OK, let handle else {
-            throw Failure(description: "Couldn't open the Auslese database.")
+    init(library: URL, cache: URL) throws {
+        for url in [library, cache] {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         }
-        db = handle
-        preferencesURL = directory.appending(path: "Preferences.json")
-        try Self.exec(db, "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")
-        if Self.userVersion(db) != Analyzer.version {
-            try Self.exec(db, "DROP TABLE IF EXISTS analysis; PRAGMA user_version = \(Analyzer.version);")
-        }
-        try Self.exec(
-            db,
-            """
-            CREATE TABLE IF NOT EXISTS analysis(id TEXT PRIMARY KEY, version REAL NOT NULL, print BLOB NOT NULL, signals BLOB NOT NULL);
-            CREATE TABLE IF NOT EXISTS decision(id TEXT PRIMARY KEY, keep INTEGER NOT NULL, committed INTEGER NOT NULL, at REAL NOT NULL);
-            """)
+        let container = try ModelContainer(
+            for: Schema([CachedAnalysis.self, StoredDecision.self, LearnedProfile.self]),
+            configurations: [
+                ModelConfiguration("Library", schema: Schema([StoredDecision.self, LearnedProfile.self]), url: library),
+                ModelConfiguration("Cache", schema: Schema([CachedAnalysis.self]), url: cache),
+            ])
+        let current = Analyzer.version
+        let context = ModelContext(container)
+        try? context.delete(model: CachedAnalysis.self, where: #Predicate { $0.analyzerVersion != current })
+        try? context.save()
+        self.init(modelContainer: container)
     }
 
-    static var defaultDirectory: URL { .applicationSupportDirectory.appending(path: "Auslese") }
+    /// Both stores in one folder, for tests.
+    init(directory: URL) throws {
+        try self.init(library: directory.appending(path: "Library.store"), cache: directory.appending(path: "Cache.store"))
+    }
+
+    static func openDefault() throws -> Store {
+        try Store(
+            library: URL.applicationSupportDirectory.appending(path: "Auslese/Library.store"),
+            cache: URL.cachesDirectory.appending(path: "Auslese/Cache.store"))
+    }
 
     // MARK: Analysis cache
 
     func analyses() -> [String: (version: Double, analysis: PhotoAnalysis)] {
-        var result: [String: (Double, PhotoAnalysis)] = [:]
         let decoder = JSONDecoder()
-        query("SELECT id, version, print, signals FROM analysis") { row in
-            guard let id = sqlite3_column_text(row, 0).map({ String(cString: $0) }),
-                let printBytes = sqlite3_column_blob(row, 2),
-                let signalBytes = sqlite3_column_blob(row, 3),
-                let signals = try? decoder.decode(QualitySignals.self, from: Data(bytes: signalBytes, count: Int(sqlite3_column_bytes(row, 3))))
-            else { return }
-            let count = Int(sqlite3_column_bytes(row, 2)) / MemoryLayout<Float>.size
-            let print = Array(UnsafeBufferPointer(start: printBytes.assumingMemoryBound(to: Float.self), count: count))
-            result[id] = (sqlite3_column_double(row, 1), PhotoAnalysis(featurePrint: print, signals: signals))
+        var result: [String: (Double, PhotoAnalysis)] = [:]
+        for row in fetch(FetchDescriptor<CachedAnalysis>()) {
+            guard let signals = try? decoder.decode(QualitySignals.self, from: row.signals) else { continue }
+            let print = row.featurePrint.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
+            result[row.photoID] = (row.version, PhotoAnalysis(featurePrint: print, signals: signals))
         }
         return result
     }
 
     func save(_ analysis: PhotoAnalysis, id: String, version: Double) {
         guard let signals = try? JSONEncoder().encode(analysis.signals) else { return }
-        run("INSERT OR REPLACE INTO analysis(id, version, print, signals) VALUES (?, ?, ?, ?)") { statement in
-            sqlite3_bind_text(statement, 1, id, -1, Self.transient)
-            sqlite3_bind_double(statement, 2, version)
-            analysis.featurePrint.withUnsafeBytes { _ = sqlite3_bind_blob(statement, 3, $0.baseAddress, Int32($0.count), Self.transient) }
-            signals.withUnsafeBytes { _ = sqlite3_bind_blob(statement, 4, $0.baseAddress, Int32($0.count), Self.transient) }
+        let print = analysis.featurePrint.withUnsafeBytes { Data($0) }
+        modelContext.insert(CachedAnalysis(photoID: id, version: version, featurePrint: print, signals: signals))  // upsert by photoID
+        persist()
+    }
+
+    /// Photo identifiers with a cached analysis.
+    func analyzedIDs() -> [String] {
+        var descriptor = FetchDescriptor<CachedAnalysis>()
+        descriptor.propertiesToFetch = [\.photoID]
+        return fetch(descriptor).map(\.photoID)
+    }
+
+    /// Drops cached analyses; returns how many were removed.
+    @discardableResult
+    func removeAnalyses(_ ids: Set<String>) -> Int {
+        var removed = 0
+        for chunk in Array(ids).chunked(500) {  // keeps the SQL IN list short
+            let rows = fetch(FetchDescriptor<CachedAnalysis>(predicate: #Predicate { chunk.contains($0.photoID) }))
+            for row in rows { modelContext.delete(row) }
+            removed += rows.count
         }
+        persist()
+        return removed
     }
 
     // MARK: Decisions
 
     func decisions() -> [String: Decision] {
-        var result: [String: Decision] = [:]
-        query("SELECT id, keep, committed FROM decision") { row in
-            guard let id = sqlite3_column_text(row, 0).map({ String(cString: $0) }) else { return }
-            result[id] = Decision(keep: sqlite3_column_int(row, 1) != 0, committed: sqlite3_column_int(row, 2) != 0)
-        }
-        return result
+        Dictionary(
+            fetch(FetchDescriptor<StoredDecision>()).map { ($0.photoID, Decision(keep: $0.keep, committed: $0.committed)) },
+            uniquingKeysWith: { _, last in last })
     }
 
     /// Writes the given decisions; `nil` forgets a photo's decision.
     func setDecisions(_ changes: [String: Decision?]) {
-        transaction {
-            for (id, decision) in changes {
-                if let decision {
-                    run("INSERT OR REPLACE INTO decision(id, keep, committed, at) VALUES (?, ?, ?, ?)") { statement in
-                        sqlite3_bind_text(statement, 1, id, -1, Self.transient)
-                        sqlite3_bind_int(statement, 2, decision.keep ? 1 : 0)
-                        sqlite3_bind_int(statement, 3, decision.committed ? 1 : 0)
-                        sqlite3_bind_double(statement, 4, Date.now.timeIntervalSinceReferenceDate)
-                    }
-                } else {
-                    run("DELETE FROM decision WHERE id = ?") { sqlite3_bind_text($0, 1, id, -1, Self.transient) }
-                }
-            }
+        let forget = changes.filter { $0.value == nil }.map(\.key)
+        for chunk in forget.chunked(500) {
+            try? modelContext.delete(model: StoredDecision.self, where: #Predicate { chunk.contains($0.photoID) })
         }
+        for case (let id, let decision?) in changes {
+            modelContext.insert(StoredDecision(photoID: id, keep: decision.keep, committed: decision.committed))
+        }
+        persist()
     }
 
-    func forgetDecisions() { try? Self.exec(db, "DELETE FROM decision") }
+    func forgetDecisions() {
+        try? modelContext.delete(model: StoredDecision.self)
+        persist()
+    }
 
-    // MARK: Preferences
+    // MARK: Learned preferences
 
     func preferences() -> Preferences {
-        guard let data = try? Data(contentsOf: preferencesURL),
-            let stored = try? JSONDecoder().decode(Preferences.self, from: data),
-            stored.weights.count == Signal.allCases.count
+        guard let profile = fetch(FetchDescriptor<LearnedProfile>()).first,
+            profile.weights.count == Signal.allCases.count
         else { return Preferences() }
-        return stored
+        return Preferences(weights: profile.weights, groupingBias: profile.groupingBias, learnedGroups: profile.learnedGroups)
     }
 
     func save(_ preferences: Preferences) {
-        try? JSONEncoder().encode(preferences).write(to: preferencesURL, options: .atomic)
+        try? modelContext.delete(model: LearnedProfile.self)
+        modelContext.insert(
+            LearnedProfile(weights: preferences.weights, groupingBias: preferences.groupingBias, learnedGroups: preferences.learnedGroups))
+        persist()
     }
 
-    // MARK: SQLite helpers
+    // MARK: Helpers
 
-    private func transaction(_ body: () -> Void) {
-        try? Self.exec(db, "BEGIN")
-        body()
-        try? Self.exec(db, "COMMIT")
-    }
-
-    private func run(_ sql: String, bind: (OpaquePointer) -> Void) {
-        var statement: OpaquePointer?
-        guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK, let statement else { return }
-        defer { sqlite3_finalize(statement) }
-        bind(statement)
-        sqlite3_step(statement)
-    }
-
-    private func query(_ sql: String, row: (OpaquePointer) -> Void) {
-        var statement: OpaquePointer?
-        guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK, let statement else { return }
-        defer { sqlite3_finalize(statement) }
-        while sqlite3_step(statement) == SQLITE_ROW { row(statement) }
-    }
-
-    private static func exec(_ db: OpaquePointer, _ sql: String) throws {
-        var message: UnsafeMutablePointer<CChar>?
-        guard sqlite3_exec(db, sql, nil, nil, &message) == SQLITE_OK else {
-            defer { sqlite3_free(message) }
-            throw Failure(description: message.map { String(cString: $0) } ?? "SQLite error")
+    private func fetch<T: PersistentModel>(_ descriptor: FetchDescriptor<T>) -> [T] {
+        do {
+            return try modelContext.fetch(descriptor)
+        } catch {
+            Log.store.error("Fetching \(T.self) failed: \(error)")
+            return []
         }
     }
 
-    private static func userVersion(_ db: OpaquePointer) -> Int32 {
-        var statement: OpaquePointer?
-        guard sqlite3_prepare_v2(db, "PRAGMA user_version", -1, &statement, nil) == SQLITE_OK else { return 0 }
-        defer { sqlite3_finalize(statement) }
-        return sqlite3_step(statement) == SQLITE_ROW ? sqlite3_column_int(statement, 0) : 0
+    private func persist() {
+        do {
+            try modelContext.save()
+        } catch {
+            Log.store.error("Saving failed: \(error)")
+        }
+    }
+}
+
+// MARK: - Models
+
+/// One photo version's analysis. `analyzerVersion` lets a changed analyzer invalidate everything at once.
+@Model
+nonisolated final class CachedAnalysis {
+    @Attribute(.unique) var photoID: String
+    /// The photo's modification date, so edits invalidate the analysis.
+    var version: Double
+    var analyzerVersion: Int
+    /// L2-normalized `[Float]`, stored as raw bytes.
+    var featurePrint: Data
+    /// JSON-encoded `QualitySignals`; a format change just means re-analyzing.
+    var signals: Data
+
+    init(photoID: String, version: Double, featurePrint: Data, signals: Data) {
+        self.photoID = photoID
+        self.version = version
+        self.analyzerVersion = Analyzer.version
+        self.featurePrint = featurePrint
+        self.signals = signals
+    }
+}
+
+/// Keep or delete for one photo; `committed` once applied in Photos.
+@Model
+nonisolated final class StoredDecision {
+    @Attribute(.unique) var photoID: String
+    var keep: Bool
+    var committed: Bool
+    var decidedAt: Date
+
+    init(photoID: String, keep: Bool, committed: Bool) {
+        self.photoID = photoID
+        self.keep = keep
+        self.committed = committed
+        self.decidedAt = .now
+    }
+}
+
+/// What the ranker learned from finished groups (`Preferences`); a single row.
+@Model
+nonisolated final class LearnedProfile {
+    var weights: [Double]
+    var groupingBias: Double
+    var learnedGroups: Int
+
+    init(weights: [Double], groupingBias: Double, learnedGroups: Int) {
+        self.weights = weights
+        self.groupingBias = groupingBias
+        self.learnedGroups = learnedGroups
+    }
+}
+
+nonisolated extension Array {
+    func chunked(_ size: Int) -> [[Element]] {
+        stride(from: 0, to: count, by: size).map { Array(self[$0..<Swift.min($0 + size, count)]) }
     }
 }

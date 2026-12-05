@@ -14,7 +14,7 @@ import Vision
 /// Turns one image into a feature print and quality signals. Runs entirely on device.
 nonisolated enum Analyzer {
     /// Bump when the analysis changes so cached results are recomputed.
-    static let version: Int32 = 1
+    static let version = 2
     static let maxPixel = 1024
     /// The feature print is computed on a small copy: measured on edited sample images, 128 px keeps
     /// different scenes apart (min distance 0.67) while a blurred copy moves 0.58 instead of 0.85 away.

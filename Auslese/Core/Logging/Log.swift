@@ -52,10 +52,10 @@ nonisolated struct Log: Sendable {
     }
 }
 
-/// Appends log lines to `Auslese.log`; past `maxBytes` it becomes `Auslese.1.log` and a new file starts,
+/// Appends log lines to `~/Library/Logs/Auslese/Auslese.log` (inside the app's container); past `maxBytes` it becomes `Auslese.1.log` and a new file starts,
 /// so at most two files exist.
 nonisolated final class LogFile: Sendable {
-    static let shared = LogFile(directory: .applicationSupportDirectory.appending(path: "Auslese/Logs"))
+    static let shared = LogFile(directory: .libraryDirectory.appending(path: "Logs/Auslese"))
 
     let current: URL
     let previous: URL

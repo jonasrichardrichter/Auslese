@@ -178,7 +178,7 @@ final class AppModel {
         let info = Bundle.main.infoDictionary
         Log.app.info("Auslese \(info?["CFBundleShortVersionString"] as? String ?? "?") (\(info?["CFBundleVersion"] as? String ?? "?")) started")
         do {
-            let store = try Store(directory: Store.defaultDirectory)
+            let store = try Store.openDefault()
             self.store = store
             decisions = await store.decisions()
             preferences = await store.preferences()

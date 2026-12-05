@@ -33,4 +33,20 @@ struct StoreTests {
         #expect(await reopened.decisions() == ["x": Decision(keep: false, committed: false)])
         #expect(await reopened.preferences() == preferences)
     }
+
+    @Test func savingAgainReplacesAndPruningRemovesOnlyTheGivenPhotos() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try Store(directory: directory)
+        let analysis = PhotoAnalysis(featurePrint: featurePrint(1), signals: signals())
+        await store.save(analysis, id: "a", version: 1)
+        await store.save(analysis, id: "a", version: 2)  // edited photo
+        await store.save(analysis, id: "b", version: 1)
+        await store.save(analysis, id: "c", version: 1)
+        #expect(await store.analyses()["a"]?.version == 2)
+        #expect(await Set(store.analyzedIDs()) == ["a", "b", "c"])
+
+        #expect(await store.removeAnalyses(["b", "gone"]) == 1)
+        #expect(await Set(store.analyses().keys) == ["a", "c"])
+    }
 }
