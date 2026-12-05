@@ -67,10 +67,6 @@ struct GroupList: View {
             ForEach(model.groups) { GroupRow(group: $0) }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { ScanStatus() }
-        .toolbar {
-            ConfigureScanningButton()
-                .help("Configure Scanning (⌘,)")
-        }
     }
 }
 
