@@ -15,12 +15,18 @@ struct GroupDetail: View {
 
     var body: some View {
         @Bindable var model = model
-        Group {
-            switch model.layout {
-            case .grid: GroupGrid(group: group)
-            case .compare: CompareView(group: group)
+        ZStack {
+            Group {
+                switch model.layout {
+                case .grid: GroupGrid(group: group)
+                case .compare: CompareView(group: group)
+                }
             }
+            .id(group.id)
+            .transition(.opacity)
         }
+        // A quick crossfade between groups; short, because it happens on every arrow key.
+        .animation(.easeOut(duration: 0.15), value: group.id)
         .safeAreaBar(edge: .bottom) { DecisionBar(group: group) }
         .navigationTitle(group.date?.formatted(date: .long, time: .shortened) ?? "Undated")
         .navigationSubtitle(group.summary)

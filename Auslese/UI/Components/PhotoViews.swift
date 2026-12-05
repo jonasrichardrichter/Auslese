@@ -45,6 +45,38 @@ struct PhotoImage: View {
     }
 }
 
+/// Fades a photo that's set to be deleted. Resting the pointer on it for a moment shows it in full
+/// again, so it can be judged; a pointer just passing by changes nothing.
+private struct Dimmed: ViewModifier {
+    static let revealDelay = Duration.milliseconds(300)
+
+    let isDimmed: Bool
+    @State private var hovering = false
+    @State private var revealed = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(isDimmed && !revealed ? 0.35 : 1)
+            .animation(.easeOut(duration: revealed ? 0.25 : 0.15), value: revealed)
+            .onHover { inside in
+                hovering = inside
+                if !inside { revealed = false }
+            }
+            .task(id: hovering && isDimmed) {
+                guard hovering, isDimmed else { return }
+                do {
+                    try await Task.sleep(for: Self.revealDelay)
+                    revealed = true
+                } catch {}  // the pointer left in time
+            }
+    }
+}
+
+extension View {
+    /// See `Dimmed`.
+    func dimmed(_ isDimmed: Bool) -> some View { modifier(Dimmed(isDimmed: isDimmed)) }
+}
+
 /// Rank number: gold with a star for the winner, quiet glass for the rest.
 struct RankBadge: View {
     let rank: Int
@@ -191,7 +223,7 @@ struct PhotoCard: View {
         let focused = model.focusedPhoto == photo.id
         VStack(alignment: .leading, spacing: 8) {
             PhotoImage(id: photo.id, maxPixel: maxPixel, cornerRadius: 10, fill: true)
-                .opacity(keep ? 1 : 0.35)
+                .dimmed(!keep)
                 .overlay(alignment: .topLeading) { RankBadge(rank: rank).padding(10) }
                 .overlay(alignment: .topTrailing) { AvailabilityBadge(id: photo.id).padding(10) }
                 .overlay(alignment: .bottomTrailing) {

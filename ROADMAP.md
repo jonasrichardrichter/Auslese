@@ -30,7 +30,7 @@ calm native UI, keyboard first.
 - [ ] UI Screenshots for App Store
 - [x] Improved settings in style of Apple and better customazation options
 - [x] Vivid "About the App" Screen
-- [ ] Get Design lovely with great useful animations, small interactions for better ux (like hovering over discarded picture to see it in normal color, just after some miliseconds so it is intentional from user)
+- [x] Get Design lovely with great useful animations, small interactions for better ux (like hovering over discarded picture to see it in normal color, just after some miliseconds so it is intentional from user)
 - [ ] README.md for public GitHub repo with header and shields
 - [x] Good, scalable, iOS/Swift-like repo structure and architecture, with Xcode Copyright headers and Previews for every view
 - [ ] Useful developer documentation

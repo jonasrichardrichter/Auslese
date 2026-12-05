@@ -29,7 +29,7 @@ struct CompareView: View {
                         let keep = model.keeps(photo.id, in: group)
                         PhotoImage(id: photo.id, maxPixel: 200, cornerRadius: 5, fill: true)
                             .frame(width: 56 * model.aspectRatio(of: photo.id), height: 56)
-                            .opacity(keep ? 1 : 0.35)
+                            .dimmed(!keep)
                             .padding(3)
                             .overlay {
                                 RoundedRectangle(cornerRadius: 7)

@@ -41,9 +41,11 @@ struct GroupRow: View {
                     .symbolRenderingMode(.palette)
                     .foregroundStyle(.white, .green)
                     .help("Reviewed")
+                    .transition(.scale(scale: 0.4).combined(with: .opacity))
             }
         }
         .padding(.vertical, 2)
+        .animation(.spring(duration: 0.35, bounce: 0.5), value: model.isDone(group))
     }
 }
 
@@ -88,11 +90,13 @@ struct ScanStatus: View {
                     Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
                     Text("\(model.reviewedCount.formatted()) of \(model.groups.count.formatted()) reviewed")
                         .font(.callout.weight(.medium))
+                        .contentTransition(.numericText())
                 }
                 ProgressView(value: Double(model.reviewedCount), total: Double(max(model.groups.count, 1)))
                     .tint(.green)
                 if model.reclaimableBytes > 0 {
                     Label("About \(model.reclaimableBytes.fileSize) can be freed", systemImage: "internaldrive")
+                        .contentTransition(.numericText())
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -103,6 +107,7 @@ struct ScanStatus: View {
                 }
             }
         }
+        .animation(.snappy(duration: 0.3), value: model.reviewedCount)
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.regularMaterial, in: .rect(cornerRadius: 14))

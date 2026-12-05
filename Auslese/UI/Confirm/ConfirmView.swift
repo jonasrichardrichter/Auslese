@@ -99,7 +99,7 @@ struct ConfirmView: View {
         let keep = model.decisions[id]?.keep == true
         return PhotoImage(id: id, maxPixel: 240, cornerRadius: 6, fill: true)
             .aspectRatio(1, contentMode: .fit)
-            .opacity(keep ? 0.35 : 1)
+            .dimmed(keep)  // here the photos being kept instead fade
             .overlay(alignment: .bottomTrailing) {
                 if keep {
                     Image(systemName: "checkmark.circle.fill")
