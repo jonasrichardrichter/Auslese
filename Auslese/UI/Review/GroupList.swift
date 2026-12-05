@@ -30,15 +30,22 @@ struct GroupList: View {
                         systemImage: model.groupFilter == .closeCalls ? "scale.3d" : "checkmark.circle")
                 }
             }
-            .safeAreaBar(edge: .top) {
-                Picker(.groupFilterLabel, selection: $model.groupFilter) {
-                    ForEach(AppModel.GroupFilter.allCases) { Text($0.title).tag($0) }
+            .toolbar {
+                ToolbarItem {
+                    Menu {
+                        Picker(.groupFilterLabel, selection: $model.groupFilter) {
+                            ForEach(AppModel.GroupFilter.allCases) { Text($0.title).tag($0) }
+                        }
+                        .pickerStyle(.inline)
+                    } label: {
+                        // Filled and tinted while it hides groups, so a shorter list never looks like missing groups.
+                        Label(
+                            .groupFilterButton,
+                            systemImage: model.groupFilter == .all ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill")
+                    }
+                    .tint(model.groupFilter == .all ? nil : Color.brand)
+                    .help(.groupFilterHelp)
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .help(.groupFilterHelp)
-                .padding(.horizontal, 10)
-                .padding(.bottom, 6)
             }
             .safeAreaInset(edge: .bottom, spacing: 0) { ScanStatus() }
             // Keyboard moves the selection from the detail; scroll just enough to keep it in view.
