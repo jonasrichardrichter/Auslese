@@ -163,15 +163,6 @@ struct GroupDetail: View {
                 .pickerStyle(.segmented)
                 .help("Grid (⌘1) or side-by-side (⌘2)")
             }
-            ToolbarItem {
-                Menu("Grouping", systemImage: "square.stack.3d.up") {
-                    Picker("Grouping", selection: $model.grouping) {
-                        ForEach(GroupingMode.allCases) { Text($0.title).tag($0) }
-                    }
-                    .pickerStyle(.inline)
-                }
-                .help("Grouping: \(model.grouping.title)")
-            }
             ToolbarSpacer(.fixed)
             ToolbarItem {
                 let count = model.pendingRemoval.count
@@ -238,21 +229,28 @@ struct MosaicView: View {
 }
 
 /// Floating Liquid Glass controls for the current group. The only place keyboard hints are shown.
-/// One neutral control for the verdict, plain-text summary, and a single accent: Done.
+/// One neutral control for the verdict, a neutral reset and a single accent: Done.
 struct DecisionBar: View {
     let group: PhotoGroup
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let removing = group.photos.filter { !model.keeps($0.id, in: group) }.map(\.id)
-        let keeping = group.photos.count - removing.count
+        let keep = model.focusedPhoto.map { model.keeps($0, in: group) } ?? true
+        let deletesAll = group.photos.allSatisfy { !model.keeps($0.id, in: group) }
 
         GlassEffectContainer(spacing: 10) {
             HStack(spacing: 12) {
-                VerdictSwitch(keep: model.focusedPhoto.map { model.keeps($0, in: group) } ?? true) { model.setKeep($0) }
+                ViewThatFits(in: .horizontal) {
+                    VerdictSwitch(keep: keep, compact: false) { model.setKeep($0) }
+                    VerdictSwitch(keep: keep, compact: true) { model.setKeep($0) }
+                }
                 Spacer(minLength: 12)
-                summary(keeping: keeping, removing: removing)
-                Spacer(minLength: 12)
+                if deletesAll {  // safety: easy to miss in a large group
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                        .help("Every photo in this group will be deleted")
+                        .accessibilityLabel("Every photo in this group will be deleted")
+                }
                 Button(action: model.reset) {
                     HStack(spacing: 6) {
                         Image(systemName: "arrow.counterclockwise")
@@ -260,6 +258,7 @@ struct DecisionBar: View {
                     }
                 }
                 .buttonStyle(.glass)
+                .tint(nil)  // neutral, not the app-wide brand tint
                 .help("Back to the suggestion")
                 .accessibilityLabel("Reset")
                 Button(action: model.accept) {
@@ -270,35 +269,20 @@ struct DecisionBar: View {
                 }
                 .buttonStyle(.glassProminent)
                 .tint(Color.brand)
+                .fixedSize()
             }
         }
         .controlSize(.large)
         .padding(.horizontal, 20)
         .padding(.vertical, 10)
     }
-
-    @ViewBuilder
-    private func summary(keeping: Int, removing: [String]) -> some View {
-        if keeping == 0 {
-            Label("Deleting the whole group", systemImage: "exclamationmark.triangle.fill")
-                .foregroundStyle(.orange)
-        } else {
-            let counts = "Keep \(keeping) · Delete \(removing.count)"
-            let bytes = model.bytes(removing)
-            ViewThatFits(in: .horizontal) {
-                Text(bytes > 0 ? "\(counts) · \(bytes.fileSize)" : counts)
-                Text(counts)
-            }
-            .foregroundStyle(.secondary)
-            .monospacedDigit()
-            .lineLimit(1)
-        }
-    }
 }
 
 /// Keep / Delete for the focused photo as one glass capsule with a sliding selection.
+/// Never squeezes: the compact variant drops the words and keeps icon and key.
 private struct VerdictSwitch: View {
     let keep: Bool
+    let compact: Bool
     let set: (Bool) -> Void
     @Namespace private var selection
 
@@ -309,6 +293,7 @@ private struct VerdictSwitch: View {
         }
         .padding(3)
         .glassEffect(in: .capsule)
+        .fixedSize()
         .animation(.snappy(duration: 0.25), value: keep)
     }
 
@@ -316,12 +301,13 @@ private struct VerdictSwitch: View {
         Button(action: action) {
             HStack(spacing: 6) {
                 Image(systemName: symbol)
-                Text(title)
+                if !compact { Text(title) }
                 KeyCap(key)
             }
+            .lineLimit(1)
             .fontWeight(selected ? .semibold : .regular)
             .foregroundStyle(selected ? .primary : .secondary)
-            .padding(.horizontal, 12)
+            .padding(.horizontal, compact ? 10 : 12)
             .padding(.vertical, 6)
             .background {
                 if selected {
@@ -331,6 +317,8 @@ private struct VerdictSwitch: View {
             .contentShape(.capsule)
         }
         .buttonStyle(.plain)
+        .help(title)
+        .accessibilityLabel(title)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
@@ -344,4 +332,14 @@ private struct VerdictSwitch: View {
         DecisionBar(group: group)
     }
     .environment(AppModel())
+    .tint(Color.brand)  // like the app
+}
+
+#Preview("Decision bar, narrow", traits: .fixedLayout(width: 440, height: 90)) {
+    let group = PhotoGroup(id: "p0", kind: .burst, date: .now, photos: (0..<3).map {
+        RankedPhoto(id: "p\($0)", score: Double(3 - $0), standing: $0 == 0 ? .best : .good, reasons: [])
+    })
+    DecisionBar(group: group)
+        .environment(AppModel())
+        .tint(Color.brand)
 }
