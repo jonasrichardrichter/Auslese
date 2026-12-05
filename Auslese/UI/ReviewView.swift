@@ -145,13 +145,13 @@ struct GroupDetail: View {
 
     var body: some View {
         @Bindable var model = model
-        VStack(spacing: 0) {
+        Group {
             switch model.layout {
             case .grid: GroupGrid(group: group)
             case .compare: CompareView(group: group)
             }
-            DecisionBar(group: group)
         }
+        .safeAreaBar(edge: .bottom) { DecisionBar(group: group) }
         .navigationTitle(group.date?.formatted(date: .long, time: .shortened) ?? "Undated")
         .navigationSubtitle("\(group.photos.count) photos · \(group.kind.title)")
         .toolbar {
@@ -237,6 +237,7 @@ struct MosaicView: View {
     }
 }
 
+/// Floating Liquid Glass controls for the current group. The only place keyboard hints are shown.
 struct DecisionBar: View {
     let group: PhotoGroup
     @Environment(AppModel.self) private var model
@@ -245,62 +246,16 @@ struct DecisionBar: View {
         let removing = group.photos.filter { !model.keeps($0.id, in: group) }.map(\.id)
         let keeping = group.photos.count - removing.count
         let focusedKeeps = model.focusedPhoto.map { model.keeps($0, in: group) } ?? true
-        let bytes = model.bytes(removing)
 
         VStack(spacing: 10) {
-            HStack(spacing: 10) {
-                // Acts on the focused photo.
-                Button { model.setKeep(true) } label: {
-                    HStack(spacing: 8) {
-                        Label("Keep", systemImage: "checkmark.circle.fill")
-                        KeyCap("K")
-                    }
+            GlassEffectContainer(spacing: 12) {
+                ViewThatFits(in: .horizontal) {
+                    controls(keeping: keeping, removing: removing, focusedKeeps: focusedKeeps, compact: false)
+                    controls(keeping: keeping, removing: removing, focusedKeeps: focusedKeeps, compact: true)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(focusedKeeps ? .green : .gray.opacity(0.35))
-                Button { model.setKeep(false) } label: {
-                    HStack(spacing: 8) {
-                        Label("Delete", systemImage: "trash.fill")
-                        KeyCap("D")
-                    }
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(focusedKeeps ? .gray.opacity(0.35) : .red)
-
-                Spacer()
-                if keeping == 0 {
-                    Label("Every photo in this group will be deleted", systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
-                } else {
-                    HStack(spacing: 14) {
-                        Label("\(keeping)", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-                        Label("\(removing.count)", systemImage: "trash.circle.fill").foregroundStyle(.red)
-                        if bytes > 0 {
-                            Label(bytes.fileSize, systemImage: "internaldrive").foregroundStyle(.secondary)
-                        }
-                    }
-                    .monospacedDigit()
-                    .help("Keep \(keeping), delete \(removing.count)")
-                }
-                Spacer()
-
-                Button(action: model.reset) {
-                    HStack(spacing: 8) {
-                        Label("Reset", systemImage: "arrow.counterclockwise")
-                        KeyCap("R")
-                    }
-                }
-                .help("Back to the suggestion")
-                Button(action: model.accept) {
-                    HStack(spacing: 8) {
-                        Label(model.isDone(group) ? "Next Group" : "Done", systemImage: "arrow.right.circle.fill")
-                        KeyCap("↩")
-                    }
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(Color.brand)
             }
             .controlSize(.large)
+            .animation(.snappy(duration: 0.25), value: focusedKeeps)
 
             HStack(spacing: 18) {
                 KeyHint(keys: ["←", "→"], action: "Photo")
@@ -313,7 +268,94 @@ struct DecisionBar: View {
             .foregroundStyle(.secondary)
         }
         .padding(.horizontal, 20)
-        .padding(.vertical, 12)
-        .background(.bar)
+        .padding(.top, 8)
+        .padding(.bottom, 14)
     }
+
+    private func controls(keeping: Int, removing: [String], focusedKeeps: Bool, compact: Bool) -> some View {
+        HStack(spacing: 12) {
+            // Acts on the focused photo; the current verdict is the prominent one.
+            HStack(spacing: 8) {
+                verdict("Keep", symbol: "checkmark", key: "K", active: focusedKeeps, tint: .green) { model.setKeep(true) }
+                verdict("Delete", symbol: "trash", key: "D", active: !focusedKeeps, tint: .red) { model.setKeep(false) }
+            }
+            Spacer(minLength: 12)
+            summary(keeping: keeping, removing: removing, compact: compact)
+            Spacer(minLength: 12)
+            Button(action: model.reset) { keyed("Reset", symbol: "arrow.counterclockwise", key: "R", iconOnly: compact) }
+                .buttonStyle(.glass)
+                .help("Back to the suggestion (R)")
+            Button(action: model.accept) {
+                keyed(model.isDone(group) ? "Next Group" : "Done", symbol: "arrow.right", key: "↩")
+            }
+            .buttonStyle(.glassProminent)
+            .tint(Color.brand)
+        }
+    }
+
+    @ViewBuilder
+    private func verdict(_ title: String, symbol: String, key: String, active: Bool, tint: Color, action: @escaping () -> Void) -> some View {
+        if active {
+            Button(action: action) { keyed(title, symbol: symbol, key: key) }
+                .buttonStyle(.glassProminent)
+                .tint(tint)
+        } else {
+            Button(action: action) { keyed(title, symbol: symbol, key: key) }
+                .buttonStyle(.glass)
+        }
+    }
+
+    private func keyed(_ title: String, symbol: String, key: String, iconOnly: Bool = false) -> some View {
+        HStack(spacing: 8) {
+            Label(title, systemImage: symbol)
+                .labelStyle(iconOnly ? AnyLabelStyle.iconOnly : .titleAndIcon)
+            KeyCap(key)
+        }
+    }
+
+    private func summary(keeping: Int, removing: [String], compact: Bool) -> some View {
+        let bytes = model.bytes(removing)
+        return HStack(spacing: 14) {
+            if keeping == 0 {
+                Label("Deleting the whole group", systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange)
+            } else {
+                Label("\(keeping)", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                Label("\(removing.count)", systemImage: "trash.circle.fill").foregroundStyle(.red)
+                if bytes > 0, !compact { Text(bytes.fileSize).foregroundStyle(.secondary) }
+            }
+        }
+        .font(.callout.weight(.semibold))
+        .monospacedDigit()
+        .padding(.horizontal, 16)
+        .padding(.vertical, 9)
+        .glassEffect(keeping == 0 ? .regular.tint(.orange.opacity(0.25)) : .regular, in: .capsule)
+        .help("Keep \(keeping), delete \(removing.count)")
+    }
+}
+
+/// Lets `keyed` switch label styles with one expression.
+private struct AnyLabelStyle: LabelStyle {
+    static let iconOnly = AnyLabelStyle(iconOnly: true)
+    static let titleAndIcon = AnyLabelStyle(iconOnly: false)
+    let iconOnly: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        if iconOnly {
+            configuration.icon
+        } else {
+            HStack(spacing: 6) { configuration.icon; configuration.title }
+        }
+    }
+}
+
+#Preview("Decision bar", traits: .fixedLayout(width: 900, height: 150)) {
+    let group = PhotoGroup(id: "p0", kind: .burst, date: .now, photos: (0..<3).map {
+        RankedPhoto(id: "p\($0)", score: Double(3 - $0), standing: $0 == 0 ? .best : .good, reasons: [])
+    })
+    ZStack(alignment: .bottom) {
+        Color(nsColor: .windowBackgroundColor)
+        DecisionBar(group: group)
+    }
+    .environment(AppModel())
 }
