@@ -24,9 +24,10 @@ actor Store {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         }
         let container = try ModelContainer(
-            for: Schema([CachedAnalysis.self, StoredDecision.self, LearnedProfile.self, StoredCleanup.self]),
+            for: Schema([CachedAnalysis.self, StoredDecision.self, LearnedProfile.self, StoredCleanup.self, StoredExample.self]),
             configurations: [
-                ModelConfiguration("Library", schema: Schema([StoredDecision.self, LearnedProfile.self, StoredCleanup.self]), url: library),
+                ModelConfiguration(
+                    "Library", schema: Schema([StoredDecision.self, LearnedProfile.self, StoredCleanup.self, StoredExample.self]), url: library),
                 ModelConfiguration("Cache", schema: Schema([CachedAnalysis.self]), url: cache),
             ])
         let current = Analyzer.version
@@ -127,6 +128,29 @@ actor Store {
         try? modelContext.delete(model: LearnedProfile.self)
         modelContext.insert(
             LearnedProfile(weights: preferences.weights, groupingBias: preferences.groupingBias, learnedGroups: preferences.learnedGroups))
+        persist()
+    }
+
+    // MARK: Training examples
+
+    /// The newest finished groups the models learn from; older ones make room.
+    static let maxExamples = 2000
+
+    func add(_ examples: [Example]) {
+        for example in examples { modelContext.insert(StoredExample(example)) }
+        let surplus = ((try? modelContext.fetchCount(FetchDescriptor<StoredExample>())) ?? 0) - Self.maxExamples
+        if surplus > 0 {
+            var oldest = FetchDescriptor<StoredExample>(sortBy: [SortDescriptor(\.date)])
+            oldest.fetchLimit = surplus
+            for row in fetch(oldest) { modelContext.delete(row) }
+        }
+        persist()
+    }
+
+    func examples() -> [Example] { fetch(FetchDescriptor<StoredExample>(sortBy: [SortDescriptor(\.date)])).map(\.value) }
+
+    func forgetExamples() {
+        try? modelContext.delete(model: StoredExample.self)
         persist()
     }
 
@@ -233,6 +257,32 @@ nonisolated final class StoredCleanup {
 
     var value: Cleanup {
         Cleanup(date: date, deleted: deleted, bytes: bytes, groups: groups, kept: kept, agreed: agreed, toAlbum: toAlbum)
+    }
+}
+
+/// One finished group (`Example`) to learn from: no identifiers, only what the ranking saw and the choice.
+@Model
+nonisolated final class StoredExample {
+    var date: Date
+    var kept: [Bool]
+    /// `Ranker.features` per photo, one row after another, as raw `Double`s.
+    var features: Data
+    /// Feature prints per photo, one after another, as raw `Float`s.
+    var prints: Data
+
+    init(_ example: Example) {
+        date = .now
+        kept = example.kept
+        features = Array(example.features.joined()).withUnsafeBufferPointer { Data(buffer: $0) }
+        prints = Array(example.prints.joined()).withUnsafeBufferPointer { Data(buffer: $0) }
+    }
+
+    var value: Example {
+        let features = features.withUnsafeBytes { Array($0.bindMemory(to: Double.self)) }
+        let prints = prints.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
+        let photos = max(kept.count, 1)
+        return Example(
+            features: features.chunked(max(features.count / photos, 1)), kept: kept, prints: prints.chunked(max(prints.count / photos, 1)))
     }
 }
 

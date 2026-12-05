@@ -67,6 +67,18 @@ struct StoreTests {
         #expect(loaded.weights.last == Signal.allCases.last?.prior)
     }
 
+    @Test func keepsTrainingExamplesUntilLearningIsReset() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try Store(directory: directory)
+        let example = Example(features: [[1, 0.5], [0, 0.25]], kept: [true, false], prints: [featurePrint(1), featurePrint(2)])
+        await store.add([example])
+
+        #expect(try await Store(directory: directory).examples() == [example])
+        await store.forgetExamples()
+        #expect(await store.examples().isEmpty)
+    }
+
     @Test func keepsCleanupsInOrder() async throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

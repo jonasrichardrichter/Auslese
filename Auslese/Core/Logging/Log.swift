@@ -25,7 +25,7 @@ nonisolated struct Log: Sendable {
     static let store = Log("store")
     static let review = Log("review")
 
-    /// Intervals for Instruments (Points of Interest): update, image, analyze, group, rank.
+    /// Intervals for Instruments (Points of Interest): update, image, analyze, group, style, rank.
     /// `scripts/profile.sh` records and summarizes them.
     static let signposter = OSSignposter(subsystem: subsystem, category: .pointsOfInterest)
 
@@ -101,5 +101,12 @@ nonisolated final class LogFile: Sendable {
         let file = try? FileHandle(forWritingTo: current)
         _ = try? file?.seekToEnd()
         return file
+    }
+}
+
+nonisolated extension ContinuousClock.Instant {
+    /// Time since this instant, for logs ("1.24 sec").
+    var elapsed: String {
+        (.now - self).formatted(.units(allowed: [.seconds, .milliseconds], width: .abbreviated, fractionalPart: .show(length: 0)))
     }
 }

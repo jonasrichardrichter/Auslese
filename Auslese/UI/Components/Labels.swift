@@ -149,6 +149,7 @@ extension Signal {
         case .framing: "squareshape.split.3x3"
         case .othersEyesOpen: "eyes"
         case .othersFaceQuality: "person.2"
+        case .style: "wand.and.stars"
         }
     }
 }

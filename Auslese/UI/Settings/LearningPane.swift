@@ -35,6 +35,15 @@ struct LearningPane: View {
                             Label(signal.title, systemImage: signal.symbol)
                         }
                     }
+                    LabeledContent {
+                        if let style = model.style {
+                            Text(.settingsLearningStyleActive(count: style.photos))
+                        } else {
+                            Text(.settingsLearningStyleWaiting(count: max(1, StyleModel.minimumGroups - model.styleGroups)))
+                        }
+                    } label: {
+                        Label(.settingsLearningStyle, systemImage: Signal.style.symbol)
+                    }
                     if abs(bias) > 0.02 {
                         LabeledContent {
                             Text(bias > 0 ? .settingsLearningGroupsMore : .settingsLearningGroupsLess)

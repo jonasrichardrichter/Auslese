@@ -48,8 +48,8 @@ calm native UI, keyboard first.
 - [x] Per-person preferences: learn which faces matter most to you (main person vs. everyone else; Vision has no face identity)
 - [ ] Explain learned ranking in place ("Ranked first because you usually prefer open eyes")
 - [x] Optional review album instead of Recently Deleted, for people who want a staging area
-- [ ] Improve scoring algorithm by examinig other factors like contrast, etc. which learns from user prefrences ("Personal Style") and also technical parameters like horizon, golden cut, etc.
-- [ ] Improve the learning algorithm to make it more like machine learning, e.g. with CoreML 
+- [x] Improve scoring algorithm by examinig other factors like contrast, etc. which learns from user prefrences ("Personal Style") and also technical parameters like horizon, golden cut, etc.
+- [x] Improve the learning algorithm to make it more like machine learning, e.g. with CoreML 
 - [x] Prepare Statistics UI with collecting statistics data but no UI
 
 ## 1.1: Import from Camera and other QoL improvements

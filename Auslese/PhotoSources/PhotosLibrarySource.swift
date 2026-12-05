@@ -184,3 +184,17 @@ nonisolated private final class ChangeObserver: NSObject, PHPhotoLibraryChangeOb
     init(_ onChange: @escaping @Sendable () -> Void) { self.onChange = onChange }
     func photoLibraryDidChange(_ changeInstance: PHChange) { onChange() }
 }
+
+extension PHAuthorizationStatus {
+    /// A stable name for logs.
+    var logName: String {
+        switch self {
+        case .notDetermined: "not determined"
+        case .restricted: "restricted"
+        case .denied: "denied"
+        case .authorized: "full"
+        case .limited: "limited"
+        @unknown default: "unknown"
+        }
+    }
+}

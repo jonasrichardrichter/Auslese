@@ -16,39 +16,57 @@ nonisolated struct Preferences: Codable, Sendable, Equatable {
     var groupingBias = 0.0
     var learnedGroups = 0
 
-    static let learningRate = 0.5
-    static let pullToPrior = 0.02
     static let maxBias = 0.08
+    /// How strongly the weights stay near their priors: about two groups' worth of evidence.
+    static let regularization = 2.0
+    static let maxWeight = 4.0
 
-    /// Pairwise logistic (Bradley–Terry) update: every kept photo should outscore every deleted one.
-    /// `factors` are the user's priorities the ranking multiplied the weights with (1 = normal).
-    mutating func learn(features: [[Double]], kept: [Bool], factors: [Double]? = nil) {
-        let factors = factors ?? Array(repeating: 1, count: weights.count)
-        let keep = features.indices.filter { kept[$0] }
-        let drop = features.indices.filter { !kept[$0] }
-        guard !keep.isEmpty else { return }  // deleting a whole group says nothing about ranking
+    /// Counts a finished group and nudges grouping: kept everything means groups were too eager.
+    mutating func learn(kept: [Bool]) {
+        guard kept.contains(true) else { return }  // deleting a whole group says nothing about ranking
         learnedGroups += 1
-        guard !drop.isEmpty else {
-            groupingBias = max(-Self.maxBias, groupingBias - 0.01)  // kept everything: group less eagerly
-            return
-        }
-        groupingBias = min(Self.maxBias, groupingBias + 0.005)
+        groupingBias =
+            kept.contains(false)
+            ? min(Self.maxBias, groupingBias + 0.005)
+            : max(-Self.maxBias, groupingBias - 0.01)
+    }
 
-        let rate = Self.learningRate / Double(keep.count * drop.count)
-        var step = Array(repeating: 0.0, count: weights.count)
-        for k in keep {
-            for d in drop {
-                let x = zip(zip(features[k], features[d]), factors).map { ($0.0 - $0.1) * $1 }
-                let margin = zip(weights, x).reduce(0) { $0 + $1.0 * $1.1 }
-                let surprise = 1 - 1 / (1 + exp(-margin))
-                for s in step.indices { step[s] += rate * surprise * x[s] }
+    /// Fits the weights to every finished group at once: pairwise logistic (Bradley–Terry) regression in
+    /// which each kept photo should outscore each deleted one, pulled toward the priors so a few groups
+    /// can't dominate. Each group counts once, however many pairs it has.
+    /// `factors` are the user's priorities the ranking multiplies the weights with (1 = normal).
+    mutating func train(on examples: [Example], factors: [Double]) {
+        let priors = Signal.allCases.map(\.prior)
+        var pairs: [(x: [Double], weight: Double)] = []
+        for example in examples {
+            let keep = example.kept.indices.filter { example.kept[$0] }
+            let drop = example.kept.indices.filter { !example.kept[$0] }
+            for k in keep {
+                for d in drop {
+                    let x = priors.indices.map { s in
+                        (example.features[k][safe: s] - example.features[d][safe: s]) * factors[s]
+                    }
+                    pairs.append((x, 1 / Double(keep.count * drop.count)))
+                }
             }
         }
-        for s in weights.indices {
-            let prior = Signal.allCases[s].prior
-            let updated = weights[s] + step[s]
-            weights[s] = min(4, max(0, updated + Self.pullToPrior * (prior - updated)))
+        guard !pairs.isEmpty else { return }
+        // Projected gradient descent on a convex loss; 1/L, the curvature's upper bound, never overshoots.
+        let rate = 1 / pairs.reduce(Self.regularization) { $0 + $1.weight * $1.x.reduce(0) { $0 + $1 * $1 } / 4 }
+        var w = priors
+        for _ in 0..<500 {
+            var gradient = zip(w, priors).map { Self.regularization * ($0 - $1) }
+            for pair in pairs {
+                let margin = zip(w, pair.x).reduce(0) { $0 + $1.0 * $1.1 }
+                let surprise = pair.weight / (1 + exp(margin))
+                for s in gradient.indices { gradient[s] -= surprise * pair.x[s] }
+            }
+            let next = zip(w, gradient).map { min(Self.maxWeight, max(0, $0 - rate * $1)) }
+            let settled = zip(w, next).allSatisfy { abs($0 - $1) < 1e-7 }
+            w = next
+            if settled { break }
         }
+        weights = w
     }
 
     enum Emphasis { case more, usual, less }
@@ -57,4 +75,9 @@ nonisolated struct Preferences: Codable, Sendable, Equatable {
         let ratio = weights[signal.rawValue] / signal.prior
         return ratio > 1.25 ? .more : ratio < 0.8 ? .less : .usual
     }
+}
+
+nonisolated extension Array where Element == Double {
+    /// Features saved before a signal existed read as 0 for it: no difference, no evidence.
+    subscript(safe index: Int) -> Double { indices.contains(index) ? self[index] : 0 }
 }

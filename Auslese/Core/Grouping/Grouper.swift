@@ -95,3 +95,53 @@ nonisolated enum Grouper {
         return sqrt(vDSP.distanceSquared(a, b))
     }
 }
+
+nonisolated extension Grouper {
+    /// Groups that still contain a photo without a final decision, newest first, each ranked.
+    /// Photos `styleScores` lacks are scored with `style` first; the result returns the scores so far.
+    @concurrent
+    static func rankedGroups(
+        assets: [String: PhotoAsset], analyses: [String: PhotoAnalysis], mode: GroupingMode, bias: Double, weights: [Double],
+        settled: Set<String>, style: StyleModel?, styleScores: [String: Float]
+    ) async -> (groups: [PhotoGroup], styleScores: [String: Float]) {
+        let items = analyses.compactMap { id, analysis in
+            assets[id].map { Item(asset: $0, print: analysis.featurePrint, faces: analysis.signals.faceCount) }
+        }
+        let clusters = Log.signposter.withIntervalSignpost("Group", "\(items.count) photos") {
+            cluster(items, mode: mode, bias: Float(bias))
+        }
+        .filter { $0.ids.contains { !settled.contains($0) } }
+        var scores = styleScores
+        // shortcut: Create ML takes ~0.25 ms per photo, so the first pass after training costs seconds on a large
+        // library (in the background, cached afterwards); evaluate the network with Accelerate if that shows up.
+        let unscored = clusters.flatMap(\.ids).filter { scores[$0] == nil && analyses[$0] != nil }
+        if let style, !unscored.isEmpty {
+            let interval = Log.signposter.beginInterval("Style", "\(unscored.count) photos")
+            if let new = try? await style.scores(unscored.compactMap { analyses[$0]?.featurePrint }) {
+                for (id, score) in zip(unscored, new) { scores[id] = score }
+            }
+            Log.signposter.endInterval("Style", interval)
+        }
+        let ranking = Log.signposter.beginInterval("Rank", "\(clusters.count) groups")
+        defer { Log.signposter.endInterval("Rank", ranking) }
+        let groups =
+            clusters
+            .map { cluster in
+                let members = cluster.ids.compactMap { member($0, assets: assets, analyses: analyses, styleScores: scores) }
+                return PhotoGroup(
+                    id: cluster.ids[0], kind: cluster.kind, date: members.first?.asset.creationDate,
+                    photos: Ranker.rank(members, weights: weights))
+            }
+            .sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
+        return (groups, scores)
+    }
+
+    /// A photo as the ranker sees it, personal style included.
+    static func member(
+        _ id: String, assets: [String: PhotoAsset], analyses: [String: PhotoAnalysis], styleScores: [String: Float]
+    ) -> (asset: PhotoAsset, signals: QualitySignals)? {
+        guard let asset = assets[id], var signals = analyses[id]?.signals else { return nil }
+        signals.style = styleScores[id]
+        return (asset, signals)
+    }
+}

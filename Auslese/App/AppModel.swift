@@ -142,6 +142,9 @@ final class AppModel {
     private(set) var sizes: [String: Int64] = [:]
     private(set) var preferences = Preferences()
     private(set) var decisions: [String: Decision] = [:]
+    /// The personal-style network, once enough groups are finished; `styleGroups` counts those so far.
+    private(set) var style: StyleModel?
+    private(set) var styleGroups = 0
     /// Choices made in groups that aren't marked done yet. Not persisted.
     private var overrides: [String: Bool] = [:]
     private(set) var selection: String?
@@ -172,6 +175,8 @@ final class AppModel {
     @ObservationIgnored private var updateGeneration = 0
     @ObservationIgnored private var refreshQueued = false
     @ObservationIgnored private var regroupTask: Task<Void, Never>?
+    @ObservationIgnored private var trainTask: Task<Void, Never>?
+    @ObservationIgnored private var styleScores: [String: Float] = [:]
     @ObservationIgnored private var persistence: Task<Void, Never>?
     @ObservationIgnored private var hasPruned = false
 
@@ -252,6 +257,7 @@ final class AppModel {
             self.store = store
             decisions = await store.decisions()
             preferences = await store.preferences()
+            retrain()
         } catch {
             Log.store.error("Opening the database failed: \(error)")
             errorMessage = String(localized: .errorDatabase) + "\n\(error)"
@@ -462,43 +468,17 @@ final class AppModel {
         let started = ContinuousClock.now
         let (assets, analyses, mode, preferences, factors) = (assets, analyses, grouping, preferences, priorityFactors)
         let settled = Set(decisions.filter(\.value.committed).keys)
-        let groups = await Self.makeGroups(
+        let (groups, scores) = await Grouper.rankedGroups(
             assets: assets, analyses: analyses, mode: mode, bias: preferences.groupingBias,
-            weights: zip(preferences.weights, factors).map(*), settled: settled)
+            weights: zip(preferences.weights, factors).map(*), settled: settled, style: style, styleScores: styleScores)
         guard !Task.isCancelled else { return }
+        styleScores = scores
         Log.scan.debug("Grouped \(analyses.count) photos into \(groups.count) groups in \(started.elapsed)")
         self.groups = groups
         repairSelection()
         loadSizes()
     }
 
-    /// Groups that still contain a photo without a final decision, newest first.
-    @concurrent
-    nonisolated private static func makeGroups(
-        assets: [String: PhotoAsset], analyses: [String: PhotoAnalysis], mode: GroupingMode,
-        bias: Double, weights: [Double], settled: Set<String>
-    ) async -> [PhotoGroup] {
-        let items = analyses.compactMap { id, analysis in
-            assets[id].map { Grouper.Item(asset: $0, print: analysis.featurePrint, faces: analysis.signals.faceCount) }
-        }
-        let clusters = Log.signposter.withIntervalSignpost("Group", "\(items.count) photos") {
-            Grouper.cluster(items, mode: mode, bias: Float(bias))
-        }
-        let ranking = Log.signposter.beginInterval("Rank", "\(clusters.count) groups")
-        defer { Log.signposter.endInterval("Rank", ranking) }
-        return
-            clusters
-            .filter { $0.ids.contains { !settled.contains($0) } }
-            .map { cluster in
-                let members = cluster.ids.compactMap { id in assets[id].flatMap { a in analyses[id].map { (asset: a, signals: $0.signals) } } }
-                return PhotoGroup(
-                    id: cluster.ids[0], kind: cluster.kind, date: members.first?.asset.creationDate,
-                    photos: Ranker.rank(members, weights: weights))
-            }
-            .sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
-    }
-
-    /// Groups are rebuilt while scanning; keep the user on the photo they were looking at.
     private func repairSelection() {
         if currentGroup == nil {
             selection = (groups.first { $0.photos.contains { $0.id == focusedPhoto } } ?? visibleGroups.first ?? groups.first)?.id
@@ -633,21 +613,24 @@ final class AppModel {
         }
 
         let finished = groups.filter { isDone($0) && $0.photos.contains { decisions[$0.id]?.committed == false } }
-        for group in finished {
-            let members = group.photos.compactMap { photo in
-                assets[photo.id].flatMap { asset in analyses[photo.id].map { (asset: asset, signals: $0.signals) } }
-            }
-            guard members.count == group.photos.count else { continue }
-            preferences.learn(
-                features: Ranker.features(members), kept: group.photos.map { decisions[$0.id]?.keep ?? true }, factors: priorityFactors)
+        let examples = finished.compactMap { group -> Example? in
+            let members = group.photos.compactMap { Grouper.member($0.id, assets: assets, analyses: analyses, styleScores: styleScores) }
+            guard members.count == group.photos.count else { return nil }
+            let kept = group.photos.map { decisions[$0.id]?.keep ?? true }
+            preferences.learn(kept: kept)
+            return Example(features: Ranker.features(members), kept: kept, prints: group.photos.compactMap { analyses[$0.id]?.featurePrint })
         }
         let agreed = finished.count { group in group.photos.allSatisfy { decisions[$0.id]?.keep == suggestsKeeping($0.id, in: group) } }
         var changes: [String: Decision?] = [:]
         for (id, decision) in decisions where !decision.committed { changes[id] = Decision(keep: decision.keep, committed: true) }
         write(changes)
         if !toAlbum { for id in removal { (assets[id], analyses[id], availability[id]) = (nil, nil, nil) } }
-        let preferences = preferences
-        Task { await store?.save(preferences) }
+        let (store, preferences) = (store, preferences)
+        Task {
+            await store?.save(preferences)
+            await store?.add(examples)
+            retrain()
+        }
         undoManager.removeAllActions()
         Log.review.info(
             "Applied: \(removal.count) photos to \(toAlbum ? "the review album" : "Recently Deleted"), \(kept) kept, learned from \(finished.count) groups"
@@ -720,10 +703,32 @@ extension AppModel {
     // MARK: Settings actions
 
     func resetLearning() {
-        preferences = Preferences()
-        let preferences = preferences
-        Task { await store?.save(preferences) }
+        trainTask?.cancel()
+        (preferences, style, styleScores, styleGroups) = (Preferences(), nil, [:], 0)
+        let (store, preferences) = (store, preferences)
+        Task {
+            await store?.save(preferences)
+            await store?.forgetExamples()
+        }
         regroup()
+    }
+
+    /// Refits the weights and the personal style to every finished group, one training at a time.
+    private func retrain() {
+        let (previous, store, factors) = (trainTask, store, priorityFactors)
+        previous?.cancel()
+        trainTask = Task {
+            await previous?.value
+            guard let examples = await store?.examples(), !Task.isCancelled else { return }
+            let started = ContinuousClock.now
+            let (weights, style) = await preferences.fitted(to: examples, factors: factors)
+            guard !Task.isCancelled else { return }
+            Log.review.info("Learned from \(examples.count) groups, personal style \(style == nil ? "waiting" : "active") (\(started.elapsed))")
+            (preferences.weights, self.style, styleScores, styleGroups) = (weights, style, [:], examples.count(where: \.hasChoice))
+            let preferences = preferences
+            await store?.save(preferences)
+            regroup()
+        }
     }
 
     func forgetHistory() {
@@ -736,27 +741,6 @@ extension AppModel {
             await store?.forgetDecisions()
         }
         regroup()
-    }
-}
-
-extension PHAuthorizationStatus {
-    /// A stable name for logs.
-    var logName: String {
-        switch self {
-        case .notDetermined: "not determined"
-        case .restricted: "restricted"
-        case .denied: "denied"
-        case .authorized: "full"
-        case .limited: "limited"
-        @unknown default: "unknown"
-        }
-    }
-}
-
-extension ContinuousClock.Instant {
-    /// Time since this instant, for logs ("1.24 sec").
-    var elapsed: String {
-        (.now - self).formatted(.units(allowed: [.seconds, .milliseconds], width: .abbreviated, fractionalPart: .show(length: 0)))
     }
 }
 

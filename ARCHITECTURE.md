@@ -83,6 +83,8 @@ A camera-import source later implements the same protocol (scope = a mounted dev
 | `RankedPhoto` | score, standing (best / good / weaker), human reasons |
 | `Decision` | keep or delete per photo; `committed` once applied in Photos |
 | `Preferences` | learned signal weights + grouping bias |
+| `Example` | one finished group as training data: features and feature prints per photo, what was kept |
+| `StyleModel` | the personal-style network (Create ML) on feature prints |
 | `Cleanup` | one confirmed cleanup: counts, bytes, agreement with the suggestion (statistics) |
 
 ## Pipeline
@@ -112,10 +114,21 @@ A camera-import source later implements the same protocol (scope = a mounted dev
 
 ## Learning
 
-Every committed group is a set of pairwise preferences: each kept photo beat each deleted one.
-`Preferences.learn` does a logistic (Bradley–Terry) update of the signal weights, gently pulled
-back toward the defaults so one odd group can't dominate. Groups where everything was kept
-nudge the grouping threshold tighter; groups with deletions nudge it looser.
+Every committed group is stored as an `Example` (the newest 2000 are kept): the ranking features
+and feature print of each photo, and what was kept. After each confirmation, and once per launch, two
+models are refit in the background on all of them:
+
+- **Signal weights** (`Preferences.train`): a pairwise logistic (Bradley–Terry) regression in which
+  each kept photo should outscore each deleted one, pulled toward the defaults with the weight of
+  about two groups, so a few odd groups can't dominate. Each group counts once, however many pairs it
+  has. The weights stay explainable: Settings shows what was learned in words ("Matters more to you").
+- **Personal style** (`StyleModel`): once 20 groups had a choice, a small fully connected network
+  (Create ML, one hidden layer) learns from the feature prints what kept photos look like beyond the
+  named signals. Its 0…1 score is the ranking signal `style`, whose weight the regression learns like
+  any other; examples store the style feature as it was at review time, so that weight stays honest.
+
+Groups where everything was kept nudge the grouping threshold tighter; groups with deletions nudge it
+looser (`Preferences.learn`).
 Settings shows what was learned in words ("Matters more to you"). Users can also set a priority per
 signal (Less / Normal / More); it multiplies the learned weight for ranking, and learning accounts for it.
 
@@ -127,7 +140,7 @@ without a decision.
 | What | Where | Why |
 |---|---|---|
 | Settings (scan scope, grouping, toggles) | `UserDefaults` | small user preferences |
-| Review decisions, learned weights, cleanup history | SwiftData `Library.store` in Application Support | can't be recomputed |
+| Review decisions, learned weights, training examples, cleanup history | SwiftData `Library.store` in Application Support | can't be recomputed |
 | Analysis cache (feature print + signals) | SwiftData `Cache.store` in Caches | recomputable; no backups, may be purged |
 | Logs | `~/Library/Logs/Auslese/` | rolling text file for bug reports |
 
@@ -149,7 +162,7 @@ around and resolves it with `String(localized:)` only where a `String` is needed
 
 ## Measuring
 
-`Log.signposter` marks Update, Image, Analyze, Group and Rank as Points of Interest intervals, so
+`Log.signposter` marks Update, Image, Analyze, Group, Style and Rank as Points of Interest intervals, so
 `scripts/profile.sh` shows where a scan of the mock library spends its time. `scripts/measure.sh`
 times grouping, ranking and the store on synthetic feature prints (`load`), a full scan of the mock
 library (`scan`), and scores grouping against its known moments (`calibrate`). The DocC articles

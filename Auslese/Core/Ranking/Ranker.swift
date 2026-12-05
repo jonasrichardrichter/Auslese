@@ -12,7 +12,7 @@ import Foundation
 /// A quality signal the ranker weighs. Order is the index into `Preferences.weights`.
 nonisolated enum Signal: Int, CaseIterable, Identifiable, Sendable {
     case sharpness, faceSharpness, faceQuality, eyesOpen, exposure, aesthetics, lensClean, resolution, favorite
-    case contrast, colorfulness, horizon, framing, othersEyesOpen, othersFaceQuality
+    case contrast, colorfulness, horizon, framing, othersEyesOpen, othersFaceQuality, style
 
     var id: Self { self }
 
@@ -33,6 +33,7 @@ nonisolated enum Signal: Int, CaseIterable, Identifiable, Sendable {
         case .framing: .signalFraming
         case .othersEyesOpen: .signalOthersEyesOpen
         case .othersFaceQuality: .signalOthersFaceQuality
+        case .style: .signalStyle
         }
     }
 
@@ -53,6 +54,7 @@ nonisolated enum Signal: Int, CaseIterable, Identifiable, Sendable {
         case .framing: .reasonSubjectWellPlaced
         case .othersEyesOpen: .reasonOthersEyesOpen
         case .othersFaceQuality: .reasonOthersLookBetter
+        case .style: .reasonMatchesYourStyle
         }
     }
 
@@ -73,6 +75,7 @@ nonisolated enum Signal: Int, CaseIterable, Identifiable, Sendable {
         case .framing: .reasonSubjectLessWellPlaced
         case .othersEyesOpen: .reasonOthersEyesLessOpen
         case .othersFaceQuality: .reasonOthersLookWorse
+        case .style: .reasonLessYourStyle
         }
     }
 
@@ -88,7 +91,7 @@ nonisolated enum Signal: Int, CaseIterable, Identifiable, Sendable {
         case .contrast: 0.06
         case .colorfulness: 0.1
         case .horizon: 4  // degrees
-        case .framing: 0.4
+        case .framing, .style: 0.4
         }
     }
 
@@ -110,6 +113,7 @@ nonisolated enum Signal: Int, CaseIterable, Identifiable, Sendable {
         case .framing: 0.3
         case .othersEyesOpen: 0.8
         case .othersFaceQuality: 0.5
+        case .style: 0.5
         }
     }
 
@@ -130,6 +134,7 @@ nonisolated enum Signal: Int, CaseIterable, Identifiable, Sendable {
         case .framing: s.framing.map(Double.init)
         case .othersEyesOpen: s.othersEyesOpen.map(Double.init)
         case .othersFaceQuality: s.othersFaceQuality.map(Double.init)
+        case .style: s.style.map(Double.init)
         }
     }
 }

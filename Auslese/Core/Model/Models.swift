@@ -54,6 +54,7 @@ nonisolated struct QualitySignals: Sendable, Codable {
     var colorfulness: Float  // Hasler–Süsstrunk colorfulness, 0 for gray
     var horizonTilt: Float?  // degrees off level, when Vision finds a horizon
     var framing: Float?  // 0…1, how close the subject sits to a thirds or golden-section crossing
+    var style: Float?  // 0…1 from `StyleModel`, filled in at ranking time, never cached
 }
 
 nonisolated enum GroupingMode: String, CaseIterable, Identifiable, Sendable {
