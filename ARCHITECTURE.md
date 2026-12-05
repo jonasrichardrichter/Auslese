@@ -1,0 +1,95 @@
+# Auslese — Architecture
+
+On-device photo culling for Apple Photos (local + iCloud). macOS 27+. Nothing leaves the Mac.
+
+## Layers
+
+```
+Auslese/
+  Core/          platform-agnostic: Foundation, CoreGraphics, Vision, Accelerate, SQLite3
+                 no PhotoKit, no AppKit/UIKit — shareable with a future iOS app
+  PhotoSources/  PhotoKit adapter (Apple Photos incl. iCloud). Future: camera import over USB.
+  App/           AppModel (state + flow), menu commands
+  UI/            SwiftUI views (macOS)
+```
+
+Dependencies point inward only: `UI → App → Core ← PhotoSources`.
+Core never imports a source; the app hands it `any PhotoSource`.
+
+## Photo source abstraction
+
+```swift
+protocol PhotoSource: Sendable {
+    func collections() async -> [PhotoCollection]          // albums, smart albums
+    func assets(in: ScanScope) async -> [PhotoAsset]       // metadata only, no pixels
+    func image(for: id, maxPixel:, allowNetwork:, progress:) async -> ImageLoad
+    func fileSizes(for: [id]) async -> [id: Int64]
+    func remove(_ ids: [String]) async throws              // recoverable removal
+}
+enum ImageLoad { case image(CGImage), inCloud, failed }
+```
+
+`allowNetwork: false` never downloads; it reports `.inCloud` instead. That single switch is how
+mixed libraries are handled:
+
+1. Scan pass 1 analyzes everything already on the Mac (network off).
+2. Pass 2 asks Photos for small iCloud previews of the rest (setting, on by default).
+3. Review loads local first and only downloads what the user is looking at, with progress.
+
+`Availability` (`local`, `iCloud`, `downloading(p)`, `failed`) is tracked per photo in the app
+and shown as a quiet badge only when it is not local.
+
+A camera-import source later implements the same protocol (scope = a mounted device, `remove`
+= "don't import"), and the scan → group → rank → review pipeline stays unchanged.
+
+## Data model
+
+| Type | Meaning |
+|---|---|
+| `PhotoAsset` | id, dates, pixel size, burst id, favorite — what the source knows without pixels |
+| `PhotoAnalysis` | L2-normalized Vision feature print + `QualitySignals` |
+| `QualitySignals` | sharpness, exposure, aesthetics, lens smudge, face count/quality/sharpness, eye openness |
+| `PhotoGroup` | id, kind (burst / near-duplicate / similar), date, ranked photos |
+| `RankedPhoto` | score, standing (best / good / weaker), human reasons |
+| `Decision` | keep or delete per photo; `committed` once applied in Photos |
+| `Preferences` | learned signal weights + grouping bias |
+
+## Pipeline
+
+1. **Analyze** (`Analyzer`) — one 1024 px image per photo, one Vision pass (feature print,
+   face landmarks, face capture quality, aesthetics, lens smudge) plus Laplacian sharpness and
+   histogram exposure via Accelerate. Cached in SQLite keyed by asset id + modification date.
+2. **Group** (`Grouper`) — photos sorted by time; each is compared with neighbors inside a time
+   window. Linked when feature-print distance is below the mode threshold (strict / balanced /
+   aggressive), relaxed for shots with the same number of faces (same people, new pose).
+   Burst ids always link. Union-find gives groups of any size.
+3. **Rank** (`Ranker`) — signals are normalized *within the group*, weighted by learned
+   preferences. Output is ordinal (Best / Good / Weaker) plus reasons such as
+   "Sharper face · Eyes open". No percentages.
+4. **Review** — best photo pre-selected to keep, others to delete. Keyboard-first.
+5. **Confirm** — one sheet lists everything to remove and the space it frees, then moves the
+   photos to Photos' Recently Deleted (30 days, synced with iCloud Photos).
+
+## Learning
+
+Every committed group is a set of pairwise preferences: each kept photo beat each deleted one.
+`Preferences.learn` does a logistic (Bradley–Terry) update of the signal weights, gently pulled
+back toward the defaults so one odd group can't dominate. Groups where everything was kept
+nudge the grouping threshold tighter; groups with deletions nudge it looser.
+Settings shows what was learned in words ("Matters more to you").
+
+Decisions are persisted per photo. A group is only suggested again if it contains a photo
+without a decision.
+
+## Persistence
+
+`~/Library/Containers/…/Application Support/Auslese/`
+- `Library.sqlite` — `analysis(id, version, print BLOB, signals JSON)`,
+  `decision(id, keep, committed, at)`
+- `Preferences.json` — learned weights
+
+## Future steps (not built)
+
+The flow is one step today (Scan & Review from Photos). The guided flow
+Import from Camera → Cull → Add to Photos becomes a second `PhotoSource` plus a step
+container around the existing review UI.
