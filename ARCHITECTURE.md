@@ -88,7 +88,8 @@ A camera-import source later implements the same protocol (scope = a mounted dev
 3. **Rank** (`Ranker`) — signals are normalized *within the group*, weighted by learned
    preferences. Output is ordinal (Best / Good / Weaker) plus reasons such as
    "Sharper face · Eyes open". No percentages.
-4. **Review** — best photo pre-selected to keep, others to delete. Keyboard-first.
+4. **Review** — the best photo is pre-selected to keep, others to delete (Settings: also keep every
+   "Good" photo; always keep favorites). Keyboard-first.
 5. **Confirm** — one sheet lists everything to remove and the space it frees, then moves the
    photos to Photos' Recently Deleted (30 days, synced with iCloud Photos).
 
@@ -98,7 +99,8 @@ Every committed group is a set of pairwise preferences: each kept photo beat eac
 `Preferences.learn` does a logistic (Bradley–Terry) update of the signal weights, gently pulled
 back toward the defaults so one odd group can't dominate. Groups where everything was kept
 nudge the grouping threshold tighter; groups with deletions nudge it looser.
-Settings shows what was learned in words ("Matters more to you").
+Settings shows what was learned in words ("Matters more to you"). Users can also set a priority per
+signal (Less / Normal / More); it multiplies the learned weight for ranking, and learning accounts for it.
 
 Decisions are persisted per photo. A group is only suggested again if it contains a photo
 without a decision.

@@ -35,6 +35,32 @@ extension GroupingMode {
     }
 }
 
+extension AppModel.KeepSuggestion {
+    var title: String {
+        switch self {
+        case .best: "Only the best photo"
+        case .allGood: "Every photo ranked Good"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .best: "Everything else in a group starts out as Delete."
+        case .allGood: "Close calls stay; only clearly weaker shots start out as Delete."
+        }
+    }
+}
+
+extension Priority {
+    var title: String {
+        switch self {
+        case .less: "Less"
+        case .normal: "Normal"
+        case .more: "More"
+        }
+    }
+}
+
 extension AppModel.DateRange {
     var title: String {
         switch self {

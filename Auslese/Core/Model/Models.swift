@@ -86,6 +86,7 @@ nonisolated struct ScanScope: Sendable, Equatable {
     var collectionID: String?
     var start: Date?
     var end: Date?
+    var skipScreenshots = false
 }
 
 nonisolated struct PhotoCollection: Sendable, Identifiable, Hashable {

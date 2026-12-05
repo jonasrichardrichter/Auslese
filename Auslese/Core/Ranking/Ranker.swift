@@ -99,6 +99,20 @@ nonisolated enum Signal: Int, CaseIterable, Identifiable, Sendable {
     }
 }
 
+/// How much a signal matters to the user, on top of what was learned. Multiplies the signal's weight.
+nonisolated enum Priority: Int, CaseIterable, Identifiable, Sendable {
+    case less, normal, more
+
+    var id: Self { self }
+    var factor: Double {
+        switch self {
+        case .less: 0.5
+        case .normal: 1
+        case .more: 2
+        }
+    }
+}
+
 /// Orders the photos of one group and explains the order in words.
 nonisolated enum Ranker {
     /// Normalized difference needed before a signal is named as a reason.

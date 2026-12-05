@@ -34,4 +34,19 @@ struct PreferencesTests {
         #expect(preferences.groupingBias < 0)
         #expect(preferences.weights == Preferences().weights)
     }
+
+    @Test func lowerPriorityLearnsLess() {
+        let members = [
+            (asset: asset("sharp", at: 0), signals: signals(sharpness: 6)),
+            (asset: asset("soft", at: 1), signals: signals(sharpness: 4)),
+        ]
+        let features = Ranker.features(members)
+        var normal = Preferences()
+        var less = Preferences()
+        normal.learn(features: features, kept: [true, false])
+        less.learn(features: features, kept: [true, false], factors: Signal.allCases.map { $0 == .sharpness ? Priority.less.factor : 1 })
+        let sharpness = Signal.sharpness.rawValue
+        #expect(less.weights[sharpness] > Signal.sharpness.prior)
+        #expect(less.weights[sharpness] < normal.weights[sharpness])
+    }
 }

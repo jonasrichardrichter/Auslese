@@ -61,6 +61,9 @@ nonisolated struct PhotosLibrarySource: PhotoSource {
         var predicates = [NSPredicate(format: "mediaType == %d", PHAssetMediaType.image.rawValue)]
         if let start = scope.start { predicates.append(NSPredicate(format: "creationDate >= %@", start as NSDate)) }
         if let end = scope.end { predicates.append(NSPredicate(format: "creationDate <= %@", end as NSDate)) }
+        if scope.skipScreenshots {
+            predicates.append(NSPredicate(format: "(mediaSubtypes & %d) == 0", PHAssetMediaSubtype.photoScreenshot.rawValue))
+        }
         options.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: predicates)
 
         let fetch =

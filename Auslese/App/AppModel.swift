@@ -15,6 +15,12 @@ import SwiftUI
 final class AppModel {
     enum Screen { case onboarding, access, review }
     enum Layout { case grid, compare }
+    /// Which photos start out as "keep" before the user decides.
+    enum KeepSuggestion: String, CaseIterable, Identifiable {
+        case best, allGood
+        var id: Self { self }
+    }
+
     enum DateRange: String, CaseIterable, Identifiable {
         case any, month, year, custom
         var id: Self { self }
@@ -45,6 +51,38 @@ final class AppModel {
         didSet {
             UserDefaults.standard.set(grouping.rawValue, forKey: "grouping")
             regroup()
+        }
+    }
+    var keepSuggestion = KeepSuggestion(rawValue: UserDefaults.standard.string(forKey: "keepSuggestion") ?? "") ?? .best {
+        didSet {
+            UserDefaults.standard.set(keepSuggestion.rawValue, forKey: "keepSuggestion")
+            loadSizes()
+        }
+    }
+    var protectFavorites = UserDefaults.standard.object(forKey: "protectFavorites") as? Bool ?? true {
+        didSet {
+            UserDefaults.standard.set(protectFavorites, forKey: "protectFavorites")
+            loadSizes()
+        }
+    }
+    /// The user's say in ranking, per signal; learning builds on top. Stored by signal name.
+    var priorities: [Signal: Priority] = {
+        let stored = UserDefaults.standard.dictionary(forKey: "priorities") as? [String: Int] ?? [:]
+        return Dictionary(
+            uniqueKeysWithValues: Signal.allCases.compactMap { signal in
+                stored["\(signal)"].flatMap(Priority.init).map { (signal, $0) }
+            })
+    }()
+    {
+        didSet {
+            UserDefaults.standard.set(Dictionary(uniqueKeysWithValues: priorities.map { ("\($0.key)", $0.value.rawValue) }), forKey: "priorities")
+            regroup()
+        }
+    }
+    var skipScreenshots = UserDefaults.standard.bool(forKey: "skipScreenshots") {
+        didSet {
+            UserDefaults.standard.set(skipScreenshots, forKey: "skipScreenshots")
+            scheduleRescan()
         }
     }
     var downloadForAnalysis = UserDefaults.standard.object(forKey: "downloadForAnalysis") as? Bool ?? true {
@@ -138,19 +176,23 @@ final class AppModel {
 
     var scope: ScanScope {
         let calendar = Calendar.current
+        var scope = ScanScope(collectionID: collectionID, skipScreenshots: skipScreenshots)
         switch dateRange {
         case .any:
-            return ScanScope(collectionID: collectionID)
+            break
         case .month:
-            return ScanScope(collectionID: collectionID, start: calendar.date(byAdding: .day, value: -30, to: .now))
+            scope.start = calendar.date(byAdding: .day, value: -30, to: .now)
         case .year:
-            return ScanScope(collectionID: collectionID, start: calendar.date(byAdding: .year, value: -1, to: .now))
+            scope.start = calendar.date(byAdding: .year, value: -1, to: .now)
         case .custom:
-            return ScanScope(
-                collectionID: collectionID, start: calendar.startOfDay(for: customStart),
-                end: calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: customEnd)))
+            scope.start = calendar.startOfDay(for: customStart)
+            scope.end = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: customEnd))
         }
+        return scope
     }
+
+    /// Per signal, the user's priority as a weight multiplier.
+    var priorityFactors: [Double] { Signal.allCases.map { (priorities[$0] ?? .normal).factor } }
     var pendingRemoval: [String] { decisions.filter { !$0.value.committed && !$0.value.keep }.map(\.key).sorted() }
     var hasStagedDecisions: Bool { decisions.values.contains { !$0.committed } }
     var reviewedCount: Int { groups.count { isDone($0) } }
@@ -217,7 +259,8 @@ final class AppModel {
     /// Applies the configuration from the setup screen and starts over.
     func scan() {
         Log.scan.info(
-            "Scan configured: \(collectionID == nil ? "all photos" : "one album"), \(dateRange.rawValue) time, \(grouping.rawValue) grouping")
+            "Scan configured: \(collectionID == nil ? "all photos" : "one album"), \(dateRange.rawValue) time, \(grouping.rawValue) grouping"
+                + (skipScreenshots ? ", no screenshots" : ""))
         scanTask?.cancel()
         undoManager.removeAllActions()
         (groups, selection, focusedPhoto, skippedInCloud) = ([], nil, nil, 0)
@@ -388,9 +431,11 @@ final class AppModel {
 
     private func rebuildGroups() async {
         let started = ContinuousClock.now
-        let (assets, analyses, mode, preferences) = (assets, analyses, grouping, preferences)
+        let (assets, analyses, mode, preferences, factors) = (assets, analyses, grouping, preferences, priorityFactors)
         let settled = Set(decisions.filter(\.value.committed).keys)
-        let groups = await Self.makeGroups(assets: assets, analyses: analyses, mode: mode, preferences: preferences, settled: settled)
+        let groups = await Self.makeGroups(
+            assets: assets, analyses: analyses, mode: mode, bias: preferences.groupingBias,
+            weights: zip(preferences.weights, factors).map(*), settled: settled)
         guard !Task.isCancelled else { return }
         Log.scan.debug("Grouped \(analyses.count) photos into \(groups.count) groups in \(started.elapsed)")
         self.groups = groups
@@ -402,18 +447,18 @@ final class AppModel {
     @concurrent
     nonisolated private static func makeGroups(
         assets: [String: PhotoAsset], analyses: [String: PhotoAnalysis], mode: GroupingMode,
-        preferences: Preferences, settled: Set<String>
+        bias: Double, weights: [Double], settled: Set<String>
     ) async -> [PhotoGroup] {
         let items = analyses.compactMap { id, analysis in
             assets[id].map { Grouper.Item(asset: $0, print: analysis.featurePrint, faces: analysis.signals.faceCount) }
         }
-        return Grouper.cluster(items, mode: mode, bias: Float(preferences.groupingBias))
+        return Grouper.cluster(items, mode: mode, bias: Float(bias))
             .filter { $0.ids.contains { !settled.contains($0) } }
             .map { cluster in
                 let members = cluster.ids.compactMap { id in assets[id].flatMap { a in analyses[id].map { (asset: a, signals: $0.signals) } } }
                 return PhotoGroup(
                     id: cluster.ids[0], kind: cluster.kind, date: members.first?.asset.creationDate,
-                    photos: Ranker.rank(members, weights: preferences.weights))
+                    photos: Ranker.rank(members, weights: weights))
             }
             .sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
     }
@@ -471,7 +516,14 @@ final class AppModel {
     // MARK: Decisions
 
     func keeps(_ id: String, in group: PhotoGroup) -> Bool {
-        overrides[id] ?? decisions[id]?.keep ?? (group.photos.first?.id == id)
+        overrides[id] ?? decisions[id]?.keep ?? suggestsKeeping(id, in: group)
+    }
+
+    /// Before the user decides: the best photo, every Good one if chosen, and favorites if protected.
+    func suggestsKeeping(_ id: String, in group: PhotoGroup) -> Bool {
+        if group.photos.first?.id == id { return true }
+        if protectFavorites, assets[id]?.isFavorite == true { return true }
+        return keepSuggestion == .allGood && group.photos.first { $0.id == id }?.standing == .good
     }
 
     func isDone(_ group: PhotoGroup) -> Bool { group.photos.allSatisfy { decisions[$0.id] != nil } }
@@ -545,7 +597,8 @@ final class AppModel {
                 assets[photo.id].flatMap { asset in analyses[photo.id].map { (asset: asset, signals: $0.signals) } }
             }
             guard members.count == group.photos.count else { continue }
-            preferences.learn(features: Ranker.features(members), kept: group.photos.map { decisions[$0.id]?.keep ?? true })
+            preferences.learn(
+                features: Ranker.features(members), kept: group.photos.map { decisions[$0.id]?.keep ?? true }, factors: priorityFactors)
         }
         var changes: [String: Decision?] = [:]
         for (id, decision) in decisions where !decision.committed { changes[id] = Decision(keep: decision.keep, committed: true) }
