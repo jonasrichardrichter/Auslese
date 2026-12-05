@@ -92,7 +92,6 @@ struct CelebrationView: View {
                 .fill(.black.opacity(0.2))
                 .ignoresSafeArea()
                 .onTapGesture { model.celebration = nil }
-            Confetti(count: 140)
             VStack(spacing: 18) {
                 Image(systemName: summary.deleted > 0 ? "party.popper.fill" : "checkmark.seal.fill")
                     .font(.system(size: 46))
@@ -127,7 +126,9 @@ struct CelebrationView: View {
             }
             .padding(32)
             .frame(width: 480)
-            .glassEffect(in: .rect(cornerRadius: 28))
+            .background(Color(nsColor: .textBackgroundColor), in: .rect(cornerRadius: 28))  // white in light mode
+            .shadow(color: .black.opacity(0.25), radius: 30, y: 12)
+            Confetti(count: 140)  // in front: the card is opaque
         }
         .onAppear { appeared = true }
     }
