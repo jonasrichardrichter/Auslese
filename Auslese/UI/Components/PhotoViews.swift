@@ -109,15 +109,23 @@ struct CaptionChip: View {
     let symbol: String
     var standing: Standing?
     var solid = false
+    /// Icon only; the text stays in the tooltip.
+    var compact = false
 
     var body: some View {
-        let label = Label(text, systemImage: symbol)
-            .font(.caption.weight(standing == nil ? .medium : .bold))
-            .lineLimit(1)
-            .fixedSize()
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
-            .help(text)
+        let label = Group {
+            if compact {
+                Text(Image(systemName: symbol)).accessibilityLabel(text)  // as Text, so the chip is as tall as the others
+            } else {
+                Label(text, systemImage: symbol)
+            }
+        }
+        .font(.caption.weight(standing == nil ? .medium : .bold))
+        .lineLimit(1)
+        .fixedSize()
+        .padding(.horizontal, compact ? 7 : 10)
+        .padding(.vertical, 5)
+        .help(text)
         if let standing {
             label
                 .foregroundStyle(standing == .best ? Color.black : .white)
@@ -184,27 +192,36 @@ struct VerdictBadge: View {
     }
 }
 
-/// Standing plus reasons, all as the same glass chips. When space is tight, reasons from the end
-/// fold into a "…" chip that shows them on hover.
+/// Standing plus reasons, all as the same glass chips, never wider than offered. When space is tight,
+/// reasons from the end fold into a "…" chip that shows them on hover, then the standing drops its
+/// text, then the "…" goes.
 struct Explanation: View {
     let photo: RankedPhoto
 
     var body: some View {
         GlassEffectContainer(spacing: 6) {
-            HStack(spacing: 6) {
-                CaptionChip(text: String(localized: photo.standingTitle), symbol: photo.standing.symbol, standing: photo.standing)
-                ViewThatFits(in: .horizontal) {
-                    ForEach((0...reasons.count).reversed(), id: \.self) { count in
-                        HStack(spacing: 6) {
-                            ForEach(reasons.prefix(count), id: \.text) { CaptionChip(text: $0.text, symbol: $0.symbol) }
-                            if count < reasons.count { MoreChip(hidden: Array(reasons.dropFirst(count))) }
-                        }
-                    }
-                }
-                Spacer(minLength: 0)
+            ViewThatFits(in: .horizontal) {
+                ForEach((0...reasons.count).reversed(), id: \.self) { count in chips(reasons: count) }
+                chips(reasons: 0, compact: true)
+                standing(compact: true)
+                Color.clear.frame(width: 0, height: 0)  // not even the icon fits
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityElement(children: .combine)
+    }
+
+    private func chips(reasons count: Int, compact: Bool = false) -> some View {
+        HStack(spacing: 6) {
+            standing(compact: compact)
+            ForEach(reasons.prefix(count), id: \.text) { CaptionChip(text: $0.text, symbol: $0.symbol) }
+            if count < reasons.count { MoreChip(hidden: Array(reasons.dropFirst(count))) }
+        }
+    }
+
+    private func standing(compact: Bool) -> some View {
+        CaptionChip(
+            text: String(localized: photo.standingTitle), symbol: photo.standing.symbol, standing: photo.standing, compact: compact)
     }
 
     /// Reasons, or one chip saying how close the call is.
@@ -248,6 +265,8 @@ struct PhotoCard: View {
     let rank: Int
     let group: PhotoGroup
     var maxPixel = 1024
+    /// Dims a photo marked for deletion; off in Compare, where both photos are judged side by side.
+    var dims = true
 
     @Environment(AppModel.self) private var model
 
@@ -255,7 +274,7 @@ struct PhotoCard: View {
         let keep = model.keeps(photo.id, in: group)
         let focused = model.focusedPhoto == photo.id
         PhotoImage(id: photo.id, maxPixel: maxPixel, cornerRadius: 10, fill: true)
-            .dimmed(!keep)
+            .dimmed(dims && !keep)
             .overlay(alignment: .topLeading) { RankBadge(rank: rank).padding(10) }
             .overlay(alignment: .topTrailing) { AvailabilityBadge(id: photo.id).padding(10) }
             .overlay(alignment: .bottom) {
@@ -338,6 +357,19 @@ struct PhotoCard: View {
     .glassEffect(in: .rect(cornerRadius: 14))
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(.linearGradient(colors: [.orange, .pink, .brand], startPoint: .topLeading, endPoint: .bottomTrailing))
+}
+
+#Preview("Photo cards, narrow", traits: .fixedLayout(width: 560, height: 180)) {
+    // Chips fold as cards shrink: reasons into "…", then the standing's text, then the "…".
+    let group = PreviewSource.groups[0]
+    HStack(spacing: 16) {
+        ForEach(0..<3) { index in
+            PhotoCard(photo: group.photos[index], rank: index + 1, group: group)
+                .frame(width: [250, 150, 90][index], height: 140)
+        }
+    }
+    .padding()
+    .environment(AppModel.preview())
 }
 
 #Preview("Photo card", traits: .fixedLayout(width: 460, height: 420)) {
