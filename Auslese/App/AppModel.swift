@@ -83,12 +83,6 @@ final class AppModel {
             regroup()
         }
     }
-    var skipScreenshots = AppModel.defaults.bool(forKey: "skipScreenshots") {
-        didSet {
-            AppModel.defaults.set(skipScreenshots, forKey: "skipScreenshots")
-            scheduleRescan()
-        }
-    }
     var downloadForAnalysis = AppModel.defaults.object(forKey: "downloadForAnalysis") as? Bool ?? true {
         didSet { AppModel.defaults.set(downloadForAnalysis, forKey: "downloadForAnalysis") }
     }
@@ -181,7 +175,7 @@ final class AppModel {
 
     var scope: ScanScope {
         let calendar = Calendar.current
-        var scope = ScanScope(collectionID: collectionID, skipScreenshots: skipScreenshots)
+        var scope = ScanScope(collectionID: collectionID)
         switch dateRange {
         case .any:
             break
@@ -268,8 +262,7 @@ final class AppModel {
     /// Applies the configuration from the setup screen and starts over.
     func scan() {
         Log.scan.info(
-            "Scan configured: \(collectionID == nil ? "all photos" : "one album"), \(dateRange.rawValue) time, \(grouping.rawValue) grouping"
-                + (skipScreenshots ? ", no screenshots" : ""))
+            "Scan configured: \(collectionID == nil ? "all photos" : "one album"), \(dateRange.rawValue) time, \(grouping.rawValue) grouping")
         scanTask?.cancel()
         undoManager.removeAllActions()
         (groups, selection, focusedPhoto, skippedInCloud) = ([], nil, nil, 0)

@@ -20,14 +20,6 @@ struct ScanningPane: View {
                 ScanConfigurationForm()
                 Form {
                     Section {
-                        Toggle(isOn: $model.skipScreenshots) {
-                            Label {
-                                Text(.settingsScanningSkipScreenshots)
-                                Text(.settingsScanningSkipScreenshotsFooter)
-                            } icon: {
-                                Image(systemName: "camera.viewfinder")
-                            }
-                        }
                         Toggle(isOn: $model.downloadForAnalysis) {
                             Label {
                                 Text(.settingsScanningDownloadPreviews)

@@ -6331,64 +6331,6 @@
         }
       }
     },
-    "settings.scanning.skip_screenshots" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Skip screenshots"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bildschirmfotos überspringen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ignorer les captures d’écran"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Omitir capturas de pantalla"
-          }
-        }
-      }
-    },
-    "settings.scanning.skip_screenshots.footer" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Screenshots are left out of scanning and never grouped."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bildschirmfotos werden beim Scannen ausgelassen und nie gruppiert."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les captures d’écran sont exclues de l’analyse et jamais regroupées."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Las capturas de pantalla se excluyen del escaneo y nunca se agrupan."
-          }
-        }
-      }
-    },
     "signal.aesthetics" : {
       "extractionState" : "manual",
       "localizations" : {
