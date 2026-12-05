@@ -150,6 +150,20 @@ nonisolated struct PhotosLibrarySource: PhotoSource {
         try await PHPhotoLibrary.shared().performChanges { PHAssetChangeRequest.deleteAssets(assets) }
     }
 
+    func collect(_ ids: [String], inAlbum title: String) async throws {
+        let assets = Self.fetch(ids)
+        guard assets.firstObject != nil else { return }
+        let options = PHFetchOptions()
+        options.predicate = NSPredicate(format: "title == %@", title)
+        let album = PHAssetCollection.fetchAssetCollections(with: .album, subtype: .albumRegular, options: options).firstObject
+        try await PHPhotoLibrary.shared().performChanges {
+            let request =
+                album.flatMap { PHAssetCollectionChangeRequest(for: $0) }
+                ?? PHAssetCollectionChangeRequest.creationRequestForAssetCollection(withTitle: title)
+            request.addAssets(assets)
+        }
+    }
+
     func changes() -> AsyncStream<Void> {
         AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
             let observer = ChangeObserver { continuation.yield() }

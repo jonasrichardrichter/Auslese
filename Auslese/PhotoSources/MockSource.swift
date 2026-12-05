@@ -99,6 +99,9 @@ nonisolated final class MockSource: PhotoSource {
 
     func remove(_ ids: [String]) async throws { removed.withLock { $0.formUnion(ids) } }
 
+    /// Albums aren't drawn: collected photos simply stay in the library.
+    func collect(_ ids: [String], inAlbum title: String) async throws {}
+
     func changes() -> AsyncStream<Void> { AsyncStream { _ in } }
 
     // MARK: Drawing

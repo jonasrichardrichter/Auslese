@@ -31,4 +31,17 @@ struct AppModelTests {
         model.moveGroup(1)  // from a hidden group to its next visible neighbor
         #expect(model.selection == "preview-1")
     }
+
+    @Test func reviewAlbumCommitsWithoutFreeingSpace() async {
+        let model = AppModel.preview(staged: true)
+        let saved = model.removalTarget
+        defer { model.removalTarget = saved }
+
+        model.removalTarget = .album
+        let removal = model.pendingRemoval
+        await model.commit()
+        #expect(!removal.isEmpty && model.pendingRemoval.isEmpty)
+        #expect(removal.allSatisfy { model.decisions[$0] == Decision(keep: false, committed: true) })
+        #expect(model.celebration == AppModel.CleanupSummary(deleted: removal.count, bytes: 0, groups: 1, kept: 1, toAlbum: true))
+    }
 }

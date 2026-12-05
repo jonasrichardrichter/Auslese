@@ -85,6 +85,8 @@ nonisolated struct PreviewSource: PhotoSource {
 
     func remove(_ ids: [String]) async throws {}
 
+    func collect(_ ids: [String], inAlbum title: String) async throws {}
+
     func changes() -> AsyncStream<Void> { AsyncStream { _ in } }
 
     /// A sky gradient over dark hills, like the onboarding's mock photos.

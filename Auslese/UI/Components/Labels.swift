@@ -51,6 +51,22 @@ extension AppModel.KeepSuggestion {
     }
 }
 
+extension AppModel.RemovalTarget {
+    var title: LocalizedStringResource {
+        switch self {
+        case .recentlyDeleted: .removalRecentlyDeletedTitle
+        case .album: .removalAlbumTitle
+        }
+    }
+
+    var detail: LocalizedStringResource {
+        switch self {
+        case .recentlyDeleted: .removalRecentlyDeletedDetail
+        case .album: .removalAlbumDetail(album: String(localized: .albumTitle))
+        }
+    }
+}
+
 extension Priority {
     var title: LocalizedStringResource {
         switch self {

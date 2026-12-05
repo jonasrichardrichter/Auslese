@@ -23,6 +23,8 @@ nonisolated protocol PhotoSource: Sendable {
     func existing(_ ids: [String]) async -> Set<String>
     /// Removes photos recoverably (Photos: Recently Deleted).
     func remove(_ ids: [String]) async throws
+    /// Instead of removing: adds the photos to the album titled `title`, created the first time. Nothing is deleted.
+    func collect(_ ids: [String], inAlbum title: String) async throws
     /// Fires whenever the underlying library changes; ends when the consumer stops listening.
     func changes() -> AsyncStream<Void>
 }

@@ -43,6 +43,7 @@ protocol PhotoSource: Sendable {
     func image(for: id, maxPixel:, allowNetwork:, progress:) async -> ImageLoad
     func fileSizes(for: [id]) async -> [id: Int64]
     func remove(_ ids: [String]) async throws              // recoverable removal
+    func collect(_ ids: [String], inAlbum: String) async throws  // or: into a review album
     func changes() -> AsyncStream<Void>                    // library changed
 }
 enum ImageLoad { case image(CGImage), inCloud, failed }
@@ -100,7 +101,9 @@ A camera-import source later implements the same protocol (scope = a mounted dev
 4. **Review** — the best photo is pre-selected to keep, others to delete (Settings: also keep every
    "Good" photo; always keep favorites). Keyboard-first.
 5. **Confirm** — one sheet lists everything to remove and the space it frees, then moves the
-   photos to Photos' Recently Deleted (30 days, synced with iCloud Photos).
+   photos to Photos' Recently Deleted (30 days, synced with iCloud Photos). Settings → General can
+   send them to a review album ("Sorted Out by Auslese") instead; they stay in the library until the
+   user deletes them in Photos.
 
 ## Learning
 

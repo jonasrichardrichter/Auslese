@@ -60,7 +60,8 @@ Every user-facing string is a symbol generated from `Auslese/Resources/Localizab
 - Settings: `UserDefaults`. Decisions and learning: SwiftData in Application Support. Analysis
   cache: SwiftData in Caches; bump `Analyzer.version` when analysis output changes.
 - Photos leave the library only through `ConfirmView` → `AppModel.commit()` →
-  `PhotoSource.remove`, which moves them to Recently Deleted.
+  `PhotoSource.remove`, which moves them to Recently Deleted (or `PhotoSource.collect`, which only
+  adds them to the review album).
 - Log with `Log.<category>`: counts, timings, settings and errors. Photo content, names, places
   and identifiers stay out of logs. Time hot paths with `Log.signposter` intervals.
 

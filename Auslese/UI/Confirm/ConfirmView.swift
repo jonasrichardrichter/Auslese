@@ -9,7 +9,7 @@
 
 import SwiftUI
 
-/// The only place anything leaves the library: one look at what goes, then Delete.
+/// The only place anything leaves the library (or goes to the review album): one look at what goes, then Delete.
 /// Click (or arrows + Space/K/D) keeps a photo instead; Return confirms, Escape cancels.
 struct ConfirmView: View {
     private static let columns = 6
@@ -23,14 +23,20 @@ struct ConfirmView: View {
 
     var body: some View {
         let removing = candidates.filter { model.decisions[$0]?.keep == false }
+        let toAlbum = model.removalTarget == .album
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(removing.isEmpty ? .confirmTitleSave : .confirmTitleDelete(count: removing.count))
-                    .font(.title2.weight(.bold).width(.expanded))
+                Text(
+                    removing.isEmpty
+                        ? .confirmTitleSave : toAlbum ? .confirmTitleAlbum(count: removing.count) : .confirmTitleDelete(count: removing.count)
+                )
+                .font(.title2.weight(.bold).width(.expanded))
                 Text(
                     removing.isEmpty
                         ? .confirmMessageSave
-                        : .confirmMessageDelete(size: model.bytes(removing).fileSize)
+                        : toAlbum
+                            ? .confirmMessageAlbum(album: String(localized: .albumTitle))
+                            : .confirmMessageDelete(size: model.bytes(removing).fileSize)
                 )
                 .foregroundStyle(.secondary)
             }
@@ -82,7 +88,10 @@ struct ConfirmView: View {
                     .buttonStyle(.glass)
                     .tint(.clear)  // on macOS a glass button takes the window's tint; Cancel stays plain glass
                     .keyboardShortcut(.cancelAction)
-                Button(removing.isEmpty ? .actionSave : .actionDelete, role: removing.isEmpty ? nil : .destructive) {
+                Button(
+                    removing.isEmpty ? .actionSave : toAlbum ? .actionMoveToAlbum : .actionDelete,
+                    role: removing.isEmpty || toAlbum ? nil : .destructive
+                ) {
                     working = true
                     Task {
                         await model.commit()
@@ -91,7 +100,7 @@ struct ConfirmView: View {
                 }
                 .keyboardShortcut(.defaultAction)
                 .buttonStyle(.glassProminent)
-                .tint(removing.isEmpty ? Color.brand : .red)
+                .tint(removing.isEmpty || toAlbum ? Color.brand : .red)
             }
             .controlSize(.large)
             .buttonBorderShape(.capsule)

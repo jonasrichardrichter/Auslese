@@ -9,7 +9,7 @@
 
 import SwiftUI
 
-/// How Auslese suggests: what starts out as kept.
+/// How Auslese suggests (what starts out as kept) and where deleted photos go.
 struct GeneralPane: View {
     @Environment(AppModel.self) private var model
 
@@ -42,6 +42,23 @@ struct GeneralPane: View {
                 Label(.settingsGeneralSuggestions, systemImage: "wand.and.stars")
             } footer: {
                 Text(.settingsGeneralSuggestionsFooter)
+            }
+
+            Section {
+                Picker(selection: $model.removalTarget) {
+                    ForEach(AppModel.RemovalTarget.allCases) { target in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(target.title)
+                            Text(target.detail).font(.caption).foregroundStyle(.secondary)
+                        }
+                        .tag(target)
+                    }
+                } label: {
+                    Label(.settingsGeneralRemoval, systemImage: "trash")
+                }
+                .pickerStyle(.radioGroup)
+            } header: {
+                Label(.settingsGeneralDeleting, systemImage: "tray.full")
             }
         }
         .settingsPane()

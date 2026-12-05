@@ -33,12 +33,19 @@ final class AppModel {
         var id: Self { self }
     }
 
+    /// Where photos marked for deletion go when the user confirms.
+    enum RemovalTarget: String, CaseIterable, Identifiable {
+        case recentlyDeleted, album
+        var id: Self { self }
+    }
+
     /// What a finished cleanup achieved, for the celebration.
     struct CleanupSummary: Equatable {
         let deleted: Int
         let bytes: Int64
         let groups: Int
         let kept: Int
+        var toAlbum = false
     }
 
     struct ScanProgress: Equatable {
@@ -88,6 +95,9 @@ final class AppModel {
             AppModel.defaults.set(Dictionary(uniqueKeysWithValues: priorities.map { ("\($0.key)", $0.value.rawValue) }), forKey: "priorities")
             regroup()
         }
+    }
+    var removalTarget = RemovalTarget(rawValue: AppModel.defaults.string(forKey: "removalTarget") ?? "") ?? .recentlyDeleted {
+        didSet { AppModel.defaults.set(removalTarget.rawValue, forKey: "removalTarget") }
     }
     var downloadForAnalysis = AppModel.defaults.object(forKey: "downloadForAnalysis") as? Bool ?? true {
         didSet { AppModel.defaults.set(downloadForAnalysis, forKey: "downloadForAnalysis") }
@@ -610,13 +620,18 @@ final class AppModel {
         write([id: Decision(keep: keep, committed: false)])
     }
 
-    /// Moves staged deletions to Recently Deleted, then learns from every finished group.
+    /// Moves staged deletions to Recently Deleted (or the review album), then learns from every finished group.
     func commit() async {
         let removal = pendingRemoval
-        let freed = bytes(removal)
+        let toAlbum = removalTarget == .album
+        let freed = toAlbum ? 0 : bytes(removal)
         let kept = decisions.values.count { !$0.committed && $0.keep }
         do {
-            try await source.remove(removal)
+            if toAlbum {
+                try await source.collect(removal, inAlbum: String(localized: .albumTitle))
+            } else {
+                try await source.remove(removal)
+            }
         } catch {
             Log.review.error("Deleting \(removal.count) photos failed: \(error)")
             if (error as? PHPhotosError)?.code != .userCancelled {
@@ -638,13 +653,15 @@ final class AppModel {
         var changes: [String: Decision?] = [:]
         for (id, decision) in decisions where !decision.committed { changes[id] = Decision(keep: decision.keep, committed: true) }
         write(changes)
-        for id in removal { (assets[id], analyses[id], availability[id]) = (nil, nil, nil) }
+        if !toAlbum { for id in removal { (assets[id], analyses[id], availability[id]) = (nil, nil, nil) } }
         let preferences = preferences
         Task { await store?.save(preferences) }
         undoManager.removeAllActions()
-        Log.review.info("Applied: \(removal.count) photos to Recently Deleted, \(kept) kept, learned from \(finished.count) groups")
+        Log.review.info(
+            "Applied: \(removal.count) photos to \(toAlbum ? "the review album" : "Recently Deleted"), \(kept) kept, learned from \(finished.count) groups"
+        )
         confirming = false
-        celebration = CleanupSummary(deleted: removal.count, bytes: freed, groups: finished.count, kept: kept)
+        celebration = CleanupSummary(deleted: removal.count, bytes: freed, groups: finished.count, kept: kept, toAlbum: toAlbum)
         regroup()
     }
 

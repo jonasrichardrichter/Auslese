@@ -91,7 +91,7 @@ struct AllClearView: View {
     }
 }
 
-/// After photos moved to Recently Deleted: confetti and what was achieved.
+/// After photos moved to Recently Deleted or the review album: confetti and what was achieved.
 struct CelebrationView: View {
     let summary: AppModel.CleanupSummary
     @Environment(AppModel.self) private var model
@@ -112,9 +112,11 @@ struct CelebrationView: View {
                     Text(summary.deleted > 0 ? .celebrationDeletedTitle : .celebrationSavedTitle)
                         .font(.system(size: 28, weight: .bold).width(.expanded))
                     Text(
-                        summary.deleted > 0
-                            ? .celebrationDeletedMessage(count: summary.deleted)
-                            : .celebrationSavedMessage
+                        summary.deleted == 0
+                            ? .celebrationSavedMessage
+                            : summary.toAlbum
+                                ? .celebrationAlbumMessage(count: summary.deleted, album: String(localized: .albumTitle))
+                                : .celebrationDeletedMessage(count: summary.deleted)
                     )
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -127,7 +129,7 @@ struct CelebrationView: View {
                     stat(summary.kept.formatted(), .celebrationStatKept, symbol: "checkmark.circle")
                 }
                 if summary.deleted > 0 {
-                    Text(.celebrationRecentlyDeletedHint)
+                    Text(summary.toAlbum ? .celebrationAlbumHint : .celebrationRecentlyDeletedHint)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -164,6 +166,11 @@ struct CelebrationView: View {
 
 #Preview("Celebration", traits: .fixedLayout(width: 900, height: 600)) {
     CelebrationView(summary: AppModel.CleanupSummary(deleted: 48, bytes: 412_000_000, groups: 12, kept: 14))
+        .environment(AppModel.preview())
+}
+
+#Preview("Celebration, review album", traits: .fixedLayout(width: 900, height: 600)) {
+    CelebrationView(summary: AppModel.CleanupSummary(deleted: 48, bytes: 0, groups: 12, kept: 14, toAlbum: true))
         .environment(AppModel.preview())
 }
 

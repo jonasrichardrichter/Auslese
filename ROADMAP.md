@@ -47,7 +47,7 @@ calm native UI, keyboard first.
 - [ ] Global near-duplicate pass across the whole timeline (re-imported or exported copies)
 - [ ] Per-person preferences: learn which faces matter most to you
 - [ ] Explain learned ranking in place ("Ranked first because you usually prefer open eyes")
-- [ ] Optional review album instead of Recently Deleted, for people who want a staging area
+- [x] Optional review album instead of Recently Deleted, for people who want a staging area
 - [ ] Improve scoring algorithm by examinig other factors like contrast, etc. which learns from user prefrences ("Personal Style") and also technical parameters like horizon, golden cut, etc.
 - [ ] Improve the learning algorithm to make it more like machine learning, e.g. with CoreML 
 - [ ] Prepare Statistics UI with collecting statistics data but no UI
