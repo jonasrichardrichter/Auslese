@@ -13,6 +13,7 @@ struct ContentView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        @Bindable var model = model
         Group {
             switch model.screen {
             case .onboarding: OnboardingView()
@@ -25,18 +26,16 @@ struct ContentView: View {
         .onChange(of: model.screen == .onboarding) { _, onboarding in
             NSApp.keyWindow?.animateResize(to: onboarding ? WindowSize.onboarding : WindowSize.app)
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            model.refreshAccess()
-        }
-        .alert("Something Went Wrong", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
-        } message: {
-            Text(model.errorMessage ?? "")
+        .alert("Something Went Wrong", item: $model.errorMessage) { _ in
+        } message: { message in
+            Text(message)
         }
     }
 }
 
 struct AccessView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         ContentUnavailableView {
@@ -49,7 +48,7 @@ struct AccessView: View {
                     .buttonStyle(VividButtonStyle())
             } else {
                 Button("Open Privacy Settings", systemImage: "gearshape") {
-                    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Photos")!)
+                    openURL(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Photos")!)
                 }
                 .buttonStyle(VividButtonStyle())
             }

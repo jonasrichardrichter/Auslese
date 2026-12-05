@@ -43,6 +43,7 @@ struct GroupDetail: View {
                     .disabled(!model.hasStagedDecisions)
                     .help("Review and apply your choices (⌘⌫)")
             }
+            .visibilityPriority(.high)  // the way out of the review never hides in the overflow menu
         }
     }
 }

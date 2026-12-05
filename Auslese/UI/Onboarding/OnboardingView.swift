@@ -270,7 +270,7 @@ private struct MockPhoto: View {
     }
 }
 
-private struct Hills: Shape {
+nonisolated private struct Hills: Shape {
     func path(in r: CGRect) -> Path {
         Path { p in
             p.move(to: CGPoint(x: r.minX, y: r.maxY))

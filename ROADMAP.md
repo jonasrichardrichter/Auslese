@@ -36,7 +36,7 @@ calm native UI, keyboard first.
 - [ ] Useful developer documentation
 - [x] SwiftLint, SwiftFormat (the included in the toolchain)  setup
 - [ ] Get Performance great, 120fps target for all animations, no delays in daily operation
-- [ ] Get all APIs used to their most modern form, use macOS 27 features if useful
+- [x] Get all APIs used to their most modern form, use macOS 27 features if useful
 - [ ] Add a AGENTS.md with project specifics and general advice for coding agents
 - [ ] Check wheter our data is stored correctly, e.g. UserDefaults for preferences, Keys/Secrets in Keychain, Cache/other in SwiftData
 

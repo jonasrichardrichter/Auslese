@@ -114,6 +114,7 @@ final class AppModel {
     @ObservationIgnored private var requestedSizes: Set<String> = []
     @ObservationIgnored private var scanTask: Task<Void, Never>?
     @ObservationIgnored private var libraryTask: Task<Void, Never>?
+    @ObservationIgnored private var activation: NotificationCenter.ObservationToken?
     @ObservationIgnored private var rescanTask: Task<Void, Never>?
     @ObservationIgnored private var analyzedVersions: [String: Double] = [:]
     @ObservationIgnored private var updateGeneration = 0
@@ -169,6 +170,10 @@ final class AppModel {
     // MARK: Lifecycle
 
     func start() async {
+        // Access can change in System Settings while Auslese is in the background.
+        activation = NotificationCenter.default.addObserver(of: NSApp, for: .didBecomeActive) { [weak self] _ in
+            self?.refreshAccess()
+        }
         do {
             let store = try Store(directory: Store.defaultDirectory)
             self.store = store

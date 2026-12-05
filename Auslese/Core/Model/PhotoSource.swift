@@ -24,7 +24,7 @@ nonisolated protocol PhotoSource: Sendable {
     func changes() -> AsyncStream<Void>
 }
 
-nonisolated enum ImageLoad: @unchecked Sendable {  // CGImage is immutable
+nonisolated enum ImageLoad: Sendable {
     case image(CGImage)
     case inCloud
     case failed

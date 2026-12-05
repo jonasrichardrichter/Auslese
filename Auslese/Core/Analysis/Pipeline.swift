@@ -23,7 +23,7 @@ nonisolated enum Pipeline {
     /// Cancelling the consumer stops the work.
     static func run(_ assets: [PhotoAsset], source: any PhotoSource, store: Store, allowNetwork: Bool) -> AsyncStream<Event> {
         AsyncStream { continuation in
-            let task = Task.detached(priority: .utility) {
+            let task = Task(priority: .utility) {
                 @Sendable func process(_ asset: PhotoAsset) async {
                     guard !Task.isCancelled else { return }
                     let id = asset.id
