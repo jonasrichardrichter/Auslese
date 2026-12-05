@@ -54,7 +54,7 @@ struct GroupRow: View {
 struct ScanStatus: View {
     @Environment(AppModel.self) private var model
 
-    /// An opaque card, so rows scrolling underneath never bleed through.
+    /// A glass card floating over the list, like the rest of the chrome.
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let progress = model.progress {
@@ -112,13 +112,18 @@ struct ScanStatus: View {
         .animation(.snappy(duration: 0.3), value: model.reviewedCount)
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.regularMaterial, in: .rect(cornerRadius: 14))
-        .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(.separator, lineWidth: 0.5) }
-        .shadow(color: .black.opacity(0.12), radius: 8, y: 2)
+        .glassEffect(in: .rect(cornerRadius: 14))
         .padding(10)
     }
 }
 
 #Preview("Group list", traits: .fixedLayout(width: 300, height: 600)) {
     GroupList().environment(AppModel.preview())
+}
+
+#Preview("Scan status", traits: .fixedLayout(width: 300, height: 160)) {
+    ScanStatus()
+        .padding(.vertical)
+        .background(.linearGradient(colors: [.brand.opacity(0.4), .clear], startPoint: .top, endPoint: .bottom))
+        .environment(AppModel.preview())
 }

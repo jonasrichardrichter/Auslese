@@ -157,18 +157,19 @@ struct AvailabilityBadge: View {
     }
 }
 
-/// Keep or delete; click to flip.
+/// Keep or delete on glass tinted green or red, like the other badges; click to flip.
 struct VerdictBadge: View {
     let keep: Bool
     let toggle: () -> Void
 
     var body: some View {
         Button(action: toggle) {
-            Image(systemName: keep ? "checkmark.circle.fill" : "trash.circle.fill")
-                .font(.title2)
-                .symbolRenderingMode(.palette)
-                .foregroundStyle(.white, keep ? Color.green : Color.red)
+            Image(systemName: keep ? "checkmark" : "trash")
+                .font(.callout.weight(.bold))
+                .foregroundStyle(.white)
                 .contentTransition(.symbolEffect(.replace))
+                .frame(width: 30, height: 30)
+                .glassEffect(.regular.tint(keep ? .green : .red).interactive(), in: .circle)
         }
         .buttonStyle(.plain)
         .help(keep ? .photoVerdictKeepingHelp : .photoVerdictDeletingHelp)

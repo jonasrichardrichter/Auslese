@@ -111,9 +111,11 @@ struct ConfirmView: View {
             .dimmed(keep)  // here the photos being kept instead fade
             .overlay(alignment: .bottomTrailing) {
                 if keep {
-                    Image(systemName: "checkmark.circle.fill")
-                        .symbolRenderingMode(.palette)
-                        .foregroundStyle(.white, Color.brand)
+                    Image(systemName: "checkmark")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 22, height: 22)
+                        .glassEffect(.regular.tint(.green), in: .circle)
                         .padding(4)
                 }
             }
