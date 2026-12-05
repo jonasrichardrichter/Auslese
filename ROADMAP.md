@@ -37,7 +37,7 @@ calm native UI, keyboard first.
 - [x] SwiftLint, SwiftFormat (the included in the toolchain)  setup
 - [ ] Get Performance great, 120fps target for all animations, no delays in daily operation — tools: `scripts/profile.sh hitches|swiftui`
 - [x] Get all APIs used to their most modern form, use macOS 27 features if useful
-- [ ] Add a AGENTS.md with project specifics and general advice for coding agents
+- [x] Add a AGENTS.md with project specifics and general advice for coding agents
 - [x] Check wheter our data is stored correctly, e.g. UserDefaults for preferences, Keys/Secrets in Keychain, Cache/other in SwiftData
 
 ### Smarter review
