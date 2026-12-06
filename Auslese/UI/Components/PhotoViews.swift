@@ -351,6 +351,8 @@ private struct MoreChip: View {
 /// switch moves it instead of reloading it.
 private struct ZoomPan: ViewModifier {
     let binding: Binding<Zoom>?
+    /// The photo's size, for panning; without it a zoomed photo doesn't pan.
+    let size: CGSize?
     @State private var start: Zoom?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -360,37 +362,38 @@ private struct ZoomPan: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        GeometryReader { geometry in
-            content
-                .scaleEffect(zoom.scale)
-                .offset(zoom.offset(in: geometry.size))
-                .frame(width: geometry.size.width, height: geometry.size.height)
-                .contentShape(.rect)
-                .gesture(
-                    DragGesture()
-                        .onChanged { value in
-                            var next = start ?? zoom
-                            if start == nil { start = zoom }
-                            next.pan(by: value.translation, in: geometry.size)
-                            zoom = next
-                        }
-                        .onEnded { _ in start = nil },
-                    isEnabled: binding != nil && zoom.isZoomed
-                )
-                .simultaneousGesture(
-                    MagnifyGesture()
-                        .onChanged { value in
-                            var next = start ?? zoom
-                            if start == nil { start = zoom }
-                            next.zoom(to: next.scale * value.magnification, around: CGPoint(x: value.startAnchor.x, y: value.startAnchor.y))
-                            zoom = next
-                        }
-                        .onEnded { _ in start = nil },
-                    isEnabled: binding != nil)
-        }
-        .clipShape(.rect(cornerRadius: 10))
-        // Steps from the menu glide; a pinch or drag follows the fingers directly.
-        .animation(start == nil && !reduceMotion ? .snappy(duration: 0.25) : nil, value: zoom)
+        let zoom = zoom
+        content
+            // Not a GeometryReader: inside a ScrollView that would build every card again on every scrolled frame.
+            .visualEffect { content, geometry in
+                content.scaleEffect(zoom.scale).offset(zoom.offset(in: geometry.size))
+            }
+            .contentShape(.rect)
+            .gesture(
+                DragGesture()
+                    .onChanged { value in
+                        var next = start ?? zoom
+                        if start == nil { start = zoom }
+                        next.pan(by: value.translation, in: size ?? .zero)
+                        self.zoom = next
+                    }
+                    .onEnded { _ in start = nil },
+                isEnabled: binding != nil && zoom.isZoomed
+            )
+            .simultaneousGesture(
+                MagnifyGesture()
+                    .onChanged { value in
+                        var next = start ?? zoom
+                        if start == nil { start = zoom }
+                        next.zoom(to: next.scale * value.magnification, around: CGPoint(x: value.startAnchor.x, y: value.startAnchor.y))
+                        self.zoom = next
+                    }
+                    .onEnded { _ in start = nil },
+                isEnabled: binding != nil
+            )
+            .clipShape(.rect(cornerRadius: 10))
+            // Steps from the menu glide; a pinch or drag follows the fingers directly.
+            .animation(start == nil && !reduceMotion ? .snappy(duration: 0.25) : nil, value: zoom)
     }
 }
 
@@ -405,8 +408,9 @@ struct PhotoCard: View {
     var dims = true
     /// Compare: zoom and pan shared with the other photo.
     var zoom: Binding<Zoom>?
-    /// Its width, when the parent knows it, so the chips needn't try every combination (`Explanation.width`).
-    var width: CGFloat?
+    /// Its size, when the parent knows it: the chips then needn't try every combination (`Explanation.width`),
+    /// and a zoomed photo can pan.
+    var size: CGSize?
 
     @Environment(AppModel.self) private var model
 
@@ -414,7 +418,7 @@ struct PhotoCard: View {
         let keep = model.keeps(photo.id, in: group)
         let image = PhotoImage(
             id: photo.id, maxPixel: zoom?.wrappedValue.isZoomed == true ? AppModel.inspectPixel : maxPixel, cornerRadius: 10, fill: true)
-        image.modifier(ZoomPan(binding: zoom))
+        image.modifier(ZoomPan(binding: zoom, size: size))
             .dimmed(dims && !keep)
             .overlay(alignment: .topLeading) { RankBadge(rank: rank).padding(10) }
             .overlay(alignment: .topTrailing) { AvailabilityBadge(id: photo.id).padding(10) }
@@ -422,7 +426,7 @@ struct PhotoCard: View {
                 HStack(spacing: 8) {
                     // The card less its padding, the verdict badge and the spacing.
                     Explanation(
-                        photo: photo, learned: model.preferences.learned, fun: model.showsFun(photo), width: width.map { $0 - 20 - 30 - 8 })
+                        photo: photo, learned: model.preferences.learned, fun: model.showsFun(photo), width: size.map { $0.width - 20 - 30 - 8 })
                     VerdictBadge(keep: keep) { model.setKeep(!keep, photo: photo.id) }
                 }
                 .padding(10)

@@ -105,8 +105,11 @@ struct GroupPhotos: View {
     }
 }
 
-/// Positions photo cards using `Mosaic`; scrolls only when the photos can't fit. A scrolling mosaic builds only
-/// the cards near what is in view; the rest wait as empty frames, so a large group costs what fits on screen.
+/// Positions photo cards using `Mosaic`; scrolls only when the photos can't fit.
+///
+/// Scrolling costs every built card's glass some work on each frame, and building a card mid-scroll costs a frame
+/// of its own. So a mosaic builds all its cards unless it is far taller than the window; then only the cards near
+/// the view are built and the rest wait as empty frames, so a large group costs what fits on screen.
 struct MosaicView: View {
     let photos: [RankedPhoto]
     let group: PhotoGroup
@@ -116,10 +119,11 @@ struct MosaicView: View {
     var zoom: Binding<Zoom>?
     private let padding: CGFloat = 24
     private let spacing: CGFloat = 20
-    /// The scroll offset is followed in steps this tall, so scrolling updates the mosaic now and then, not every frame.
-    private static let step: CGFloat = 200
+    /// The scroll offset is followed in steps this tall, so scrolling updates the mosaic now and then, not every frame;
+    /// small steps build few cards at a time.
+    private static let step: CGFloat = 100
     /// Cards this far outside the view are built already, so they are ready before they scroll in.
-    private static let margin: CGFloat = 300
+    private static let margin: CGFloat = 150
 
     @Environment(AppModel.self) private var model
     @Environment(\.displayScale) private var displayScale
@@ -135,27 +139,31 @@ struct MosaicView: View {
             let scrolls = height > area.height + 1
             let top = CGFloat(scrollStep) * Self.step - padding  // in the cards' coordinates
             let near = (top - Self.margin)...(top + Self.step + geometry.size.height + Self.margin)
+            let buildsAll = height <= 2 * (near.upperBound - near.lowerBound)
             ScrollViewReader { proxy in
                 ScrollView {
-                    ZStack(alignment: .topLeading) {
-                        ForEach(Array(zip(photos, frames)), id: \.0.id) { photo, frame in
-                            Group {
-                                if !scrolls || near.overlaps(frame.minY...frame.maxY) {
-                                    PhotoCard(
-                                        photo: photo, rank: (group.photos.firstIndex { $0.id == photo.id } ?? 0) + 1, group: group,
-                                        maxPixel: Self.pixels(for: frame.size, scale: displayScale), dims: dims, zoom: zoom,
-                                        width: frame.width)
-                                } else {
-                                    Color.clear
+                    // One container for all the cards' glass: cheaper to scroll than a container per glass shape.
+                    GlassEffectContainer(spacing: 6) {
+                        ZStack(alignment: .topLeading) {
+                            ForEach(Array(zip(photos, frames)), id: \.0.id) { photo, frame in
+                                Group {
+                                    if buildsAll || near.overlaps(frame.minY...frame.maxY) {
+                                        PhotoCard(
+                                            photo: photo, rank: (group.photos.firstIndex { $0.id == photo.id } ?? 0) + 1, group: group,
+                                            maxPixel: Self.pixels(for: frame.size, scale: displayScale), dims: dims, zoom: zoom,
+                                            size: frame.size)
+                                    } else {
+                                        Color.clear
+                                    }
                                 }
+                                .frame(width: frame.width, height: frame.height)
+                                .id(photo.id)  // empty frames too, so the focus can scroll to any photo
+                                .position(x: frame.midX, y: frame.midY)
                             }
-                            .frame(width: frame.width, height: frame.height)
-                            .id(photo.id)  // empty frames too, so the focus can scroll to any photo
-                            .position(x: frame.midX, y: frame.midY)
                         }
+                        .frame(width: area.width, height: height, alignment: .topLeading)
+                        .padding(padding)
                     }
-                    .frame(width: area.width, height: height, alignment: .topLeading)
-                    .padding(padding)
                 }
                 .scrollDisabled(!scrolls)
                 .onScrollGeometryChange(for: Int.self) {
