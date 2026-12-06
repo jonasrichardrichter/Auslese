@@ -49,10 +49,18 @@ calm native UI, keyboard first.
 - [x] Explain learned ranking in place ("Ranked first because you usually prefer open eyes")
 - [x] Optional review album instead of Recently Deleted, for people who want a staging area
 - [x] Improve scoring algorithm by examinig other factors like contrast, etc. which learns from user prefrences ("Personal Style") and also technical parameters like horizon, golden cut, etc.
-- [x] Improve the learning algorithm to make it more like machine learning, e.g. with CoreML 
+- [x] Improve the learning algorithm to make it more like machine learning, e.g. with CoreML
 - [x] Prepare Statistics UI with collecting statistics data but no UI
 
-## 1.1: Import from Camera and other QoL improvements
+### Other QoL improvements
+
+- [ ] Convert old photos taken in jpeg or other to new heic (or other) if chosen optionally
+- [ ] Consolidate meta data in groups, e.g. only one picture in the similiar shot has location data, give this location also to chosen ones
+- [ ] Use Foundation Models to give users tips for better images
+- [ ] Statistics UI
+- [ ] Offer a general tool for libaray mangement with the tools for e.g. converting 
+
+## 1.1: Import from Camera
 
 A guided flow around the same review core:
 **1. Import from camera → 2. Cull → 3. Add to Photos**
@@ -64,14 +72,6 @@ A guided flow around the same review core:
 - [ ] Add the keepers to Photos, optionally into a new album
 - [ ] Offer to backup all the pictures to a SSD/Harddrive, with tagged ones that where chosen
 - [ ] Offer the tagging also for old pictures so it finds them in iCloud and on Harddrive, tag them on hard drive, if chosen or not in group that is a seperate tag
- 
-### Other QoL improvements
-
-- [ ] Convert old photos taken in jpeg or other to new heic (or other) if chosen optionally
-- [ ] Consolidate meta data in groups, e.g. only one picture in the similiar shot has location data, give this location also to chosen ones
-- [ ] Use Foundation Models to give users tips for better images
-- [ ] Statistics UI
-- [ ] Offer a general tool for libaray mangement with the tools for e.g. converting 
 
 ## 2.0: Auslese for iPhone and iPad
 
@@ -83,7 +83,7 @@ A guided flow around the same review core:
 
 - [ ] Do good camera iPhone import with sync to mac to finish grouping and backup to hard drive
 - [ ] Offer a "Daily" or per "Sight" mode so that users can see all pictures per day/sight so they can choose a nice collection, e.g. for faster photo book creation
-- [ ] Export a vacation as album to iCloud or e.g. pdf or something 
+- [ ] Export a vacation as album to iCloud or e.g. pdf or something
 
 ## Not planned
 
