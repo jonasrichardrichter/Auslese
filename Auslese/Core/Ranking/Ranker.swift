@@ -13,7 +13,7 @@ import Foundation
 /// append new signals at the end, never reorder or remove one (`RankerTests` pins the order).
 nonisolated enum Signal: Int, CaseIterable, Identifiable, Sendable {
     case sharpness, faceSharpness, faceQuality, eyesOpen, exposure, aesthetics, lensClean, resolution, favorite
-    case contrast, colorfulness, horizon, framing, othersEyesOpen, othersFaceQuality, style
+    case contrast, colorfulness, horizon, framing, othersEyesOpen, othersFaceQuality, style, smile
 
     var id: Self { self }
 
@@ -24,7 +24,7 @@ nonisolated enum Signal: Int, CaseIterable, Identifiable, Sendable {
         case .faceQuality, .othersFaceQuality: 0.2
         case .eyesOpen, .othersEyesOpen: 0.15
         case .exposure: 0.15
-        case .aesthetics: 0.3
+        case .aesthetics, .smile: 0.3
         case .lensClean: 0.4
         case .contrast: 0.06
         case .colorfulness: 0.1
@@ -52,6 +52,7 @@ nonisolated enum Signal: Int, CaseIterable, Identifiable, Sendable {
         case .othersEyesOpen: 0.8
         case .othersFaceQuality: 0.5
         case .style: 0.5
+        case .smile: 0.6
         }
     }
 
@@ -73,6 +74,7 @@ nonisolated enum Signal: Int, CaseIterable, Identifiable, Sendable {
         case .othersEyesOpen: s.othersEyesOpen.map(Double.init)
         case .othersFaceQuality: s.othersFaceQuality.map(Double.init)
         case .style: s.style.map(Double.init)
+        case .smile: s.smile.map(Double.init)
         }
     }
 }
@@ -83,6 +85,9 @@ nonisolated enum Ranker {
     static let reasonThreshold = 0.35
     /// Score gap (in units of fully-differing default-weight signals) below which a photo is still "good".
     static let goodGap = 0.5
+    /// An expression this lively (`QualitySignals.expression`) and this far ahead of the best's is a fun shot.
+    static let funExpression: Float = 0.5
+    static let funLead: Float = 0.25
 
     /// Features in 0…1 per photo and signal, relative to the rest of the group.
     /// A photo missing a signal others have (e.g. face turned away) gets the minimum.
@@ -107,6 +112,7 @@ nonisolated enum Ranker {
         let scores = features.map { zip($0, weights).reduce(0) { $0 + $1.0 * $1.1 } }
         let order = members.indices.sorted { scores[$0] != scores[$1] ? scores[$0] > scores[$1] : members[$0].asset.id < members[$1].asset.id }
         let best = order[0]
+        let fun = funPick(members, best: best)
 
         func differences(_ winner: Int, _ loser: Int) -> [Signal] {
             Signal.allCases
@@ -131,7 +137,19 @@ nonisolated enum Ranker {
                 return Reason(signal: signal, kind: .eyesClosed)
             }
             let standing: Standing = scores[best] - scores[i] < goodGap ? .good : .weaker
-            return RankedPhoto(id: members[i].asset.id, score: scores[i], standing: standing, reasons: weaknesses)
+            return RankedPhoto(id: members[i].asset.id, score: scores[i], standing: standing, reasons: weaknesses, isFun: i == fun)
         }
+    }
+
+    /// The liveliest photo after the best, when it is clearly livelier than the best and not clearly blurrier:
+    /// a laugh, a face pulled, arms thrown up. Kept next to the best when the user wants that.
+    static func funPick(_ members: [(asset: PhotoAsset, signals: QualitySignals)], best: Int) -> Int? {
+        let bar = max(funExpression, (members[best].signals.expression ?? 0) + funLead)
+        return members.indices
+            .filter { i in
+                guard i != best, let lively = members[i].signals.expression, lively >= bar else { return false }
+                return Double(members[best].signals.sharpness - members[i].signals.sharpness) < Signal.sharpness.scale
+            }
+            .max { members[$0].signals.expression! < members[$1].signals.expression! }
     }
 }

@@ -43,7 +43,9 @@ final class AppModel {
             settings.save(to: AppModel.defaults)
             let old = oldValue
             if settings.grouping != old.grouping { regroup() }
-            if settings.keepSuggestion != old.keepSuggestion || settings.protectFavorites != old.protectFavorites { loadSizes() }
+            if (settings.keepSuggestion, settings.protectFavorites, settings.keepFun) != (old.keepSuggestion, old.protectFavorites, old.keepFun) {
+                loadSizes()
+            }
             if (settings.collectionID, settings.dateRange, settings.customStart, settings.customEnd)
                 != (old.collectionID, old.dateRange, old.customStart, old.customEnd)
             {
@@ -473,12 +475,17 @@ final class AppModel {
         overrides[id] ?? decisions[id]?.keep ?? suggestsKeeping(id, in: group)
     }
 
-    /// Before the user decides: the best photo, every Good one if chosen, and favorites if protected.
+    /// Before the user decides: the best photo, every Good one if chosen, favorites if protected and the fun shot if wanted.
     func suggestsKeeping(_ id: String, in group: PhotoGroup) -> Bool {
         if group.photos.first?.id == id { return true }
         if settings.protectFavorites, assets[id]?.isFavorite == true { return true }
-        return settings.keepSuggestion == .allGood && group.photos.first { $0.id == id }?.standing == .good
+        let photo = group.photos.first { $0.id == id }
+        if settings.keepFun, photo?.isFun == true { return true }
+        return settings.keepSuggestion == .allGood && photo?.standing == .good
     }
+
+    /// The fun shot's chip and spoken hint show only while it is kept for being fun.
+    func showsFun(_ photo: RankedPhoto) -> Bool { settings.keepFun && photo.isFun }
 
     func isDone(_ group: PhotoGroup) -> Bool { group.photos.allSatisfy { decisions[$0.id] != nil } }
 

@@ -46,7 +46,7 @@ nonisolated struct PreviewSource: PhotoSource {
                     reasons: [Reason(signal: .exposure, kind: .strength)]),
                 RankedPhoto(
                     id: "preview-4", score: 1.2, standing: .weaker,
-                    reasons: [Reason(signal: .exposure, kind: .weakness)]),
+                    reasons: [Reason(signal: .exposure, kind: .weakness)], isFun: true),
                 RankedPhoto(id: "preview-7", score: 1.1, standing: .weaker, reasons: []),
             ]),
         PhotoGroup(

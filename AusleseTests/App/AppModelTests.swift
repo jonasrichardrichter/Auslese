@@ -30,6 +30,16 @@ struct AppModelTests {
         #expect(model.selection == "preview-1")
     }
 
+    @Test func theFunShotIsKeptOnlyWhenWanted() throws {
+        let model = AppModel.preview()
+        let group = try #require(model.groups.first { $0.id == "preview-1" })
+        let fun = RankedPhoto(id: "preview-7", score: 1.1, standing: .weaker, reasons: [], isFun: true)
+        let lively = PhotoGroup(id: group.id, kind: group.kind, date: group.date, photos: Array(group.photos.prefix(2)) + [fun])
+        #expect(model.suggestsKeeping("preview-7", in: lively) && !model.suggestsKeeping("preview-7", in: group))
+        model.settings.keepFun = false
+        #expect(!model.suggestsKeeping("preview-7", in: lively) && !model.showsFun(fun))
+    }
+
     @Test func undoAndRedoADoneGroup() {
         let model = AppModel.preview()
         model.select("preview-0")

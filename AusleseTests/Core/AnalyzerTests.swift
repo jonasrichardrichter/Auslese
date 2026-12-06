@@ -65,6 +65,30 @@ struct AnalyzerTests {
             Analyzer.prominence(CGRect(x: 0.4, y: 0.4, width: 0.2, height: 0.2)) > Analyzer.prominence(CGRect(x: 0, y: 0, width: 0.22, height: 0.22)))
     }
 
+    /// Smiles and open mouths are told by the mouth's shape against the eyes, whichever way the head is turned.
+    @Test func smilesAndOpenMouthsAreToldWhateverTheTilt() throws {
+        let eyes = ([CGPoint(x: -1.1, y: 0), CGPoint(x: -0.9, y: 0)], [CGPoint(x: 0.9, y: 0), CGPoint(x: 1.1, y: 0)])
+        func lips(corners y: CGFloat, half: CGFloat) -> [CGPoint] {
+            [CGPoint(x: -half, y: y), CGPoint(x: half, y: y)]
+                + [-0.4, 0, 0.4].map { CGPoint(x: $0, y: -1.4) } + [-0.4, 0, 0.4].map { CGPoint(x: $0, y: -1.67) }
+        }
+        let closed = [-0.6, 0, 0.6].map { CGPoint(x: $0, y: -1.52) }
+        let open = closed + [CGPoint(x: 0, y: -2.3)]
+        func measure(_ outer: [CGPoint], _ inner: [CGPoint], _ turn: CGAffineTransform = .identity) throws -> (smile: Float, open: Float) {
+            func t(_ points: [CGPoint]) -> [CGPoint] { points.map { $0.applying(turn) } }
+            return try #require(Analyzer.mouth(outer: t(outer), inner: t(inner), leftEye: t(eyes.0), rightEye: t(eyes.1)))
+        }
+        let neutral = try measure(lips(corners: -1.53, half: 0.85), closed)
+        let smiling = try measure(lips(corners: -1.3, half: 1.1), closed)
+        let laughing = try measure(lips(corners: -1.3, half: 1.1), open)
+        #expect(neutral.smile < 0.1 && smiling.smile > 0.6 && neutral.open < 0.05 && laughing.open > 0.3)
+        // Tilted, upside down, or with the origin at the top instead of the bottom.
+        for turn in [CGAffineTransform(rotationAngle: 0.5), CGAffineTransform(rotationAngle: .pi), CGAffineTransform(scaleX: 1, y: -1)] {
+            let turned = try measure(lips(corners: -1.3, half: 1.1), open, turn)
+            #expect(abs(turned.smile - laughing.smile) < 1e-4 && abs(turned.open - laughing.open) < 1e-4)
+        }
+    }
+
     /// Face prints look only at their part of the frame: a softer copy of the same spot stays the same "person",
     /// another spot of the picture doesn't. Measured on wallpapers, as no portraits ship with the system.
     @Test func facePrintsLookAtTheirOwnRegion() async throws {

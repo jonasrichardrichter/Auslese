@@ -4225,6 +4225,64 @@
         }
       }
     },
+    "photo.fun" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fun shot"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witziger Moment"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moment amusant"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Momento divertido"
+          }
+        }
+      }
+    },
+    "photo.fun.help" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Livelier than the best photo: a laugh, a funny face or a big pose. Kept as well."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lebendiger als das beste Foto: ein Lachen, eine Grimasse oder eine große Pose. Bleibt zusätzlich erhalten."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus vivante que la meilleure photo : un rire, une grimace ou une grande pose. Conservée aussi."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más viva que la mejor foto: una risa, una mueca o una gran pose. También se conserva."
+          }
+        }
+      }
+    },
     "photo.icloud.help" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4718,6 +4776,35 @@
         }
       }
     },
+    "reason.fewer_smiles" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fewer smiles"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weniger Lächeln"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moins de sourires"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menos sonrisas"
+          }
+        }
+      }
+    },
     "reason.flatter" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5033,6 +5120,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Más contraste"
+          }
+        }
+      }
+    },
+    "reason.more_smiles" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More smiles"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehr Lächeln"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus de sourires"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más sonrisas"
           }
         }
       }
@@ -6785,6 +6901,64 @@
         }
       }
     },
+    "settings.general.keep_fun" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Also keep a fun shot"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witzigen Moment zusätzlich behalten"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garder aussi un moment amusant"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conservar también un momento divertido"
+          }
+        }
+      }
+    },
+    "settings.general.keep_fun.footer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When a group has a photo with a laugh, a funny face or a big pose, it’s kept next to the best one."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hat eine Gruppe ein Foto mit Lachen, Grimasse oder großer Pose, bleibt es neben dem besten erhalten."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quand un groupe contient une photo avec un rire, une grimace ou une grande pose, elle est conservée avec la meilleure."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si un grupo tiene una foto con una risa, una mueca o una gran pose, se conserva junto a la mejor."
+          }
+        }
+      }
+    },
     "settings.general.preselect" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8114,6 +8288,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nitidez general"
+          }
+        }
+      }
+    },
+    "signal.smile" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Smiles"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lächeln"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sourires"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonrisas"
           }
         }
       }

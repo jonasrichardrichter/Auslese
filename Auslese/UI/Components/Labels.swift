@@ -150,6 +150,7 @@ extension Signal {
         case .othersEyesOpen: .signalOthersEyesOpen
         case .othersFaceQuality: .signalOthersFaceQuality
         case .style: .signalStyle
+        case .smile: .signalSmile
         }
     }
 
@@ -171,6 +172,7 @@ extension Signal {
         case .othersEyesOpen: .reasonOthersEyesOpen
         case .othersFaceQuality: .reasonOthersLookBetter
         case .style: .reasonMatchesYourStyle
+        case .smile: .reasonMoreSmiles
         }
     }
 
@@ -192,6 +194,7 @@ extension Signal {
         case .othersEyesOpen: .reasonOthersEyesLessOpen
         case .othersFaceQuality: .reasonOthersLookWorse
         case .style: .reasonLessYourStyle
+        case .smile: .reasonFewerSmiles
         }
     }
 
@@ -213,6 +216,7 @@ extension Signal {
         case .othersEyesOpen: "eyes"
         case .othersFaceQuality: "person.2"
         case .style: "wand.and.stars"
+        case .smile: "mouth"
         }
     }
 }
@@ -246,16 +250,17 @@ extension RankedPhoto {
 
     /// What VoiceOver reads for a photo: rank, verdict and why,
     /// e.g. "Photo 2 of 4, Good, deleting. Eyes closed and less sharp."
-    /// A reason the user's own choices weigh more is explained once more as learned.
-    func spokenDescription(rank: Int, of count: Int, keep: Bool, learned: Set<Signal> = []) -> String {
+    /// A reason the user's own choices weigh more is explained once more as learned; a fun shot says why it stays.
+    func spokenDescription(rank: Int, of count: Int, keep: Bool, learned: Set<Signal> = [], fun: Bool = false) -> String {
         let why = reasons.isEmpty ? String(localized: fallbackReason) : reasons.map(\.text).formatted(.list(type: .and))
         let standing = String(localized: standingTitle)
         let description =
             keep
             ? String(localized: .accessibilityPhotoKeeping(rank: rank, count: count, standing: standing, reasons: why))
             : String(localized: .accessibilityPhotoDeleting(rank: rank, count: count, standing: standing, reasons: why))
-        guard let signal = reasons.first(where: { learned.contains($0.signal) })?.signal else { return description }
-        return description + " " + learnedExplanation(signal)
+        let funHint = fun ? " " + String(localized: .photoFunHelp) : ""
+        guard let signal = reasons.first(where: { learned.contains($0.signal) })?.signal else { return description + funHint }
+        return description + " " + learnedExplanation(signal) + funHint
     }
 
     /// "Ranked first because “Eyes open” matters more to you".

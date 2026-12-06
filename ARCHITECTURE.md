@@ -86,9 +86,9 @@ A camera-import source later implements the same protocol (scope = a mounted dev
 |---|---|
 | `PhotoAsset` | id, dates, pixel size, burst id, favorite — what the source knows without pixels |
 | `PhotoAnalysis` | L2-normalized Vision feature print, one small print per face (up to four) + `QualitySignals` |
-| `QualitySignals` | sharpness, exposure, aesthetics, lens smudge, contrast, colorfulness, horizon tilt, framing; the main person's face quality, sharpness and eyes, and everyone else's eyes and faces |
+| `QualitySignals` | sharpness, exposure, aesthetics, lens smudge, contrast, colorfulness, horizon tilt, framing; the main person's face quality, sharpness and eyes, and everyone else's eyes and faces; smiles and how lively the liveliest face or pose is |
 | `PhotoGroup` | id, kind (burst / near-duplicate / similar), date, ranked photos |
-| `RankedPhoto` | score, standing (best / good / weaker), human reasons |
+| `RankedPhoto` | score, standing (best / good / weaker), human reasons, whether it is the group's fun shot |
 | `Decision` | keep or delete per photo; `committed` once applied in Photos |
 | `Preferences` | learned signal weights + grouping bias |
 | `Example` | one finished group as training data: features and feature prints per photo, what was kept |
@@ -102,6 +102,8 @@ A camera-import source later implements the same protocol (scope = a mounted dev
    Laplacian sharpness, histogram exposure and RMS contrast via Accelerate and colorfulness on the
    small print copy. The main person is the most prominent face (largest, discounted by distance from
    the middle); everyone else is measured separately, so learning finds out how much they matter.
+   Smiles and open mouths come from the lip landmarks measured against the eye axis (Vision has no smile
+   detector); photos with faces also get a body-pose pass, so raised arms count as lively.
    Framing scores how close the main face, or else the most salient object, sits to a thirds or
    golden-section crossing. Cached in SwiftData keyed by asset id + modification date.
 2. **Group** (`Grouper`) — photos sorted by time; each is compared with neighbors inside a time
@@ -120,6 +122,8 @@ A camera-import source later implements the same protocol (scope = a mounted dev
    preferences. Output is ordinal (Best / Good / Weaker) plus reasons such as
    "Sharper face · Eyes open". No percentages. A `Reason` names a signal and whether it is a
    strength or a weakness; the UI words it (`Labels.swift`), so Core needs no string catalog.
+   The liveliest other photo (a laugh, a face pulled, arms up) is marked as the fun shot when it is
+   clearly livelier than the best and not clearly blurrier; Settings decide whether it stays too.
 4. **Review** — the best photo is pre-selected to keep, others to delete (Settings: also keep every
    "Good" photo; always keep favorites). Keyboard-first.
 5. **Confirm** — one sheet lists everything to remove and the space it frees, then moves the

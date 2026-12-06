@@ -38,6 +38,16 @@ struct GeneralPane: View {
                         Image(systemName: "heart.fill").foregroundStyle(.pink)
                     }
                 }
+
+                Toggle(isOn: $model.settings.keepFun) {
+                    Label {
+                        Text(.settingsGeneralKeepFun)
+                        Text(.settingsGeneralKeepFunFooter)
+                    } icon: {
+                        // As wide as the other icons, so the text lines up.
+                        Image(systemName: "party.popper.fill").foregroundStyle(.orange).frame(width: 16)
+                    }
+                }
             } header: {
                 Label(.settingsGeneralSuggestions, systemImage: "wand.and.stars")
             } footer: {

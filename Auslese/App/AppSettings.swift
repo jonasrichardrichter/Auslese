@@ -38,6 +38,7 @@ struct AppSettings: Equatable {
     var grouping = GroupingMode.balanced
     var keepSuggestion = KeepSuggestion.best
     var protectFavorites = true
+    var keepFun = true
     var removalTarget = RemovalTarget.recentlyDeleted
     var downloadForAnalysis = true
     /// The last scan selection is remembered, so later launches go straight to review.
@@ -55,6 +56,7 @@ struct AppSettings: Equatable {
         grouping = defaults.string(forKey: "grouping").flatMap(GroupingMode.init) ?? grouping
         keepSuggestion = defaults.string(forKey: "keepSuggestion").flatMap(KeepSuggestion.init) ?? keepSuggestion
         protectFavorites = defaults.object(forKey: "protectFavorites") as? Bool ?? protectFavorites
+        keepFun = defaults.object(forKey: "keepFun") as? Bool ?? keepFun
         removalTarget = defaults.string(forKey: "removalTarget").flatMap(RemovalTarget.init) ?? removalTarget
         downloadForAnalysis = defaults.object(forKey: "downloadForAnalysis") as? Bool ?? downloadForAnalysis
         collectionID = defaults.string(forKey: "collectionID")
@@ -69,6 +71,7 @@ struct AppSettings: Equatable {
         defaults.set(grouping.rawValue, forKey: "grouping")
         defaults.set(keepSuggestion.rawValue, forKey: "keepSuggestion")
         defaults.set(protectFavorites, forKey: "protectFavorites")
+        defaults.set(keepFun, forKey: "keepFun")
         defaults.set(removalTarget.rawValue, forKey: "removalTarget")
         defaults.set(downloadForAnalysis, forKey: "downloadForAnalysis")
         defaults.set(collectionID, forKey: "collectionID")

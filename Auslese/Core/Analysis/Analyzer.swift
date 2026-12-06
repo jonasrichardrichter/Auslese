@@ -14,7 +14,7 @@ import Vision
 /// Turns one image into a feature print and quality signals. Runs entirely on device.
 nonisolated enum Analyzer {
     /// Bump when the analysis changes so cached results are recomputed.
-    static let version = 4
+    static let version = 5
     static let maxPixel = 1024
     /// The feature print is computed on a small copy: measured on edited sample images, 128 px keeps
     /// different scenes apart (min distance 0.67) while a blurred copy moves 0.58 instead of 0.85 away.
@@ -34,7 +34,8 @@ nonisolated enum Analyzer {
     static func analyze(_ image: CGImage) async throws -> PhotoAnalysis {
         let small = downscaled(image, to: printPixel) ?? image
         async let print = ImageRequestHandler(small).perform(GenerateImageFeaturePrintRequest())
-        let (landmarks, captures, aesthetics, smudge, horizon, saliency) = try await ImageRequestHandler(image).perform(
+        let handler = ImageRequestHandler(image)
+        let (landmarks, captures, aesthetics, smudge, horizon, saliency) = try await handler.perform(
             DetectFaceLandmarksRequest(),
             DetectFaceCaptureQualityRequest(),
             CalculateImageAestheticsScoresRequest(),
@@ -62,6 +63,20 @@ nonisolated enum Analyzer {
             else { return nil }
             return (left + right) / 2
         }
+        func mouth(_ face: FaceObservation) -> (smile: Float, open: Float)? {
+            guard let l = face.landmarks else { return nil }
+            return Analyzer.mouth(
+                outer: l.outerLips.pointsInImageCoordinates(size), inner: l.innerLips.pointsInImageCoordinates(size),
+                leftEye: l.leftEye.pointsInImageCoordinates(size), rightEye: l.rightEye.pointsInImageCoordinates(size))
+        }
+        let mouths = faces.map(mouth)
+        let smiles = mouths.compactMap { $0?.smile }
+        // Expressive: a mouth wide open (laughing, pulling a face), a head tilted far, arms thrown up.
+        let bodies = faces.isEmpty ? [] : try await handler.perform(DetectHumanBodyPoseRequest())
+        let expressions =
+            zip(faces, mouths).map { face, mouth in
+                max(ramp(mouth?.open ?? 0, 0.25, 0.6), ramp(Float(abs(face.roll.converted(to: .degrees).value)), 20, 40))
+            } + bodies.map(raisedArms)
         let subject =
             main?.boundingBox.cgRect ?? saliency.salientObjects.map(\.boundingBox.cgRect).max { $0.width * $0.height < $1.width * $1.height }
 
@@ -82,7 +97,9 @@ nonisolated enum Analyzer {
                 contrast: gray.contrast(),
                 colorfulness: colorfulness(small),
                 horizonTilt: horizon.map { Float(abs($0.angle.converted(to: .degrees).value)) },
-                framing: subject.map { framing(center($0)) }))
+                framing: subject.map { framing(center($0)) },
+                smile: smiles.isEmpty ? nil : smiles.reduce(0, +) / Float(smiles.count),
+                expression: faces.isEmpty ? nil : expressions.max()))
     }
 
     /// What each face looks like, to tell people apart: a feature print of the face with its hair and collar
@@ -103,6 +120,48 @@ nonisolated enum Analyzer {
     /// The face's box grown to twice its size, so hair and collar are part of the look; kept inside the frame.
     static func portrait(around face: CGRect) -> CGRect {
         face.insetBy(dx: -face.width / 2, dy: -face.height / 2).intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
+    }
+
+    /// The mouth of one face, measured along the eye axis so head tilt doesn't matter. `smile`, 0…1: corners
+    /// lifted toward the eyes and a mouth wide for the face. `open`: lip gap over mouth width, near 0 when closed.
+    /// Geometry only; Vision has no smile detector. shortcut: thresholds from face proportions, not measured on
+    /// labeled portraits; calibrate when a set exists.
+    static func mouth(outer: [CGPoint], inner: [CGPoint], leftEye: [CGPoint], rightEye: [CGPoint]) -> (smile: Float, open: Float)? {
+        guard outer.count >= 4, !leftEye.isEmpty, !rightEye.isEmpty else { return nil }
+        let (l, r, center) = (centroid(leftEye), centroid(rightEye), centroid(outer))
+        let eyes = hypot(r.x - l.x, r.y - l.y)
+        guard eyes > 0 else { return nil }
+        let u = CGPoint(x: (r.x - l.x) / eyes, y: (r.y - l.y) / eyes)
+        func along(_ axis: CGPoint, _ p: CGPoint) -> CGFloat { (p.x - center.x) * axis.x + (p.y - center.y) * axis.y }
+        let side = CGPoint(x: -u.y, y: u.x)
+        let v = along(side, CGPoint(x: (l.x + r.x) / 2, y: (l.y + r.y) / 2)) >= 0 ? side : CGPoint(x: u.y, y: -u.x)  // toward the eyes
+        func across(_ p: CGPoint) -> CGFloat { along(u, p) }
+        func up(_ p: CGPoint) -> CGFloat { along(v, p) }
+        let (left, right) = (outer.min { across($0) < across($1) }!, outer.max { across($0) < across($1) }!)
+        let width = across(right) - across(left)
+        guard width > 0 else { return nil }
+        let lift = (up(left) + up(right)) / 2 / width
+        let gap = inner.isEmpty ? 0 : (inner.map(up).max()! - inner.map(up).min()!) / width
+        let smile = 0.5 * lift / 0.15 + 0.5 * (width / eyes - 0.85) / 0.25
+        return (ramp(Float(smile), 0, 1), Float(gap))
+    }
+
+    /// 1 when both wrists are above the nose (cheering, jumping), 0.6 for one (waving), else 0.
+    static func raisedArms(_ body: HumanBodyPoseObservation) -> Float {
+        guard let nose = body.joint(for: .nose), nose.confidence > 0.3 else { return 0 }
+        let raised = [HumanBodyPoseObservation.JointName.leftWrist, .rightWrist].filter { name in
+            body.joint(for: name).map { $0.confidence > 0.3 && $0.location.y > nose.location.y } ?? false  // origin lower left
+        }
+        return [0, 0.6, 1][raised.count]
+    }
+
+    /// 0 at `low`, 1 at `high`, straight in between.
+    static func ramp(_ value: Float, _ low: Float, _ high: Float) -> Float {
+        min(1, max(0, (value - low) / (high - low)))
+    }
+
+    private static func centroid(_ points: [CGPoint]) -> CGPoint {
+        CGPoint(x: points.map(\.x).reduce(0, +) / CGFloat(points.count), y: points.map(\.y).reduce(0, +) / CGFloat(points.count))
     }
 
     /// The largest face, discounted by how far it is from the middle (unit coordinates).

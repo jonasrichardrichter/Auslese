@@ -122,6 +122,8 @@ struct CaptionChip: View {
     /// Tooltip and VoiceOver hint, when there is more to say than the text.
     var help: String?
     var standing: Standing?
+    /// Glass tint for a chip that stands out like the standing does.
+    var tint: Color?
     var solid = false
     /// Icon only; the text stays in the tooltip.
     var compact = false
@@ -134,17 +136,17 @@ struct CaptionChip: View {
                 Label(text, systemImage: symbol)
             }
         }
-        .font(.caption.weight(standing == nil ? .medium : .bold))
+        .font(.caption.weight(standing == nil && tint == nil ? .medium : .bold))
         .lineLimit(1)
         .fixedSize()
         .padding(.horizontal, compact ? 7 : 10)
         .padding(.vertical, 5)
         .help(help ?? text)
         .accessibilityHint(help ?? "")
-        if let standing {
+        if let color = standing?.color ?? tint {
             label
                 .foregroundStyle(standing == .best ? Color.black : .white)
-                .glassEffect(.regular.tint(standing.color), in: .capsule)
+                .glassEffect(.regular.tint(color), in: .capsule)
         } else if solid {
             // Opaque: a translucent fill would let the popover's glass show through.
             label
@@ -213,6 +215,8 @@ struct VerdictBadge: View {
 struct Explanation: View {
     let photo: RankedPhoto
     var learned: Set<Signal> = []
+    /// Kept as the fun shot (`AppModel.showsFun`).
+    var fun = false
 
     var body: some View {
         GlassEffectContainer(spacing: 6) {
@@ -230,6 +234,11 @@ struct Explanation: View {
     private func chips(reasons count: Int, compact: Bool = false) -> some View {
         HStack(spacing: 6) {
             standing(compact: compact)
+            if fun {
+                CaptionChip(
+                    text: String(localized: .photoFun), symbol: "party.popper.fill", help: String(localized: .photoFunHelp), tint: .pink,
+                    compact: compact)
+            }
             ForEach(reasons.prefix(count), id: \.text) { CaptionChip(text: $0.text, symbol: $0.symbol, help: $0.help) }
             if count < reasons.count { MoreChip(hidden: Array(reasons.dropFirst(count))) }
         }
@@ -347,7 +356,7 @@ struct PhotoCard: View {
         .overlay(alignment: .topTrailing) { AvailabilityBadge(id: photo.id).padding(10) }
         .overlay(alignment: .bottom) {
             HStack {
-                Explanation(photo: photo, learned: model.preferences.learned)
+                Explanation(photo: photo, learned: model.preferences.learned, fun: model.showsFun(photo))
                 VerdictBadge(keep: keep) { model.setKeep(!keep, photo: photo.id) }
             }
             .padding(10)
@@ -363,7 +372,10 @@ struct PhotoCard: View {
         .animation(.snappy(duration: 0.2), value: keep)
         // One element for VoiceOver; the badges and chips are spoken in the label, clicks become actions.
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(photo.spokenDescription(rank: rank, of: group.photos.count, keep: keep, learned: model.preferences.learned))
+        .accessibilityLabel(
+            photo.spokenDescription(
+                rank: rank, of: group.photos.count, keep: keep, learned: model.preferences.learned, fun: model.showsFun(photo))
+        )
         .accessibilityAddTraits(focused ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { model.focusedPhoto = photo.id }
         .accessibilityAction(named: keep ? .actionDelete : .actionKeep) { model.setKeep(!keep, photo: photo.id) }
@@ -383,7 +395,7 @@ struct PhotoCard: View {
     }
 }
 
-#Preview("Captions", traits: .fixedLayout(width: 420, height: 190)) {
+#Preview("Captions", traits: .fixedLayout(width: 420, height: 230)) {
     VStack(alignment: .leading, spacing: 14) {
         Explanation(
             photo: RankedPhoto(
@@ -402,6 +414,8 @@ struct PhotoCard: View {
                     Reason(signal: .sharpness, kind: .weakness),
                 ]),
             learned: [.eyesOpen])  // the user's choices made open eyes matter more
+        Explanation(
+            photo: RankedPhoto(id: "e", score: 1.5, standing: .weaker, reasons: [Reason(signal: .smile, kind: .weakness)]), fun: true)
         Explanation(
             photo: RankedPhoto(
                 id: "d", score: 3, standing: .best,

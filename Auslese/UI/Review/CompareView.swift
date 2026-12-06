@@ -48,7 +48,8 @@ struct CompareView: View {
                         .help(photo.standingTitle)
                         .accessibilityElement()
                         .accessibilityLabel(
-                            photo.spokenDescription(rank: index + 1, of: group.photos.count, keep: keep, learned: model.preferences.learned)
+                            photo.spokenDescription(
+                                rank: index + 1, of: group.photos.count, keep: keep, learned: model.preferences.learned, fun: model.showsFun(photo))
                         )
                         .accessibilityAddTraits(model.focusedPhoto == photo.id ? [.isButton, .isSelected] : .isButton)
                         .accessibilityAction { model.focusedPhoto = photo.id }

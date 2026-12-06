@@ -56,6 +56,8 @@ nonisolated struct QualitySignals: Sendable, Codable {
     var colorfulness: Float  // Hasler–Süsstrunk colorfulness, 0 for gray
     var horizonTilt: Float?  // degrees off level, when Vision finds a horizon
     var framing: Float?  // 0…1, how close the subject sits to a thirds or golden-section crossing
+    var smile: Float?  // 0…1, mean over all faces (`Analyzer.mouth`)
+    var expression: Float?  // 0…1, the liveliest face or body: mouth wide open, head tilted far, arms up
     var style: Float?  // 0…1 from `StyleModel`, filled in at ranking time, never cached
 }
 
@@ -74,6 +76,8 @@ nonisolated struct RankedPhoto: Sendable, Identifiable {
     let standing: Standing
     /// Best photo: strengths over the runner-up. Others: weaknesses against the best.
     let reasons: [Reason]
+    /// Not the best, but clearly livelier: worth keeping next to it (`Ranker.funPick`).
+    var isFun = false
 }
 
 /// Why a photo ranks where it does; `Labels.swift` words it.
