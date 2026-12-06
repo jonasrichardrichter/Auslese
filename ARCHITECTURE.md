@@ -6,7 +6,7 @@ On-device photo culling for Apple Photos (local + iCloud). macOS 27+. Nothing le
 
 ```
 Auslese/
-  App/             AusleseApp, AppModel (state + flow), menu commands
+  App/             AusleseApp, AppModel (state + flow), AppSettings (UserDefaults), menu commands
   Core/            platform-agnostic: Foundation, CoreGraphics, Vision, Accelerate, SwiftData, OSLog
     Model/         value types and the PhotoSource protocol
     Analysis/      Analyzer (Vision + Accelerate), Pipeline (bounded concurrency)
@@ -38,16 +38,22 @@ Core never imports a source; the app hands it `any PhotoSource`.
 
 ```swift
 protocol PhotoSource: Sendable {
+    func access() -> PhotoAccess                           // the source's own permission
+    func requestAccess() async -> PhotoAccess
     func collections() async -> [PhotoCollection]          // albums, smart albums
     func assets(in: ScanScope) async -> [PhotoAsset]       // metadata only, no pixels
     func image(for: id, maxPixel:, allowNetwork:, progress:) async -> ImageLoad
     func fileSizes(for: [id]) async -> [id: Int64]
+    func existing(_ ids: [String]) async -> Set<String>    // so caches can forget the rest
     func remove(_ ids: [String]) async throws              // recoverable removal
     func collect(_ ids: [String], inAlbum: String) async throws  // or: into a review album
     func changes() -> AsyncStream<Void>                    // library changed
 }
-enum ImageLoad { case image(CGImage), inCloud, failed }
+enum ImageLoad { case image(CGImage), inCloud, failed, cancelled }
 ```
+
+`remove` and `collect` throw `CancellationError` when the user declines the source's own
+confirmation, so the app never needs to know which framework sits behind a source.
 
 `allowNetwork: false` never downloads; it reports `.inCloud` instead. That single switch is how
 mixed libraries are handled:
@@ -59,7 +65,9 @@ mixed libraries are handled:
 Scanning is continuous: the configuration (album, time range, grouping) is set in the last
 onboarding step and later in Settings → Scanning, and is remembered; every
 launch updates from the cache, and library changes trigger an incremental update that analyzes
-new or edited photos and drops removed ones without disturbing the review.
+new or edited photos and drops removed ones without disturbing the review. Photos that were
+skipped (iCloud-only with downloads off) or failed wait for an edit, a new scan or the download
+switch, not for every library change.
 
 `Availability` (`local`, `iCloud`, `downloading(p)`, `failed`) is tracked per photo in the app
 and shown as a quiet badge only when it is not local.
@@ -107,7 +115,8 @@ A camera-import source later implements the same protocol (scope = a mounted dev
    Union-find gives groups of any size.
 3. **Rank** (`Ranker`) — signals are normalized *within the group*, weighted by learned
    preferences. Output is ordinal (Best / Good / Weaker) plus reasons such as
-   "Sharper face · Eyes open". No percentages.
+   "Sharper face · Eyes open". No percentages. A `Reason` names a signal and whether it is a
+   strength or a weakness; the UI words it (`Labels.swift`), so Core needs no string catalog.
 4. **Review** — the best photo is pre-selected to keep, others to delete (Settings: also keep every
    "Good" photo; always keep favorites). Keyboard-first.
 5. **Confirm** — one sheet lists everything to remove and the space it frees, then moves the
@@ -149,7 +158,9 @@ without a decision.
 
 All paths are inside the app's sandbox container. There are no accounts, keys or secrets, so nothing
 goes to the Keychain. `Store` is a `@ModelActor`, so SwiftData work stays off the main actor and the
-rest of the app only sees value types. A changed `Analyzer.version` drops the whole cache at launch;
+rest of the app only sees value types. The models are versioned (`SchemaV1`, `StoreMigrations`):
+a change SwiftData can't migrate by itself adds a schema version and a migration stage. A changed
+`Analyzer.version` drops the whole cache at launch;
 a changed modification date re-analyzes one photo. Once per launch, cached analyses of photos that
 left the library (deleted, or outside a limited Photos selection) are pruned.
 
