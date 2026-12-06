@@ -34,6 +34,8 @@ nonisolated enum Availability: Sendable, Equatable {
 /// On-device measurements for one version of a photo.
 nonisolated struct PhotoAnalysis: Sendable {
     var featurePrint: [Float]  // L2-normalized scene embedding
+    /// How the most prominent faces look (`Analyzer.facePrints`), most prominent first: tells who is in the shot.
+    var facePrints: [[Float]] = []
     var signals: QualitySignals
 }
 

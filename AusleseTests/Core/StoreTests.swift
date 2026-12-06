@@ -18,7 +18,8 @@ struct StoreTests {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = try Store(directory: directory)
-        let analysis = PhotoAnalysis(featurePrint: featurePrint(2), signals: signals(faceSharpness: 3, eyes: 0.2, faces: 1))
+        let analysis = PhotoAnalysis(
+            featurePrint: featurePrint(2), facePrints: [featurePrint(5), featurePrint(6)], signals: signals(faceSharpness: 3, eyes: 0.2, faces: 2))
         await store.save(analysis, id: "x", version: 42)
         await store.setDecisions(["x": Decision(keep: false, committed: false), "y": Decision(keep: true, committed: true)])
         await store.setDecisions(["y": nil])
@@ -30,6 +31,7 @@ struct StoreTests {
         let cached = await reopened.analyses()["x"]
         #expect(cached?.version == 42)
         #expect(cached?.analysis.featurePrint == featurePrint(2))
+        #expect(cached?.analysis.facePrints == [featurePrint(5), featurePrint(6)])
         #expect(cached?.analysis.signals.eyesOpen == 0.2)
         #expect(await reopened.decisions() == ["x": Decision(keep: false, committed: false)])
         #expect(await reopened.preferences() == preferences)

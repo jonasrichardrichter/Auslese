@@ -16,6 +16,8 @@ nonisolated enum Grouper {
         let asset: PhotoAsset
         let print: [Float]
         let faces: Int
+        /// `PhotoAnalysis.facePrints`: how the most prominent faces look.
+        var people: [[Float]] = []
         var date: Date { asset.creationDate ?? .distantPast }
     }
 
@@ -35,8 +37,14 @@ nonisolated enum Grouper {
         }
     }
 
-    /// Same number of people in both shots: allow more change (new pose, same moment).
+    /// Same people in both shots: allow more change (new pose, same moment).
     static let samePeopleAllowance: Float = 0.08
+    /// Face prints closer than this show the same person. A face print covers hair and collar, which stay
+    /// the same between shots seconds apart and differ between people standing in the same spot.
+    /// Between what `Analyzer.facePrintPixel` measured: edited copies of a spot ≤ 0.31, other spots ≥ 0.45.
+    /// shortcut: measured on wallpaper spots, as no portraits ship with the system; a new pose moves a face
+    /// further than an edit does. Measure on labeled portraits and retune.
+    static let samePerson: Float = 0.4
     /// Shots seconds apart are the same moment: a shaky or blurred frame should still join its siblings.
     static let sameMomentAllowance: Float = 0.15
     static let sameMoment: TimeInterval = 2
@@ -72,8 +80,12 @@ nonisolated enum Grouper {
                 let b = items[j]
                 let gap = a.date.timeIntervalSince(b.date)
                 guard gap <= window else { break }
+                // Shots of people group by who is in them: A alone, B alone and A with B are three groups,
+                // however quickly they were taken in the same spot.
+                let people = a.faces > 0 || b.faces > 0
+                if people, !samePeople(a, b) { continue }
                 var limit = threshold + bias
-                if a.faces > 0, a.faces == b.faces { limit += samePeopleAllowance }
+                if people { limit += samePeopleAllowance }
                 if gap <= sameMoment { limit += sameMomentAllowance }
                 if distance(a.print, b.print) < limit { union(i, j) }
             }
@@ -90,6 +102,21 @@ nonisolated enum Grouper {
         return members.values.filter { $0.count > 1 }.map { group in
             Cluster(ids: group.map { items[$0].asset.id }, kind: kind(of: group.map { items[$0] }))
         }
+    }
+
+    /// As many faces in both, and each face of one with a look-alike of its own in the other, most prominent
+    /// first. Without face prints only the count can tell.
+    static func samePeople(_ a: Item, _ b: Item) -> Bool {
+        guard a.faces == b.faces else { return false }
+        guard !a.people.isEmpty, !b.people.isEmpty else { return true }
+        var unmatched = b.people
+        for face in a.people {
+            guard let nearest = unmatched.indices.min(by: { distance(face, unmatched[$0]) < distance(face, unmatched[$1]) }),
+                distance(face, unmatched[nearest]) < samePerson
+            else { return false }
+            unmatched.remove(at: nearest)
+        }
+        return true
     }
 
     static func kind(of items: [Item]) -> GroupKind {
@@ -192,7 +219,7 @@ nonisolated extension Grouper {
         settled: Set<String>, memo: Memo, style: StyleModel?
     ) async -> (groups: [PhotoGroup], memo: Memo) {
         let items = analyses.compactMap { id, analysis in
-            assets[id].map { Item(asset: $0, print: analysis.featurePrint, faces: analysis.signals.faceCount) }
+            assets[id].map { Item(asset: $0, print: analysis.featurePrint, faces: analysis.signals.faceCount, people: analysis.facePrints) }
         }
         var memo = memo
         Log.signposter.withIntervalSignpost("Copies", "\(items.count - memo.copies.checked.count) new photos") {

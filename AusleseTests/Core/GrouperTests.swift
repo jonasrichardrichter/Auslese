@@ -76,4 +76,19 @@ struct GrouperTests {
         let c = Grouper.Item(asset: asset("c", at: 30), print: featurePrint(0, tilt: 0.38), faces: 1)
         #expect(Grouper.cluster([a, c], mode: .strict).isEmpty)
     }
+
+    @Test func peopleGroupByWhoIsInThem() {
+        // One spot, a second apart, as at a party: who is in the shot decides, not the place.
+        let (anna, ben) = (featurePrint(4), featurePrint(6))
+        let shots = [
+            Grouper.Item(asset: asset("anna", at: 0), print: featurePrint(0), faces: 1, people: [anna]),
+            Grouper.Item(asset: asset("ben", at: 1), print: featurePrint(0, tilt: 0.05), faces: 1, people: [ben]),
+            Grouper.Item(asset: asset("both", at: 2), print: featurePrint(0, tilt: 0.1), faces: 2, people: [ben, anna]),
+            Grouper.Item(asset: asset("anna again", at: 3), print: featurePrint(0, tilt: 0.05), faces: 1, people: [featurePrint(4, tilt: 0.3)]),
+            Grouper.Item(asset: asset("both again", at: 4), print: featurePrint(0), faces: 2, people: [anna, featurePrint(6, tilt: 0.2)]),
+            Grouper.Item(asset: asset("nobody", at: 5), print: featurePrint(0), faces: 0),
+        ]
+        let groups = Set(Grouper.cluster(shots, mode: .aggressive).map { Set($0.ids) })
+        #expect(groups == [["anna", "anna again"], ["both", "both again"]])
+    }
 }

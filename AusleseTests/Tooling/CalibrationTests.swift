@@ -31,7 +31,7 @@ struct CalibrationTests {
         var items: [Grouper.Item] = []
         for await event in Pipeline.run(source.assets, source: source, store: store, allowNetwork: true) {
             if case .analyzed(let id, let analysis) = event, let asset = assets[id] {
-                items.append(Grouper.Item(asset: asset, print: analysis.featurePrint, faces: analysis.signals.faceCount))
+                items.append(Grouper.Item(asset: asset, print: analysis.featurePrint, faces: analysis.signals.faceCount, people: analysis.facePrints))
             }
         }
         print("Calibration: \(items.count) of \(assets.count) mock photos analyzed, \(Set(label.values).count) moments")

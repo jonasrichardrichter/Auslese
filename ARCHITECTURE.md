@@ -85,7 +85,7 @@ A camera-import source later implements the same protocol (scope = a mounted dev
 | Type | Meaning |
 |---|---|
 | `PhotoAsset` | id, dates, pixel size, burst id, favorite — what the source knows without pixels |
-| `PhotoAnalysis` | L2-normalized Vision feature print + `QualitySignals` |
+| `PhotoAnalysis` | L2-normalized Vision feature print, one small print per face (up to four) + `QualitySignals` |
 | `QualitySignals` | sharpness, exposure, aesthetics, lens smudge, contrast, colorfulness, horizon tilt, framing; the main person's face quality, sharpness and eyes, and everyone else's eyes and faces |
 | `PhotoGroup` | id, kind (burst / near-duplicate / similar), date, ranked photos |
 | `RankedPhoto` | score, standing (best / good / weaker), human reasons |
@@ -106,9 +106,12 @@ A camera-import source later implements the same protocol (scope = a mounted dev
    golden-section crossing. Cached in SwiftData keyed by asset id + modification date.
 2. **Group** (`Grouper`) — photos sorted by time; each is compared with neighbors inside a time
    window. Linked when feature-print distance is below the mode threshold (strict / balanced /
-   aggressive), relaxed for shots with the same number of faces (same people, new pose)
-   and for shots seconds apart (a shaky frame still joins its siblings). The print is computed
+   aggressive), relaxed for shots with the same people (new pose) and for shots seconds apart
+   (a shaky frame still joins its siblings). The print is computed
    on a 128 px copy, which measured far more tolerant of blur without merging different scenes.
+   Shots with people link only to shots with the same people: the same face count, and every face
+   print (a 32 px crop around the face) close to one of the other shot's, so a party in one spot
+   splits by who is in the picture. Vision has no face identity; the crop stands in for it.
    Burst ids always link. Photos closer than the near-duplicate distance (0.25) link however far
    apart in time, so re-imported, exported or messaged copies meet their original: every photo not
    searched before is compared with all as tiled matrix products (`Grouper.Copies`, kept per launch).

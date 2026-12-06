@@ -59,17 +59,32 @@ actor Store {
             ?? [FetchDescriptor()]
         for row in descriptors.flatMap(fetch) {
             guard let signals = try? decoder.decode(QualitySignals.self, from: row.signals) else { continue }
-            let print = row.featurePrint.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
-            result[row.photoID] = (row.version, PhotoAnalysis(featurePrint: print, signals: signals))
+            let (print, faces) = Self.unpackPrints(row.featurePrint)
+            result[row.photoID] = (row.version, PhotoAnalysis(featurePrint: print, facePrints: faces, signals: signals))
         }
         return result
     }
 
     func save(_ analysis: PhotoAnalysis, id: String, version: Double) {
         guard let signals = try? JSONEncoder().encode(analysis.signals) else { return }
-        let print = analysis.featurePrint.withUnsafeBytes { Data($0) }
-        modelContext.insert(CachedAnalysis(photoID: id, version: version, featurePrint: print, signals: signals))  // upsert by photoID
+        let prints = Self.packPrints(analysis)
+        modelContext.insert(CachedAnalysis(photoID: id, version: version, featurePrint: prints, signals: signals))  // upsert by photoID
         persist()
+    }
+
+    /// The scene print and the face prints in one blob of raw `Float`s: their shared length first, then the
+    /// scene print, then one print per face. A face print of another length is left out.
+    static func packPrints(_ analysis: PhotoAnalysis) -> Data {
+        let faces = analysis.facePrints.filter { $0.count == analysis.featurePrint.count }
+        let floats = [Float(analysis.featurePrint.count)] + analysis.featurePrint + faces.joined()
+        return floats.withUnsafeBytes { Data($0) }
+    }
+
+    static func unpackPrints(_ data: Data) -> (scene: [Float], faces: [[Float]]) {
+        let floats = data.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
+        guard let first = floats.first, first.isFinite, first >= 1, (floats.count - 1) % Int(first) == 0 else { return ([], []) }
+        let prints = stride(from: 1, to: floats.count, by: Int(first)).map { Array(floats[$0..<$0 + Int(first)]) }
+        return (prints.first ?? [], Array(prints.dropFirst()))
     }
 
     /// Photo identifiers with a cached analysis.
@@ -213,7 +228,7 @@ nonisolated final class CachedAnalysis {
     /// The photo's modification date, so edits invalidate the analysis.
     var version: Double
     var analyzerVersion: Int
-    /// L2-normalized `[Float]`, stored as raw bytes.
+    /// Scene and face prints (`Store.packPrints`), stored as raw bytes.
     var featurePrint: Data
     /// JSON-encoded `QualitySignals`; a format change just means re-analyzing.
     var signals: Data

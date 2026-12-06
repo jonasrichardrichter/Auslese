@@ -33,7 +33,7 @@ struct AnalyzerTests {
         #expect(Grouper.distance(original.featurePrint, cropped.featurePrint) < balanced)
         #expect(Grouper.distance(original.featurePrint, other.featurePrint) > Grouper.parameters(.aggressive).threshold)
         #expect(blurred.signals.sharpness < original.signals.sharpness - 0.5)
-        #expect(original.signals.faceCount == 0 && original.signals.eyesOpen == nil)
+        #expect(original.signals.faceCount == 0 && original.signals.eyesOpen == nil && original.facePrints.isEmpty)
     }
 
     @Test func contrastColorAndHorizonFollowEdits() async throws {
@@ -63,5 +63,24 @@ struct AnalyzerTests {
         // The bigger, more central face is the main person.
         #expect(
             Analyzer.prominence(CGRect(x: 0.4, y: 0.4, width: 0.2, height: 0.2)) > Analyzer.prominence(CGRect(x: 0, y: 0, width: 0.22, height: 0.22)))
+    }
+
+    /// Face prints look only at their part of the frame: a softer copy of the same spot stays the same "person",
+    /// another spot of the picture doesn't. Measured on wallpapers, as no portraits ship with the system.
+    @Test func facePrintsLookAtTheirOwnRegion() async throws {
+        let regions = [CGRect(x: 0.15, y: 0.15, width: 0.12, height: 0.16), CGRect(x: 0.7, y: 0.6, width: 0.12, height: 0.16)]
+        let names = try FileManager.default.contentsOfDirectory(atPath: wallpapers).filter { $0.hasSuffix(".heic") }.sorted().prefix(8)
+        var (same, other) = ([Float](), [Float]())
+        for name in names {
+            let prints = try await Analyzer.facePrints(regions, in: load(name))
+            let softer = try await Analyzer.facePrints(regions, in: load(name) { $0.applyingGaussianBlur(sigma: 1.5).cropped(to: $0.extent) })
+            let brighter = try await Analyzer.facePrints(
+                regions, in: load(name) { $0.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: 0.4]) })
+            same += [Grouper.distance(prints[0], softer[0]), Grouper.distance(prints[0], brighter[0])]
+            other.append(Grouper.distance(prints[0], prints[1]))
+        }
+        #expect(same.max()! < Grouper.samePerson && other.min()! > Grouper.samePerson)
+        let grown = Analyzer.portrait(around: CGRect(x: 0.9, y: 0.9, width: 0.2, height: 0.2))
+        #expect(abs(grown.minX - 0.8) < 1e-9 && abs(grown.maxX - 1) < 1e-9 && abs(grown.width - 0.2) < 1e-9)
     }
 }

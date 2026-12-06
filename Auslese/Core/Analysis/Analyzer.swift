@@ -14,13 +14,19 @@ import Vision
 /// Turns one image into a feature print and quality signals. Runs entirely on device.
 nonisolated enum Analyzer {
     /// Bump when the analysis changes so cached results are recomputed.
-    static let version = 3
+    static let version = 4
     static let maxPixel = 1024
     /// The feature print is computed on a small copy: measured on edited sample images, 128 px keeps
     /// different scenes apart (min distance 0.67) while a blurred copy moves 0.58 instead of 0.85 away.
     static let printPixel = 128
     /// Faces narrower than this share of the frame are background people and ignored.
     static let minFaceWidth: CGFloat = 0.05
+    /// Who is in a photo is told by the most prominent faces; more add cost, not information.
+    static let maxFacePrints = 4
+    /// Face prints are computed on a tiny copy of the portrait, for the same reason as `printPixel`. Measured
+    /// on wallpaper spots: at 32 px a softer or brighter copy moves ≤ 0.31, another spot is ≥ 0.45 away;
+    /// from 48 px on, a blurred copy can move farther than another spot is away.
+    static let facePrintPixel = 32
 
     struct UnsupportedImage: Error {}
 
@@ -61,6 +67,7 @@ nonisolated enum Analyzer {
 
         return PhotoAnalysis(
             featurePrint: normalized(try await print),
+            facePrints: try await facePrints(faces.prefix(maxFacePrints).map(\.boundingBox.cgRect), in: image),
             signals: QualitySignals(
                 sharpness: gray.sharpness(),
                 exposure: gray.exposure(),
@@ -76,6 +83,26 @@ nonisolated enum Analyzer {
                 colorfulness: colorfulness(small),
                 horizonTilt: horizon.map { Float(abs($0.angle.converted(to: .degrees).value)) },
                 framing: subject.map { framing(center($0)) }))
+    }
+
+    /// What each face looks like, to tell people apart: a feature print of the face with its hair and collar
+    /// (`portrait`). Not recognition: it only says whether two faces look alike, which shots seconds apart
+    /// need. `faces` in unit coordinates; L2-normalized like the scene print.
+    static func facePrints(_ faces: [CGRect], in image: CGImage) async throws -> [[Float]] {
+        var prints: [[Float]] = []
+        for face in faces {
+            let unit = portrait(around: face)  // Vision's origin is the lower left, CGImage's the upper left
+            let (width, height) = (CGFloat(image.width), CGFloat(image.height))
+            let rect = CGRect(x: unit.minX * width, y: (1 - unit.maxY) * height, width: unit.width * width, height: unit.height * height)
+            guard let crop = image.cropping(to: rect.integral), let small = downscaled(crop, to: facePrintPixel) else { continue }
+            prints.append(normalized(try await ImageRequestHandler(small).perform(GenerateImageFeaturePrintRequest())))
+        }
+        return prints
+    }
+
+    /// The face's box grown to twice its size, so hair and collar are part of the look; kept inside the frame.
+    static func portrait(around face: CGRect) -> CGRect {
+        face.insetBy(dx: -face.width / 2, dy: -face.height / 2).intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
     }
 
     /// The largest face, discounted by how far it is from the middle (unit coordinates).
