@@ -104,8 +104,8 @@ nonisolated struct PreviewSource: PhotoSource {
                 bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
         else { return nil }
         let (w, h) = (CGFloat(width), CGFloat(height))
-        let top = color(hue: hue, saturation: 0.45, brightness: 1)
-        let bottom = color(hue: (hue + 0.06).truncatingRemainder(dividingBy: 1), saturation: 0.75, brightness: 0.8)
+        let top = MockSource.color(hue, 0.45, 1)
+        let bottom = MockSource.color(hue + 0.06, 0.75, 0.8)
         if let gradient = CGGradient(colorsSpace: space, colors: [bottom, top] as CFArray, locations: [0, 1]) {
             context.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: 0, y: h), options: [])
         }
@@ -118,14 +118,5 @@ nonisolated struct PreviewSource: PhotoSource {
         ])
         context.fillPath()
         return context.makeImage()
-    }
-
-    /// HSB to sRGB; CoreGraphics has no HSB initializer.
-    private static func color(hue: Double, saturation: Double, brightness: Double) -> CGColor {
-        let sector = hue * 6 - (hue * 6).rounded(.down)
-        let (v, p) = (brightness, brightness * (1 - saturation))
-        let (q, t) = (brightness * (1 - sector * saturation), brightness * (1 - (1 - sector) * saturation))
-        let (r, g, b) = [(v, t, p), (q, v, p), (p, v, t), (p, q, v), (t, p, v), (v, p, q)][Int(hue * 6) % 6]
-        return CGColor(srgbRed: r, green: g, blue: b, alpha: 1)
     }
 }

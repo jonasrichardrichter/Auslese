@@ -217,7 +217,8 @@ nonisolated final class MockSource: PhotoSource {
         return large.makeImage()
     }
 
-    private static func color(_ hue: Double, _ saturation: Double, _ brightness: Double, alpha: Double = 1) -> CGColor {
+    /// HSB to sRGB (CoreGraphics has none); any hue wraps around. Previews draw with it too.
+    static func color(_ hue: Double, _ saturation: Double, _ brightness: Double, alpha: Double = 1) -> CGColor {
         let hue = hue - hue.rounded(.down)
         let sector = hue * 6 - (hue * 6).rounded(.down)
         let (v, p) = (brightness, brightness * (1 - saturation))
