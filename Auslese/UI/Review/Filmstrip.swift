@@ -33,7 +33,7 @@ struct Filmstrip: View {
                         .accessibilityElement()
                         .accessibilityLabel(
                             photo.spokenDescription(
-                                rank: index + 1, of: group.photos.count, keep: keep, learned: model.preferences.learned, fun: model.showsFun(photo))
+                                rank: index + 1, of: group.photos.count, keep: keep, learned: model.learned(in: group), fun: model.showsFun(photo))
                         )
                         .accessibilityAddTraits(model.focusedPhoto == photo.id ? [.isButton, .isSelected] : .isButton)
                         .accessibilityAction { model.focusedPhoto = photo.id }

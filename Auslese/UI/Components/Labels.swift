@@ -210,14 +210,17 @@ extension Signal {
         }
     }
 
+    /// One symbol per signal, used by nothing else: the chip shows what a reason is about, its color which way.
+    /// Checkmark, trash, star, sparkles and the viewfinder keep their own meanings (keep, delete, best,
+    /// learning, screenshots).
     var symbol: String {
         switch self {
-        case .sharpness: "camera.aperture"
-        case .faceSharpness: "person.crop.square"
-        case .faceQuality: "face.smiling"
+        case .sharpness: "dot.viewfinder"
+        case .faceSharpness: "person.fill.viewfinder"
+        case .faceQuality: "person.crop.square"
         case .eyesOpen: "eye"
         case .exposure: "sun.max"
-        case .aesthetics: "camera.viewfinder"
+        case .aesthetics: "photo.artframe"
         case .lensClean: "drop"
         case .resolution: "arrow.up.left.and.arrow.down.right"
         case .favorite: "heart.fill"
@@ -228,9 +231,16 @@ extension Signal {
         case .othersEyesOpen: "eyes"
         case .othersFaceQuality: "person.2"
         case .style: "wand.and.stars"
-        case .smile: "mouth"
+        case .smile: "face.smiling"
         }
     }
+}
+
+extension Reason {
+    var symbol: String { kind == .eyesClosed ? "eye.slash" : signal.symbol }
+
+    /// Which way it counts, in the colors of Good and Weaker.
+    var color: Color { kind == .strength ? Standing.good.color : Standing.weaker.color }
 }
 
 extension Standing {
@@ -275,8 +285,10 @@ extension RankedPhoto {
         return description + " " + learnedExplanation(signal) + funHint
     }
 
-    /// "Ranked first because “Eyes open” matters more to you".
+    /// "Ranked first because “Open eyes” matters more to you", or for the personal style "… because it looks like the
+    /// photos you keep".
     func learnedExplanation(_ signal: Signal) -> String {
+        if signal == .style { return String(localized: standing == .best ? .reasonLearnedStyleFirst : .reasonLearnedStyleLower) }
         let title = String(localized: signal.title)
         return String(localized: standing == .best ? .reasonLearnedFirst(signal: title) : .reasonLearnedLower(signal: title))
     }

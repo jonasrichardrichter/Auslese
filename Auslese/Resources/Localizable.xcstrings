@@ -4869,25 +4869,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Better composition"
+            "value" : "More appealing"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bessere Komposition"
+            "value" : "Ansprechender"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Meilleure composition"
+            "value" : "Plus attrayante"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mejor composición"
+            "value" : "Más atractiva"
           }
         }
       }
@@ -4927,25 +4927,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Better face capture"
+            "value" : "Face shown better"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gesicht besser erfasst"
+            "value" : "Gesicht besser zu sehen"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Visage mieux capturé"
+            "value" : "Visage mieux visible"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cara mejor capturada"
+            "value" : "Cara más visible"
           }
         }
       }
@@ -5130,25 +5130,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Flatter"
+            "value" : "Less contrast"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Flauer"
+            "value" : "Weniger Kontrast"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Plus terne"
+            "value" : "Moins contrastée"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Más plana"
+            "value" : "Menos contraste"
           }
         }
       }
@@ -5236,6 +5236,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Más abajo porque «%@» te importa más"
+          }
+        }
+      }
+    },
+    "reason.learned.style.first" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ranked first because it looks like the photos you keep"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorne, weil es den Fotos ähnelt, die du behältst"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En tête, car elle ressemble aux photos que vous gardez"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Primera porque se parece a las fotos que conservas"
+          }
+        }
+      }
+    },
+    "reason.learned.style.lower" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ranked lower because it looks less like the photos you keep"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weiter hinten, weil es den Fotos, die du behältst, weniger ähnelt"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus bas, car elle ressemble moins aux photos que vous gardez"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más abajo porque se parece menos a las fotos que conservas"
           }
         }
       }
@@ -5536,25 +5594,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Others look better"
+            "value" : "Others shown better"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Andere sehen besser aus"
+            "value" : "Andere besser zu sehen"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les autres sont mieux"
+            "value" : "Les autres plus visibles"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los demás salen mejor"
+            "value" : "Los demás más visibles"
           }
         }
       }
@@ -5565,25 +5623,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Others look worse"
+            "value" : "Others shown less well"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Andere sehen schlechter aus"
+            "value" : "Andere schlechter zu sehen"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les autres sont moins bien"
+            "value" : "Les autres moins visibles"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los demás salen peor"
+            "value" : "Los demás menos visibles"
           }
         }
       }
@@ -5739,25 +5797,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Subject well placed"
+            "value" : "Subject better placed"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Motiv gut platziert"
+            "value" : "Motiv besser platziert"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sujet bien placé"
+            "value" : "Sujet mieux placé"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sujeto bien colocado"
+            "value" : "Sujeto mejor colocado"
           }
         }
       }
@@ -5797,25 +5855,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Weaker composition"
+            "value" : "Less appealing"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Schwächere Komposition"
+            "value" : "Weniger ansprechend"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Composition moins bonne"
+            "value" : "Moins attrayante"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Peor composición"
+            "value" : "Menos atractiva"
           }
         }
       }
@@ -5826,25 +5884,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Weaker face capture"
+            "value" : "Face shown less well"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gesicht schlechter erfasst"
+            "value" : "Gesicht schlechter zu sehen"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Visage moins bien capturé"
+            "value" : "Visage moins visible"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cara peor capturada"
+            "value" : "Cara menos visible"
           }
         }
       }
@@ -8211,25 +8269,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Composition"
+            "value" : "Overall look"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Komposition"
+            "value" : "Gesamteindruck"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Composition"
+            "value" : "Impression d’ensemble"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Composición"
+            "value" : "Impresión general"
           }
         }
       }

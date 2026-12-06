@@ -390,7 +390,9 @@ private struct GroupingIllustration: View {
 /// Three takes; the sharp, well-exposed, level one rises with a badge and its reasons.
 private struct BestPickIllustration: View {
     private enum Phase: CaseIterable { case row, pick, reasons }
-    private let reasons: [LocalizedStringResource] = [.reasonSharper, .reasonBetterExposure, .reasonStraighterHorizon]
+    private let reasons: [(text: LocalizedStringResource, signal: Signal)] = [
+        (.reasonSharper, .sharpness), (.reasonBetterExposure, .exposure), (.reasonStraighterHorizon, .horizon),
+    ]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -414,14 +416,19 @@ private struct BestPickIllustration: View {
                 }
                 HStack(spacing: 10) {
                     ForEach(reasons.indices, id: \.self) { index in
-                        Label(reasons[index], systemImage: "checkmark")
-                            .font(.caption.weight(.medium))
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
-                            .glassEffect(in: .capsule)
-                            .opacity(phase == .reasons ? 1 : 0)
-                            .offset(y: phase == .reasons ? 0 : 12)
-                            .animation(.spring(duration: 0.5).delay(phase == .reasons ? Double(index) * 0.15 : 2.4), value: phase)
+                        // As in review: the signal's own symbol, green for a strength.
+                        Label {
+                            Text(reasons[index].text)
+                        } icon: {
+                            Image(systemName: reasons[index].signal.symbol).foregroundStyle(Standing.good.color)
+                        }
+                        .font(.caption.weight(.medium))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .glassEffect(in: .capsule)
+                        .opacity(phase == .reasons ? 1 : 0)
+                        .offset(y: phase == .reasons ? 0 : 12)
+                        .animation(.spring(duration: 0.5).delay(phase == .reasons ? Double(index) * 0.15 : 2.4), value: phase)
                     }
                 }
             }

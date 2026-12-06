@@ -65,6 +65,65 @@ struct RankerTests {
         #expect(!blurry.contains(where: \.isFun) && !alike.contains(where: \.isFun))
     }
 
+    /// "Sharper" and "Sharper face" say the same: only the stronger is named, and the next family gets the room.
+    @Test func oneReasonPerFamily() {
+        var crisp = signals(sharpness: 6, faceSharpness: 6, eyes: 0.3, faces: 1)
+        crisp.exposure = 0.95
+        let soft = signals(sharpness: 3, faceSharpness: 3, eyes: 0.3, faces: 1)
+        let ranked = Ranker.rank([(asset("crisp", at: 0), crisp), (asset("soft", at: 1), soft)], weights: Preferences().weights)
+        #expect(ranked[0].reasons == [Reason(signal: .faceSharpness, kind: .strength), Reason(signal: .exposure, kind: .strength)])
+    }
+
+    /// A signal the user's choices switched off didn't decide anything, so it isn't named.
+    @Test func signalsThatDontCountAreNotNamed() {
+        var vivid = signals()
+        vivid.colorfulness = 0.4
+        var weights = Preferences().weights
+        let members = [(asset: asset("vivid", at: 0), signals: vivid), (asset: asset("dull", at: 1), signals: signals())]
+        #expect(Ranker.rank(members, weights: weights)[0].reasons.map(\.signal) == [.colorfulness])
+        weights[Signal.colorfulness.rawValue] = 0
+        #expect(Ranker.rank(members, weights: weights).allSatisfy { $0.reasons.isEmpty })
+    }
+
+    /// The fun shot laughs: "Fewer smiles" would contradict its chip.
+    @Test func theFunShotIsNotCalledLessSmiling() {
+        var calm = signals(sharpness: 5.5, faceSharpness: 6, eyes: 0.3, faces: 1)
+        (calm.smile, calm.expression) = (0.9, 0.1)
+        var laugh = signals(faceSharpness: 6, eyes: 0.3, faces: 1)
+        (laugh.smile, laugh.expression) = (0.2, 0.9)
+        let ranked = Ranker.rank([(asset("calm", at: 0), calm), (asset("laugh", at: 1), laugh)], weights: Preferences().weights)
+        #expect(ranked[1].isFun && !ranked[1].reasons.contains { $0.signal == .smile })
+    }
+
+    /// A third photo first says what is wrong with it in particular, not what the best already says it has.
+    @Test func ownWeaknessesComeBeforeTheBestsMirror() {
+        var best = signals(eyes: 0.3, faces: 1)
+        best.exposure = 0.95
+        var runnerUp = signals(eyes: 0.1, faces: 1)
+        runnerUp.exposure = 0.95
+        var third = signals(eyes: 0.1, faces: 1)
+        third.exposure = 0.4
+        let ranked = Ranker.rank(
+            [(asset("a", at: 0), best), (asset("b", at: 1), runnerUp), (asset("c", at: 2), third)], weights: Preferences().weights)
+        #expect(ranked.map(\.id) == ["a", "b", "c"])
+        #expect(ranked[0].reasons.map(\.signal) == [.eyesOpen])
+        #expect(ranked[2].reasons.map(\.signal) == [.exposure, .eyesOpen])
+    }
+
+    /// When the personal style puts another photo first, both say so first.
+    @Test func aDecidingStyleIsNamedFirst() {
+        var mine = signals(sharpness: 4.6)
+        mine.style = 3
+        var sharper = signals(sharpness: 5)
+        sharper.style = -3
+        var weights = Preferences().weights
+        weights[Signal.style.rawValue] = 1
+        let ranked = Ranker.rank([(asset("mine", at: 0), mine), (asset("sharper", at: 1), sharper)], weights: weights)
+        #expect(ranked.map(\.id) == ["mine", "sharper"])
+        #expect(ranked[0].reasons.first == Reason(signal: .style, kind: .strength))
+        #expect(ranked[1].reasons.first == Reason(signal: .style, kind: .weakness))
+    }
+
     @Test func tinyDifferencesProduceNoReasons() {
         let members = [
             (asset: asset("a", at: 0), signals: signals(sharpness: 5.0)),

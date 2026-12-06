@@ -17,6 +17,23 @@ nonisolated enum Signal: Int, CaseIterable, Identifiable, Sendable {
 
     var id: Self { self }
 
+    /// Signals that say much the same thing. A photo names at most one of each family as a reason,
+    /// so "Sharper" never comes with "Sharper face".
+    enum Family: Sendable { case focus, eyes, face, expression, light, composition, technical, personal }
+
+    var family: Family {
+        switch self {
+        case .sharpness, .faceSharpness: .focus
+        case .eyesOpen, .othersEyesOpen: .eyes
+        case .faceQuality, .othersFaceQuality: .face
+        case .smile: .expression
+        case .exposure, .contrast, .colorfulness: .light
+        case .aesthetics, .framing, .horizon: .composition
+        case .lensClean, .resolution: .technical
+        case .favorite, .style: .personal
+        }
+    }
+
     /// A raw difference that clearly matters. Smaller spreads count proportionally less.
     var scale: Double {
         switch self {
@@ -106,30 +123,56 @@ nonisolated enum Ranker {
         return features
     }
 
+    /// Reasons a photo names at most: few enough to read at a glance.
+    static let maxReasons = 2
+
     static func rank(_ members: [(asset: PhotoAsset, signals: QualitySignals)], weights: [Double]) -> [RankedPhoto] {
         guard !members.isEmpty else { return [] }
         let features = features(members)
-        let scores = features.map { zip($0, weights).reduce(0) { $0 + $1.0 * $1.1 } }
-        let order = members.indices.sorted { scores[$0] != scores[$1] ? scores[$0] > scores[$1] : members[$0].asset.id < members[$1].asset.id }
+        func score(_ i: Int, without excluded: Signal? = nil) -> Double {
+            var total = 0.0
+            for signal in Signal.allCases where signal != excluded { total += features[i][signal.rawValue] * weights[signal.rawValue] }
+            return total
+        }
+        func ranked(_ score: (Int) -> Double) -> [Int] {
+            let scores = members.indices.map(score)
+            return members.indices.sorted { scores[$0] != scores[$1] ? scores[$0] > scores[$1] : members[$0].asset.id < members[$1].asset.id }
+        }
+        let scores = members.indices.map { score($0) }
+        let order = ranked { score($0) }
         let best = order[0]
         let fun = funPick(members, best: best)
+        // Without the personal style another photo would be first: the style decided, and says so on both.
+        let unstyled = ranked { score($0, without: .style) }[0]
+        let displaced = unstyled != best ? unstyled : nil
 
+        func gap(_ winner: Int, _ loser: Int, _ signal: Signal) -> Double { features[winner][signal.rawValue] - features[loser][signal.rawValue] }
+        /// Clear differences that counted (a signal learning switched off isn't named), strongest first, one per family.
         func differences(_ winner: Int, _ loser: Int) -> [Signal] {
-            Signal.allCases
-                .filter { features[winner][$0.rawValue] - features[loser][$0.rawValue] >= reasonThreshold }
-                .sorted {
-                    weights[$0.rawValue] * (features[winner][$0.rawValue] - features[loser][$0.rawValue])
-                        > weights[$1.rawValue] * (features[winner][$1.rawValue] - features[loser][$1.rawValue])
-                }
+            var named: Set<Signal.Family> = []
+            return Signal.allCases
+                .filter { weights[$0.rawValue] > 0 && gap(winner, loser, $0) >= reasonThreshold }
+                .sorted { weights[$0.rawValue] * gap(winner, loser, $0) > weights[$1.rawValue] * gap(winner, loser, $1) }
+                .filter { named.insert($0.family).inserted }
         }
+        func decided(_ signals: [Signal]) -> [Signal] { [.style] + signals.filter { $0.family != .personal } }
+
+        var strengths = order.count > 1 ? differences(best, order[1]) : []
+        if displaced != nil { strengths = decided(strengths) }
+        strengths = Array(strengths.prefix(maxReasons))
+        let shown = Set(strengths.map(\.family))
 
         return order.enumerated().map { rank, i in
             if rank == 0 {
-                let strengths = order.count > 1 ? differences(best, order[1]).prefix(3).map { Reason(signal: $0, kind: .strength) } : []
-                return RankedPhoto(id: members[i].asset.id, score: scores[i], standing: .best, reasons: strengths)
+                return RankedPhoto(
+                    id: members[i].asset.id, score: scores[i], standing: .best, reasons: strengths.map { Reason(signal: $0, kind: .strength) })
             }
-            // Not being a favorite isn't a flaw.
-            let weaknesses = differences(best, i).filter { $0 != .favorite }.prefix(2).map { signal in
+            // Not being a favorite isn't a flaw, and a laugh isn't fewer smiles.
+            var weaknesses = differences(best, i).filter { $0 != .favorite && !(i == fun && $0.family == .expression) }
+            // Its own weaknesses first; the mirror of what the best already names only when nothing else is left.
+            weaknesses = weaknesses.filter { !shown.contains($0.family) } + weaknesses.filter { shown.contains($0.family) }
+            if i == displaced { weaknesses = decided(weaknesses) }
+            let reasons = weaknesses.prefix(maxReasons).map { signal in
                 guard signal == .eyesOpen,
                     let mine = members[i].signals.eyesOpen, let theirs = members[best].signals.eyesOpen,
                     mine < theirs * 0.6
@@ -137,7 +180,7 @@ nonisolated enum Ranker {
                 return Reason(signal: signal, kind: .eyesClosed)
             }
             let standing: Standing = scores[best] - scores[i] < goodGap ? .good : .weaker
-            return RankedPhoto(id: members[i].asset.id, score: scores[i], standing: standing, reasons: weaknesses, isFun: i == fun)
+            return RankedPhoto(id: members[i].asset.id, score: scores[i], standing: standing, reasons: reasons, isFun: i == fun)
         }
     }
 

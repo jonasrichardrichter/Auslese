@@ -127,13 +127,19 @@ struct CaptionChip: View {
     var solid = false
     /// Icon only; the text stays in the tooltip.
     var compact = false
+    /// The icon's own color, e.g. which way a reason counts.
+    var symbolColor: Color?
 
     var body: some View {
         let label = Group {
             if compact {
-                Text(Image(systemName: symbol)).accessibilityLabel(text)  // as Text, so the chip is as tall as the others
+                icon.accessibilityLabel(text)  // as Text, so the chip is as tall as the others
             } else {
-                Label(text, systemImage: symbol)
+                Label {
+                    Text(text)
+                } icon: {
+                    icon
+                }
             }
         }
         .font(.caption.weight(standing == nil && tint == nil ? .medium : .bold))
@@ -143,18 +149,23 @@ struct CaptionChip: View {
         .padding(.vertical, 5)
         .help(help ?? text)
         .accessibilityHint(help ?? "")
-        if let color = standing?.color ?? tint {
+        if solid {
+            // Opaque: a translucent fill would let the popover's glass show through. A tint shows as the outline.
+            label
+                .background(Color(nsColor: .controlBackgroundColor), in: .capsule)
+                .overlay { Capsule().strokeBorder(tint.map(AnyShapeStyle.init) ?? AnyShapeStyle(.separator), lineWidth: tint == nil ? 1 : 1.5) }
+        } else if let color = standing?.color ?? tint {
             label
                 .foregroundStyle(standing == .best ? Color.black : .white)
                 .glassEffect(.regular.tint(color), in: .capsule)
-        } else if solid {
-            // Opaque: a translucent fill would let the popover's glass show through.
-            label
-                .background(Color(nsColor: .controlBackgroundColor), in: .capsule)
-                .overlay { Capsule().strokeBorder(.separator) }
         } else {
             label.glassEffect(in: .capsule)
         }
+    }
+
+    private var icon: Text {
+        let image = Text(Image(systemName: symbol))
+        return symbolColor.map { image.foregroundStyle($0) } ?? image
     }
 }
 
@@ -288,22 +299,37 @@ struct Explanation: View {
             compact: compact)
     }
 
-    private func reasonChip(_ reason: ChipText) -> CaptionChip { CaptionChip(text: reason.text, symbol: reason.symbol, help: reason.help) }
+    private func reasonChip(_ reason: ChipText) -> CaptionChip { reason.chip() }
 
-    /// Reasons, or one chip saying how close the call is.
+    /// Reasons, each with its signal's symbol colored by which way it counts; learned ones in the brand color,
+    /// saying so. Without reasons, one chip saying how close the call is.
     var reasons: [ChipText] {
         guard !photo.reasons.isEmpty else {
-            return [(String(localized: photo.fallbackReason), photo.standing == .weaker ? "minus" : "equal", nil)]
+            return [ChipText(text: String(localized: photo.fallbackReason), symbol: photo.standing == .weaker ? "minus" : "equal")]
         }
         return photo.reasons.map { reason in
-            learned.contains(reason.signal)
-                ? (reason.text, "sparkles", photo.learnedExplanation(reason.signal))
-                : (reason.text, photo.standing == .best ? "checkmark" : "xmark", nil)
+            let isLearned = learned.contains(reason.signal)
+            return ChipText(
+                text: reason.text, symbol: reason.symbol, help: isLearned ? photo.learnedExplanation(reason.signal) : nil, color: reason.color,
+                tint: isLearned ? .brand : nil)
         }
     }
 }
 
-typealias ChipText = (text: String, symbol: String, help: String?)
+/// What a reason chip shows.
+struct ChipText: Hashable {
+    var text: String
+    var symbol: String
+    var help: String?
+    /// The icon's color: which way the reason counts.
+    var color: Color?
+    /// The brand color for what Auslese learned from the user.
+    var tint: Color?
+
+    func chip(solid: Bool = false) -> CaptionChip {
+        CaptionChip(text: text, symbol: symbol, help: help, tint: tint, solid: solid, symbolColor: color)
+    }
+}
 
 /// How wide a chip is, measured once per kind of chip by laying it out on its own.
 private enum ChipWidths {
@@ -335,7 +361,7 @@ private struct MoreChip: View {
             .onHover { hovering = $0 }
             .popover(isPresented: $hovering, arrowEdge: .top) {
                 VStack(alignment: .leading, spacing: 6) {
-                    ForEach(hidden, id: \.text) { CaptionChip(text: $0.text, symbol: $0.symbol, help: $0.help, solid: true) }
+                    ForEach(hidden, id: \.text) { $0.chip(solid: true) }
                 }
                 .padding(10)
                 // Solid instead of the system's glass, so the chips read like a plain list.
@@ -426,7 +452,7 @@ struct PhotoCard: View {
                 HStack(spacing: 8) {
                     // The card less its padding, the verdict badge and the spacing.
                     Explanation(
-                        photo: photo, learned: model.preferences.learned, fun: model.showsFun(photo), width: size.map { $0.width - 20 - 30 - 8 })
+                        photo: photo, learned: model.learned(in: group), fun: model.showsFun(photo), width: size.map { $0.width - 20 - 30 - 8 })
                     VerdictBadge(keep: keep) { model.setKeep(!keep, photo: photo.id) }
                 }
                 .padding(10)
@@ -442,7 +468,7 @@ struct PhotoCard: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(
                 photo.spokenDescription(
-                    rank: rank, of: group.photos.count, keep: keep, learned: model.preferences.learned, fun: model.showsFun(photo))
+                    rank: rank, of: group.photos.count, keep: keep, learned: model.learned(in: group), fun: model.showsFun(photo))
             )
             .accessibilityAction { model.focusedPhoto = photo.id }
             .accessibilityAction(named: keep ? .actionDelete : .actionKeep) { model.setKeep(!keep, photo: photo.id) }
@@ -516,8 +542,8 @@ private struct FocusHighlight: ViewModifier {
 #Preview("Hidden reasons (popover)", traits: .fixedLayout(width: 260, height: 150)) {
     // Glass over a photo-like backdrop, as the popover appears over the grid.
     VStack(alignment: .leading, spacing: 6) {
-        CaptionChip(text: String(localized: .reasonBetterExposure), symbol: "checkmark", solid: true)
-        CaptionChip(text: String(localized: .reasonLessSharp), symbol: "xmark", solid: true)
+        ChipText(text: String(localized: .reasonBetterExposure), symbol: Signal.exposure.symbol, color: .green).chip(solid: true)
+        ChipText(text: String(localized: .reasonLessSharp), symbol: Signal.sharpness.symbol, color: .orange, tint: .brand).chip(solid: true)
     }
     .padding(10)
     .glassEffect(in: .rect(cornerRadius: 14))

@@ -511,6 +511,10 @@ final class AppModel {
     /// The fun shot's chip and spoken hint show only while it is kept for being fun.
     func showsFun(_ photo: RankedPhoto) -> Bool { settings.keepFun && photo.isFun }
 
+    /// Signals whose reasons say Auslese learned them from the user: the personal style, and whatever the user's
+    /// choices made matter more.
+    func learned(in group: PhotoGroup) -> Set<Signal> { preferences.learned.union([.style]) }
+
     func isDone(_ group: PhotoGroup) -> Bool { group.photos.allSatisfy { decisions[$0.id] != nil } }
 
     func setKeep(_ keep: Bool, photo: String? = nil) {

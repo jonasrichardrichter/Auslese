@@ -52,6 +52,12 @@ calm native UI, keyboard first.
 - [x] Improve the learning algorithm to make it more like machine learning, e.g. with CoreML
 - [x] Prepare Statistics UI with collecting statistics data but no UI
 
+### Clearer reasons, smarter learning, more kinds of groups
+
+Concepts: `docs/konzept-lernen-2026-12-06.md`, `docs/konzept-gruppenarten-2026-12-06.md`.
+
+- [x] Clearer reasons: one per family, the signal's own symbol colored by which way it counts, learned ones in the brand color, no contradiction on the fun shot
+
 ### Other QoL improvements
 
 - [ ] Convert old photos taken in jpeg or other to new heic (or other) if chosen optionally
