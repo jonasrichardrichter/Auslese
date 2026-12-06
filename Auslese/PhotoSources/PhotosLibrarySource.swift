@@ -29,7 +29,7 @@ nonisolated struct PhotosLibrarySource: PhotoSource {
                 guard count > 0 else { return }
                 result.append(
                     PhotoCollection(
-                        id: collection.localIdentifier, title: collection.localizedTitle ?? "Untitled",
+                        id: collection.localIdentifier, title: collection.localizedTitle ?? String(localized: .albumUntitled),
                         isSmart: isSmart, count: count, symbol: Self.symbol(for: collection.assetCollectionSubtype)))
             }
         }
