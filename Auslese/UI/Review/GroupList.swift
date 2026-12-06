@@ -155,8 +155,10 @@ private struct ReviewedSummary: View {
                     .font(.callout.weight(.medium))
                     .contentTransition(.numericText())
             }
-            ProgressView(value: Double(reviewed), total: Double(max(model.groups.count, 1)))
-                .tint(.green)
+            if reviewed > 0 {  // at 0 the bar is a lone dot; the line above already says 0
+                ProgressView(value: Double(reviewed), total: Double(max(model.groups.count, 1)))
+                    .tint(.green)
+            }
             if reclaimable > 0 {
                 Label(.scanStatusReclaimable(size: reclaimable.fileSize), systemImage: "internaldrive")
                     .contentTransition(.numericText())

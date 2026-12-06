@@ -90,7 +90,7 @@ private struct StyleCard: View {
                     .foregroundStyle(model.style == nil ? Color.secondary : Color.brand)
                 }
             }
-            if model.style == nil {
+            if model.style == nil, model.styleGroups > 0 {  // at 0 the bar is a lone dot
                 ProgressView(value: Double(min(model.styleGroups, needed)), total: Double(needed))
                     .tint(Color.brand)
                     .accessibilityHidden(true)  // the line above says how many groups are left
