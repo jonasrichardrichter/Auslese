@@ -186,12 +186,13 @@ struct AppModelTests {
         #expect(await source.existing(removal) == Set(removal))  // nothing left the library
         #expect(model.celebration?.deleted == 0 && model.pendingRemoval.isEmpty)
         let choice = try #require(await store.choices().first)
-        #expect(choice.kind == group.kind && choice.photos.map(\.kept) == group.photos.map { !removal.contains($0.id) })
+        #expect(choice.id == group.id && choice.kind == group.kind && choice.photos.map(\.asset.id) == group.photos.map(\.id))
+        #expect(choice.photos.map(\.kept) == group.photos.map { !removal.contains($0.id) })
         #expect(choice.photos.map(\.suggested) == group.photos.map { model.suggestsKeeping($0.id, in: group) })
         #expect(choice.photos.indices.filter { choice.photos[$0].suggested != choice.photos[$0].kept } == [0])
         #expect(choice.photos.allSatisfy { !$0.featurePrint.isEmpty })
         // Everything the ranking saw is recorded: ranking it again gives the order shown.
-        #expect(Ranker.rank(choice.members, weights: choice.weights).map(\.id) == choice.photos.indices.map(String.init))
+        #expect(Ranker.rank(choice.members, weights: choice.weights).map(\.id) == group.photos.map(\.id))
     }
 
     /// Waits until the model has read and analyzed the library.

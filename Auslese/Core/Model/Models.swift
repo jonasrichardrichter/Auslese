@@ -10,7 +10,7 @@
 import Foundation
 
 /// A photo as its source describes it, before any pixels are loaded.
-nonisolated struct PhotoAsset: Sendable, Hashable, Identifiable {
+nonisolated struct PhotoAsset: Sendable, Hashable, Identifiable, Codable {
     let id: String
     let creationDate: Date?
     let modificationDate: Date?
@@ -69,7 +69,7 @@ nonisolated struct QualitySignals: Sendable, Codable {
     var style: Float?  // log-odds from `StyleModel`, filled in at ranking time, never cached
 }
 
-nonisolated enum GroupingMode: String, CaseIterable, Identifiable, Sendable {
+nonisolated enum GroupingMode: String, CaseIterable, Identifiable, Codable, Sendable {
     case strict, balanced, aggressive
     var id: Self { self }
 }

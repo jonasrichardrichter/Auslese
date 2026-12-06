@@ -636,18 +636,17 @@ final class AppModel {
         retrain()
     }
 
-    /// A finished group as a test run records it: what the ranking saw, suggested and what was kept.
+    /// A finished group as a test run records it: as computed, what grouping and ranking saw, suggested and what was kept.
     private func choice(_ group: PhotoGroup) -> Choice? {
         let members = group.photos.compactMap { Grouper.member($0.id, assets: assets, analyses: analyses, styleScores: memo.styleScores) }
         guard members.count == group.photos.count else { return nil }
-        let start = members.compactMap(\.asset.creationDate).min()
         let photos = zip(group.photos, members).map { photo, member in
             Choice.Photo(
-                photo, member, print: analyses[photo.id]?.featurePrint ?? [], start: start, suggested: suggestsKeeping(photo.id, in: group),
-                kept: decisions[photo.id]?.keep ?? true)
+                photo, member, analysis: analyses[photo.id], suggested: suggestsKeeping(photo.id, in: group), kept: decisions[photo.id]?.keep ?? true)
         }
         return Choice(
-            kind: group.kind, weights: group.kind.weights(learned: preferences.weights), keepsGood: settings.keepSuggestion == .allGood,
+            id: group.id, kind: group.kind, grouping: settings.grouping, groupingBias: preferences.groupingBias,
+            weights: group.kind.weights(learned: preferences.weights), keepsGood: settings.keepSuggestion == .allGood,
             protectsFavorites: settings.protectFavorites, keepsFun: settings.keepFun, keepsBrackets: settings.keepBrackets, photos: photos)
     }
 

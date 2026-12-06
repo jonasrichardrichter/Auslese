@@ -213,10 +213,11 @@ explain them and record the current baseline.
 
 A Debug build launched with `-AusleseTestRun YES` is a test run on a real library: confirming moves no
 photo anywhere, marks the choices done as usual, and appends each finished group of every kind as one
-`Choice` per line to `Choices.jsonl` next to `Library.store`: per photo the raw signals, the feature print,
-what the ranker gave it and what was suggested and kept; no identifiers, places or capture dates. Ranking
-a `Choice`'s `members` again reproduces the order shown, so the ranking can be tuned on real choices
-without touching Photos. Release builds ignore the flag. To review the same photos again afterwards,
+`Choice` per line to `Choices.jsonl` next to `Library.store`, kept as it was computed: its identifier, kind,
+grouping mode and bias, and per photo the `PhotoAsset` (identifier, dates, burst), the raw signals, the
+feature and face prints, what the ranker gave it and what was suggested and kept. Ranking a `Choice`'s
+`members` again reproduces the order shown, so grouping and ranking can be tuned on real choices without
+touching Photos; the identifiers let a tool look at a photo again. Release builds ignore the flag. To review the same photos again afterwards,
 forget the history in Settings → Advanced.
 
 ## Future steps (not built)

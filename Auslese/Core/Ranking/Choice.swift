@@ -9,18 +9,16 @@
 
 import Foundation
 
-/// One group finished in a test run: everything the ranking saw, what Auslese suggested and what the user kept,
-/// so the ranking can be improved offline. No identifiers, places or capture dates.
+/// One group finished in a test run, kept as Auslese computed it: every photo with its identifier, everything grouping
+/// and ranking saw, what Auslese suggested and what the user kept, so both can be tuned offline. Stays on the Mac.
 nonisolated struct Choice: Codable, Sendable {
     struct Photo: Codable, Sendable {
+        var asset: PhotoAsset
         /// Personal style included, as it was ranked.
         var signals: QualitySignals
-        /// The feature print as raw `Float`s.
+        /// The feature print and the face prints (`PhotoAnalysis`), each as raw `Float`s.
         var print: Data
-        var favorite, edited, screenshot, burst: Bool
-        var width, height: Int
-        /// Taken this long after the group's first shot.
-        var seconds: Double?
+        var faces: [Data]
         var score: Double
         var standing: Standing
         var fun: Bool
@@ -30,7 +28,12 @@ nonisolated struct Choice: Codable, Sendable {
     }
 
     var date = Date.now
+    var analyzer = Analyzer.version
+    /// The group's identifier (`PhotoGroup.id`).
+    var id: String
     var kind: GroupKind
+    var grouping: GroupingMode
+    var groupingBias: Double
     /// The weights the group was ranked with (`GroupKind.weights`).
     var weights: [Double]
     /// What decides the suggestion besides the ranking (`AppModel.suggestsKeeping`).
@@ -38,28 +41,16 @@ nonisolated struct Choice: Codable, Sendable {
     /// In the order shown, best first.
     var photos: [Photo]
 
-    /// The photos as the ranker sees them, named by their place in the group.
-    var members: [(asset: PhotoAsset, signals: QualitySignals)] {
-        photos.enumerated().map { index, photo in
-            let asset = PhotoAsset(
-                id: String(index), creationDate: photo.seconds.map(Date.init(timeIntervalSinceReferenceDate:)), modificationDate: nil,
-                pixelWidth: photo.width, pixelHeight: photo.height, burstID: photo.burst ? "burst" : nil, isFavorite: photo.favorite,
-                isScreenshot: photo.screenshot, isEdited: photo.edited)
-            return (asset, photo.signals)
-        }
-    }
+    /// The photos as the ranker sees them.
+    var members: [(asset: PhotoAsset, signals: QualitySignals)] { photos.map { ($0.asset, $0.signals) } }
 }
 
 nonisolated extension Choice.Photo {
-    /// `photo` as ranked from `member`; `start` is when the group's first shot was taken.
-    init(
-        _ photo: RankedPhoto, _ member: (asset: PhotoAsset, signals: QualitySignals), print: [Float], start: Date?, suggested: Bool, kept: Bool
-    ) {
-        let asset = member.asset
+    /// `photo` as ranked from `member` and `analysis`.
+    init(_ photo: RankedPhoto, _ member: (asset: PhotoAsset, signals: QualitySignals), analysis: PhotoAnalysis?, suggested: Bool, kept: Bool) {
+        func raw(_ floats: [Float]) -> Data { floats.withUnsafeBufferPointer { Data(buffer: $0) } }
         self.init(
-            signals: member.signals, print: print.withUnsafeBufferPointer { Data(buffer: $0) }, favorite: asset.isFavorite,
-            edited: asset.isEdited, screenshot: asset.isScreenshot, burst: asset.burstID != nil, width: asset.pixelWidth,
-            height: asset.pixelHeight, seconds: start.flatMap { asset.creationDate?.timeIntervalSince($0) }, score: photo.score,
-            standing: photo.standing, fun: photo.isFun, suggested: suggested, kept: kept)
+            asset: member.asset, signals: member.signals, print: raw(analysis?.featurePrint ?? []), faces: (analysis?.facePrints ?? []).map(raw),
+            score: photo.score, standing: photo.standing, fun: photo.isFun, suggested: suggested, kept: kept)
     }
 }
