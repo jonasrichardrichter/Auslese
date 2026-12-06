@@ -14,7 +14,8 @@ struct SettingsView: View {
     enum Pane: String { case general, scanning, learning, advanced }
 
     /// Shared with `ConfigureScanningButton`, which opens Settings on the Scanning pane.
-    @AppStorage("settingsPane") private var pane = Pane.general
+    static let paneKey = "settingsPane"
+    @AppStorage(SettingsView.paneKey) private var pane = Pane.general
 
     var body: some View {
         TabView(selection: $pane) {
@@ -43,10 +44,11 @@ extension SettingsView {
 /// Opens Settings on the Scanning pane.
 struct ConfigureScanningButton: View {
     @Environment(\.openSettings) private var openSettings
+    @AppStorage(SettingsView.paneKey) private var pane = SettingsView.Pane.general
 
     var body: some View {
         Button(.onboardingConfigureTitle, systemImage: "slider.horizontal.3") {
-            UserDefaults.standard.set(SettingsView.Pane.scanning.rawValue, forKey: "settingsPane")
+            pane = .scanning
             openSettings()
         }
     }
