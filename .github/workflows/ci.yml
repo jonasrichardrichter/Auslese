@@ -1,0 +1,32 @@
+# Lint, tests and a Release build on every push to main and every pull request, as AGENTS.md asks
+# before a change is done. Measurement suites stay local (scripts/measure.sh); nothing touches Photos.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      # No certificates on the runner: sign ad hoc, which is enough to build and run the tests.
+      SIGNING: CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
+    steps:
+      - uses: actions/checkout@v5
+      - name: Select Xcode 27.2
+        run: sudo xcode-select -s /Applications/Xcode_27.2.app
+      - name: Install SwiftLint
+        run: brew install swiftlint
+      - name: Lint
+        run: scripts/lint.sh
+      - name: Test
+        run: xcodebuild test -quiet -scheme Auslese -destination 'platform=macOS' $SIGNING
+      - name: Release build
+        run: xcodebuild build -quiet -scheme Auslese -configuration Release -destination 'platform=macOS' $SIGNING
