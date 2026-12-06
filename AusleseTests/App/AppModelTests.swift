@@ -48,6 +48,24 @@ struct AppModelTests {
         #expect(model.decisions == staged && model.redoTitle == nil)
     }
 
+    @Test func undoKeepAndDeleteInOpenAndDoneGroups() throws {
+        let model = AppModel.preview()
+        model.select("preview-1")
+        let group = try #require(model.currentGroup)
+        model.setKeep(true, photo: "preview-7")  // suggested for deletion
+        #expect(model.keeps("preview-7", in: group) && model.undoTitle?.contains(String(localized: .actionKeep)) == true)
+        model.undo()
+        #expect(!model.keeps("preview-7", in: group))
+
+        // A second model: within one run loop pass UndoManager would group both actions into one undo.
+        let done = AppModel.preview(staged: true)
+        done.select("preview-0")
+        done.setKeep(false, photo: "preview-0")  // the best, in a group already done
+        #expect(done.decisions["preview-0"]?.keep == false)
+        done.undo()
+        #expect(done.decisions["preview-0"]?.keep == true)
+    }
+
     @Test func reviewAlbumCommitsWithoutFreeingSpace() async throws {
         let model = AppModel.preview(staged: true)
         model.settings.removalTarget = .album
