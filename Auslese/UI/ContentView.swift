@@ -24,7 +24,8 @@ struct ContentView: View {
         .frame(minWidth: model.screen == .onboarding ? 720 : 920, minHeight: model.screen == .onboarding ? 520 : 620)
         .tint(Color.brand)
         .onChange(of: model.screen == .onboarding) { _, onboarding in
-            NSApp.keyWindow?.animateResize(to: onboarding ? WindowSize.onboarding : WindowSize.app)
+            // The main window, also when Settings is in front (Help → Welcome to Auslese).
+            NSApp.windows.first { $0.identifier?.rawValue == "main" }?.animateResize(to: onboarding ? WindowSize.onboarding : WindowSize.app)
         }
         .logExporter(isPresented: $model.exportingLogs)
         .alert(.errorTitle, item: $model.errorMessage) { _ in
