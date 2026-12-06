@@ -53,6 +53,28 @@ struct StoreTests {
         #expect(await store.cleanups().isEmpty)
     }
 
+    /// Libraries from before the schema was versioned open as V1.
+    @Test func opensALibraryFromBeforeVersioning() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let (library, cache) = (directory.appending(path: "Library.store"), directory.appending(path: "Cache.store"))
+        do {
+            let old = try ModelContainer(
+                for: Schema(SchemaV1.models),
+                configurations: [
+                    ModelConfiguration(
+                        "Library", schema: Schema([StoredDecision.self, LearnedProfile.self, StoredCleanup.self, StoredExample.self]), url: library),
+                    ModelConfiguration("Cache", schema: Schema([CachedAnalysis.self]), url: cache),
+                ])
+            let context = ModelContext(old)
+            context.insert(StoredDecision(photoID: "x", keep: false, committed: true))
+            try context.save()
+        }
+        let store = try Store(library: library, cache: cache)
+        #expect(await store.decisions() == ["x": Decision(keep: false, committed: true)])
+    }
+
     @Test func newSignalsStartAtTheirPriorAndLearnedWeightsStay() async throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

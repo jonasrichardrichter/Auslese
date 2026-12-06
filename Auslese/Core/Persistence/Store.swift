@@ -24,7 +24,7 @@ actor Store {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         }
         let container = try ModelContainer(
-            for: Schema([CachedAnalysis.self, StoredDecision.self, LearnedProfile.self, StoredCleanup.self, StoredExample.self]),
+            for: Schema(versionedSchema: SchemaV1.self), migrationPlan: StoreMigrations.self,
             configurations: [
                 ModelConfiguration(
                     "Library", schema: Schema([StoredDecision.self, LearnedProfile.self, StoredCleanup.self, StoredExample.self]), url: library),
@@ -191,6 +191,20 @@ actor Store {
 }
 
 // MARK: - Models
+
+/// The models as 1.0 ships them. Once released, V1 never changes: a change that SwiftData can't migrate by
+/// itself (rename, new type, converted data) adds `SchemaV2` with copies of the changed models and a stage below.
+nonisolated enum SchemaV1: VersionedSchema {
+    static let versionIdentifier = Schema.Version(1, 0, 0)
+    static var models: [any PersistentModel.Type] {
+        [CachedAnalysis.self, StoredDecision.self, LearnedProfile.self, StoredCleanup.self, StoredExample.self]
+    }
+}
+
+nonisolated enum StoreMigrations: SchemaMigrationPlan {
+    static var schemas: [any VersionedSchema.Type] { [SchemaV1.self] }
+    static var stages: [MigrationStage] { [] }
+}
 
 /// One photo version's analysis. `analyzerVersion` lets a changed analyzer invalidate everything at once.
 @Model
