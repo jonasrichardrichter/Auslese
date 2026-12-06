@@ -21,9 +21,11 @@ extension Color {
 struct FlowingBackground: View {
     let colors: [Color]
     let still: Bool
+    /// No frames for a window in the background: Settings in front, or the About window left open.
+    @Environment(\.appearsActive) private var appearsActive
 
     var body: some View {
-        TimelineView(.animation(paused: still)) { context in
+        TimelineView(.animation(paused: still || !appearsActive)) { context in
             let t = still ? 0 : context.date.timeIntervalSinceReferenceDate
             MeshGradient(
                 width: 3, height: 3, points: points(at: t),
