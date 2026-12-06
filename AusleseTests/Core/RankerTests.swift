@@ -23,8 +23,8 @@ struct RankerTests {
         #expect(ranked.map(\.id) == ["good", "blink", "soft"] || ranked.map(\.id) == ["good", "soft", "blink"])
         #expect(ranked[0].standing == .best)
         #expect(!ranked[0].reasons.isEmpty)
-        #expect(ranked.first { $0.id == "blink" }?.reasons.map(\.text).contains(String(localized: .reasonEyesClosed)) == true)
-        #expect(ranked.first { $0.id == "soft" }?.reasons.map(\.text).contains(String(localized: .reasonSofterFace)) == true)
+        #expect(ranked.first { $0.id == "blink" }?.reasons.contains(Reason(signal: .eyesOpen, kind: .eyesClosed)) == true)
+        #expect(ranked.first { $0.id == "soft" }?.reasons.contains(Reason(signal: .faceSharpness, kind: .weakness)) == true)
     }
 
     @Test func tinyDifferencesProduceNoReasons() {

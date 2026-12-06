@@ -378,26 +378,26 @@ struct PhotoCard: View {
             photo: RankedPhoto(
                 id: "a", score: 3, standing: .best,
                 reasons: [
-                    Reason(signal: .eyesOpen, text: String(localized: .reasonEyesOpen)),
-                    Reason(signal: .faceSharpness, text: String(localized: .reasonSharperFace)),
-                    Reason(signal: .exposure, text: String(localized: .reasonBetterExposure)),
+                    Reason(signal: .eyesOpen, kind: .strength),
+                    Reason(signal: .faceSharpness, kind: .strength),
+                    Reason(signal: .exposure, kind: .strength),
                 ]))
         Explanation(photo: RankedPhoto(id: "b", score: 2.8, standing: .good, reasons: []))
         Explanation(
             photo: RankedPhoto(
                 id: "c", score: 1, standing: .weaker,
                 reasons: [
-                    Reason(signal: .eyesOpen, text: String(localized: .reasonEyesClosed)),
-                    Reason(signal: .sharpness, text: String(localized: .reasonLessSharp)),
+                    Reason(signal: .eyesOpen, kind: .eyesClosed),
+                    Reason(signal: .sharpness, kind: .weakness),
                 ]),
             learned: [.eyesOpen])  // the user's choices made open eyes matter more
         Explanation(
             photo: RankedPhoto(
                 id: "d", score: 3, standing: .best,
                 reasons: [
-                    Reason(signal: .eyesOpen, text: String(localized: .reasonEyesOpen)),
-                    Reason(signal: .faceSharpness, text: String(localized: .reasonSharperFace)),
-                    Reason(signal: .exposure, text: String(localized: .reasonBetterExposure)),
+                    Reason(signal: .eyesOpen, kind: .strength),
+                    Reason(signal: .faceSharpness, kind: .strength),
+                    Reason(signal: .exposure, kind: .strength),
                 ])
         )
         .frame(width: 300, alignment: .leading)

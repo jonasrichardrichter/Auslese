@@ -74,9 +74,11 @@ nonisolated struct RankedPhoto: Sendable, Identifiable {
     let reasons: [Reason]
 }
 
+/// Why a photo ranks where it does; `Labels.swift` words it.
 nonisolated struct Reason: Sendable, Hashable {
+    enum Kind: Sendable, Hashable { case strength, weakness, eyesClosed }
     let signal: Signal
-    let text: String
+    let kind: Kind
 }
 
 nonisolated struct PhotoGroup: Sendable, Identifiable {

@@ -27,15 +27,15 @@ nonisolated struct PreviewSource: PhotoSource {
                 RankedPhoto(
                     id: "preview-0", score: 3, standing: .best,
                     reasons: [
-                        Reason(signal: .eyesOpen, text: String(localized: Signal.eyesOpen.strength)),
-                        Reason(signal: .faceSharpness, text: String(localized: Signal.faceSharpness.strength)),
+                        Reason(signal: .eyesOpen, kind: .strength),
+                        Reason(signal: .faceSharpness, kind: .strength),
                     ]),
                 RankedPhoto(id: "preview-3", score: 2.7, standing: .good, reasons: []),
                 RankedPhoto(
                     id: "preview-6", score: 1, standing: .weaker,
                     reasons: [
-                        Reason(signal: .eyesOpen, text: String(localized: .reasonEyesClosed)),
-                        Reason(signal: .sharpness, text: Signal.sharpness.weakness.map { String(localized: $0) } ?? ""),
+                        Reason(signal: .eyesOpen, kind: .eyesClosed),
+                        Reason(signal: .sharpness, kind: .weakness),
                     ]),
             ]),
         PhotoGroup(
@@ -43,10 +43,10 @@ nonisolated struct PreviewSource: PhotoSource {
             photos: [
                 RankedPhoto(
                     id: "preview-1", score: 2, standing: .best,
-                    reasons: [Reason(signal: .exposure, text: String(localized: Signal.exposure.strength))]),
+                    reasons: [Reason(signal: .exposure, kind: .strength)]),
                 RankedPhoto(
                     id: "preview-4", score: 1.2, standing: .weaker,
-                    reasons: [Reason(signal: .exposure, text: Signal.exposure.weakness.map { String(localized: $0) } ?? "")]),
+                    reasons: [Reason(signal: .exposure, kind: .weakness)]),
                 RankedPhoto(id: "preview-7", score: 1.1, standing: .weaker, reasons: []),
             ]),
         PhotoGroup(

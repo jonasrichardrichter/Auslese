@@ -16,69 +16,6 @@ nonisolated enum Signal: Int, CaseIterable, Identifiable, Sendable {
 
     var id: Self { self }
 
-    var title: LocalizedStringResource {
-        switch self {
-        case .sharpness: .signalSharpness
-        case .faceSharpness: .signalFaceSharpness
-        case .faceQuality: .signalFaceQuality
-        case .eyesOpen: .signalEyesOpen
-        case .exposure: .signalExposure
-        case .aesthetics: .signalAesthetics
-        case .lensClean: .signalLensClean
-        case .resolution: .signalResolution
-        case .favorite: .signalFavorite
-        case .contrast: .signalContrast
-        case .colorfulness: .signalColorfulness
-        case .horizon: .signalHorizon
-        case .framing: .signalFraming
-        case .othersEyesOpen: .signalOthersEyesOpen
-        case .othersFaceQuality: .signalOthersFaceQuality
-        case .style: .signalStyle
-        }
-    }
-
-    var strength: LocalizedStringResource {
-        switch self {
-        case .sharpness: .reasonSharper
-        case .faceSharpness: .reasonSharperFace
-        case .faceQuality: .reasonBetterFace
-        case .eyesOpen: .reasonEyesOpen
-        case .exposure: .reasonBetterExposure
-        case .aesthetics: .reasonBetterComposition
-        case .lensClean: .signalLensClean
-        case .resolution: .reasonHigherResolution
-        case .favorite: .reasonFavorite
-        case .contrast: .reasonMoreContrast
-        case .colorfulness: .reasonMoreColorful
-        case .horizon: .reasonStraighterHorizon
-        case .framing: .reasonSubjectWellPlaced
-        case .othersEyesOpen: .reasonOthersEyesOpen
-        case .othersFaceQuality: .reasonOthersLookBetter
-        case .style: .reasonMatchesYourStyle
-        }
-    }
-
-    var weakness: LocalizedStringResource? {
-        switch self {
-        case .sharpness: .reasonLessSharp
-        case .faceSharpness: .reasonSofterFace
-        case .faceQuality: .reasonWeakerFace
-        case .eyesOpen: .reasonEyesLessOpen
-        case .exposure: .reasonWorseExposure
-        case .aesthetics: .reasonWeakerComposition
-        case .lensClean: .reasonLensSmudge
-        case .resolution: .reasonLowerResolution
-        case .favorite: nil
-        case .contrast: .reasonFlatter
-        case .colorfulness: .reasonDullerColors
-        case .horizon: .reasonTiltedHorizon
-        case .framing: .reasonSubjectLessWellPlaced
-        case .othersEyesOpen: .reasonOthersEyesLessOpen
-        case .othersFaceQuality: .reasonOthersLookWorse
-        case .style: .reasonLessYourStyle
-        }
-    }
-
     /// A raw difference that clearly matters. Smaller spreads count proportionally less.
     var scale: Double {
         switch self {
@@ -179,16 +116,16 @@ nonisolated enum Ranker {
 
         return order.enumerated().map { rank, i in
             if rank == 0 {
-                let strengths =
-                    order.count > 1 ? differences(best, order[1]).prefix(3).map { Reason(signal: $0, text: String(localized: $0.strength)) } : []
+                let strengths = order.count > 1 ? differences(best, order[1]).prefix(3).map { Reason(signal: $0, kind: .strength) } : []
                 return RankedPhoto(id: members[i].asset.id, score: scores[i], standing: .best, reasons: strengths)
             }
-            let weaknesses = differences(best, i).prefix(2).compactMap { signal -> Reason? in
+            // Not being a favorite isn't a flaw.
+            let weaknesses = differences(best, i).filter { $0 != .favorite }.prefix(2).map { signal in
                 guard signal == .eyesOpen,
                     let mine = members[i].signals.eyesOpen, let theirs = members[best].signals.eyesOpen,
                     mine < theirs * 0.6
-                else { return signal.weakness.map { Reason(signal: signal, text: String(localized: $0)) } }
-                return Reason(signal: signal, text: String(localized: .reasonEyesClosed))
+                else { return Reason(signal: signal, kind: .weakness) }
+                return Reason(signal: signal, kind: .eyesClosed)
             }
             let standing: Standing = scores[best] - scores[i] < goodGap ? .good : .weaker
             return RankedPhoto(id: members[i].asset.id, score: scores[i], standing: standing, reasons: weaknesses)

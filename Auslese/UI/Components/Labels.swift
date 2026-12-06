@@ -121,7 +121,80 @@ extension PhotoGroup {
     var summary: LocalizedStringResource { .groupSummary(kind: String(localized: kind.title), photos: photos.count) }
 }
 
+extension Reason {
+    var text: String {
+        switch kind {
+        case .strength: String(localized: signal.strength)
+        case .weakness: String(localized: signal.weakness)
+        case .eyesClosed: String(localized: .reasonEyesClosed)
+        }
+    }
+}
+
 extension Signal {
+    var title: LocalizedStringResource {
+        switch self {
+        case .sharpness: .signalSharpness
+        case .faceSharpness: .signalFaceSharpness
+        case .faceQuality: .signalFaceQuality
+        case .eyesOpen: .signalEyesOpen
+        case .exposure: .signalExposure
+        case .aesthetics: .signalAesthetics
+        case .lensClean: .signalLensClean
+        case .resolution: .signalResolution
+        case .favorite: .signalFavorite
+        case .contrast: .signalContrast
+        case .colorfulness: .signalColorfulness
+        case .horizon: .signalHorizon
+        case .framing: .signalFraming
+        case .othersEyesOpen: .signalOthersEyesOpen
+        case .othersFaceQuality: .signalOthersFaceQuality
+        case .style: .signalStyle
+        }
+    }
+
+    var strength: LocalizedStringResource {
+        switch self {
+        case .sharpness: .reasonSharper
+        case .faceSharpness: .reasonSharperFace
+        case .faceQuality: .reasonBetterFace
+        case .eyesOpen: .reasonEyesOpen
+        case .exposure: .reasonBetterExposure
+        case .aesthetics: .reasonBetterComposition
+        case .lensClean: .signalLensClean
+        case .resolution: .reasonHigherResolution
+        case .favorite: .reasonFavorite
+        case .contrast: .reasonMoreContrast
+        case .colorfulness: .reasonMoreColorful
+        case .horizon: .reasonStraighterHorizon
+        case .framing: .reasonSubjectWellPlaced
+        case .othersEyesOpen: .reasonOthersEyesOpen
+        case .othersFaceQuality: .reasonOthersLookBetter
+        case .style: .reasonMatchesYourStyle
+        }
+    }
+
+    var weakness: LocalizedStringResource {
+        switch self {
+        case .sharpness: .reasonLessSharp
+        case .faceSharpness: .reasonSofterFace
+        case .faceQuality: .reasonWeakerFace
+        case .eyesOpen: .reasonEyesLessOpen
+        case .exposure: .reasonWorseExposure
+        case .aesthetics: .reasonWeakerComposition
+        case .lensClean: .reasonLensSmudge
+        case .resolution: .reasonLowerResolution
+        case .favorite: .signalFavorite  // never a weakness: the ranker doesn't name it
+        case .contrast: .reasonFlatter
+        case .colorfulness: .reasonDullerColors
+        case .horizon: .reasonTiltedHorizon
+        case .framing: .reasonSubjectLessWellPlaced
+        case .othersEyesOpen: .reasonOthersEyesLessOpen
+        case .othersFaceQuality: .reasonOthersLookWorse
+        case .style: .reasonLessYourStyle
+        }
+    }
+
     var symbol: String {
         switch self {
         case .sharpness: "camera.aperture"
