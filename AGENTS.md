@@ -46,6 +46,9 @@ Every user-facing string is a symbol generated from `Auslese/Resources/Localizab
 - Plurals are catalog variations and must show the number; a label without the number uses two
   keys (`…group_reviewed` / `…groups_reviewed`).
 - Strings that are data stay `String`: album names, log messages, file names.
+- The Developer menu and window (`UI/Developer/`, Debug builds only, wrapped in `#if DEBUG`) never ship:
+  their words are English `Text(verbatim:)`, never in the catalog. `SWIFT_EMIT_LOC_STRINGS` would extract
+  any other literal there.
 
 ## UI conventions
 

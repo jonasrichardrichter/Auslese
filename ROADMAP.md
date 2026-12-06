@@ -65,6 +65,7 @@ Concepts: `docs/konzept-lernen-2026-12-06.md`, `docs/konzept-gruppenarten-2026-1
 ### Tuning on a real library
 
 - [x] Development test run (`-AusleseTestRun YES`, Debug only): confirming deletes nothing and records every finished group as computed, with photo identifiers, for tuning grouping and ranking offline
+- [x] Developer menu and window (Debug only): test run switch, live data, the test run's agreement, reveal files, copy a group as JSON, rescan and re-analyze
 - [ ] Replay the recorded choices and tune the ranking until at least 95 % of groups keep exactly the suggestion
 
 ### Other QoL improvements

@@ -190,10 +190,10 @@ actor Store {
 
     // MARK: Test runs
 
+    nonisolated var libraryFile: URL? { modelContainer.configurations.first { $0.name == "Library" }?.url }
+
     /// Groups finished in a test run, one JSON object per line next to the library, for improving the ranking offline.
-    nonisolated var choicesFile: URL? {
-        modelContainer.configurations.first { $0.name == "Library" }?.url.deletingLastPathComponent().appending(path: "Choices.jsonl")
-    }
+    nonisolated var choicesFile: URL? { libraryFile?.deletingLastPathComponent().appending(path: "Choices.jsonl") }
 
     private static let floats = (positiveInfinity: "inf", negativeInfinity: "-inf", nan: "nan")
 

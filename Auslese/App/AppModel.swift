@@ -37,9 +37,9 @@ final class AppModel {
         ? UserDefaults(suiteName: "eu.jonasrichter.auslese.mock")!
         : isTesting ? UserDefaults(suiteName: "eu.jonasrichter.auslese.tests")! : .standard
 
-    /// Development only, set by `-AusleseTestRun YES` in Debug builds: confirming keeps every photo and records each
-    /// finished group (`Store.record`), for tuning the ranking on a real library.
-    @ObservationIgnored var isTestRun = false
+    /// Development only, set in Debug builds by `-AusleseTestRun YES` or Developer → Test Run: confirming keeps every photo
+    /// and records each finished group (`Store.record`), for tuning grouping and ranking on a real library.
+    var isTestRun = false
 
     /// Saved on every change, and every change takes effect right away.
     var settings: AppSettings {
@@ -103,9 +103,9 @@ final class AppModel {
 
     @ObservationIgnored let undoManager = UndoManager()
     @ObservationIgnored let source: any PhotoSource
-    @ObservationIgnored private var store: Store?
-    @ObservationIgnored private var assets: [String: PhotoAsset] = [:]
-    @ObservationIgnored private var analyses: [String: PhotoAnalysis] = [:]
+    @ObservationIgnored private(set) var store: Store?
+    @ObservationIgnored private(set) var assets: [String: PhotoAsset] = [:]
+    @ObservationIgnored private(set) var analyses: [String: PhotoAnalysis] = [:]
     @ObservationIgnored private var requestedSizes: Set<String> = []
     @ObservationIgnored private var scanTask: Task<Void, Never>?
     @ObservationIgnored private var libraryTask: Task<Void, Never>?

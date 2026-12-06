@@ -21,7 +21,7 @@ struct AusleseApp: App {
                     // Unit tests run inside the app; keep them away from the real library and database.
                     guard !AppModel.isTesting else { return }
                     #if DEBUG
-                        model.isTestRun = UserDefaults.standard.bool(forKey: "AusleseTestRun")
+                        model.isTestRun = AppModel.defaults.bool(forKey: DeveloperCommands.testRunKey)
                     #endif
                     await model.start()
                 }
@@ -32,7 +32,12 @@ struct AusleseApp: App {
                 : model.settings.hasCompletedOnboarding ? WindowSize.app : WindowSize.onboarding
         )
         .restorationBehavior(WindowSize.screenshots ? .disabled : .automatic)
-        .commands { ReviewCommands(model: model) }
+        .commands {
+            ReviewCommands(model: model)
+            #if DEBUG
+                DeveloperCommands(model: model)
+            #endif
+        }
 
         Window(.menuAbout, id: "about") {
             AboutView()
@@ -46,6 +51,15 @@ struct AusleseApp: App {
             SettingsView()
                 .environment(model)
         }
+
+        #if DEBUG
+            Window(Text(verbatim: "Developer"), id: DeveloperCommands.window) {
+                DeveloperView()
+                    .environment(model)
+            }
+            .defaultLaunchBehavior(.suppressed)
+            .restorationBehavior(.disabled)
+        #endif
     }
 }
 

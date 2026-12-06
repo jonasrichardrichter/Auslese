@@ -19,6 +19,7 @@ Auslese/
                    MockSource, a drawn library with known groups for tools and screenshots
   UI/              SwiftUI views (macOS), one folder per feature
     Onboarding/  Review/  Confirm/  Settings/
+    Developer/     Debug builds only: the Developer menu and window
     Components/    shared views, styles and labels
   Resources/       asset catalog, app icon, string catalogs
   Auslese.docc/    DocC catalog: start page, performance, calibration, screenshots
@@ -219,6 +220,12 @@ feature and face prints, what the ranker gave it and what was suggested and kept
 `members` again reproduces the order shown, so grouping and ranking can be tuned on real choices without
 touching Photos; the identifiers let a tool look at a photo again. Release builds ignore the flag. To review the same photos again afterwards,
 forget the history in Settings → Advanced.
+
+Debug builds also have a Developer menu: the test run as a switch (saved per environment, so a mock run
+never changes the real one), a Developer window next to the main one with what the app knows right now
+(scan, groups per kind, decisions, learned weights against their priors, the test run's agreement with
+the suggestion, the current group's scores and reasons), and actions for bug fixing: reveal the library
+and the log file, copy the current group with its raw signals as JSON, rescan, re-analyze every photo.
 
 ## Future steps (not built)
 
