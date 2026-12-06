@@ -19,14 +19,14 @@ struct AusleseApp: App {
                 .environment(model)
                 .task {
                     // Unit tests run inside the app; keep them away from the real library and database.
-                    guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
+                    guard !AppModel.isTesting else { return }
                     await model.start()
                 }
         }
         .defaultSize(
             WindowSize.screenshots
                 ? WindowSize.screenshot
-                : AppModel.defaults.bool(forKey: "hasCompletedOnboarding") ? WindowSize.app : WindowSize.onboarding
+                : model.settings.hasCompletedOnboarding ? WindowSize.app : WindowSize.onboarding
         )
         .restorationBehavior(WindowSize.screenshots ? .disabled : .automatic)
         .commands { ReviewCommands(model: model) }

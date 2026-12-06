@@ -17,8 +17,8 @@ struct GeneralPane: View {
         @Bindable var model = model
         Form {
             Section {
-                Picker(selection: $model.keepSuggestion) {
-                    ForEach(AppModel.KeepSuggestion.allCases) { suggestion in
+                Picker(selection: $model.settings.keepSuggestion) {
+                    ForEach(AppSettings.KeepSuggestion.allCases) { suggestion in
                         VStack(alignment: .leading, spacing: 2) {
                             Text(suggestion.title)
                             Text(suggestion.detail).font(.caption).foregroundStyle(.secondary)
@@ -30,7 +30,7 @@ struct GeneralPane: View {
                 }
                 .pickerStyle(.radioGroup)
 
-                Toggle(isOn: $model.protectFavorites) {
+                Toggle(isOn: $model.settings.protectFavorites) {
                     Label {
                         Text(.settingsGeneralProtectFavorites)
                         Text(.settingsGeneralProtectFavoritesFooter)
@@ -45,8 +45,8 @@ struct GeneralPane: View {
             }
 
             Section {
-                Picker(selection: $model.removalTarget) {
-                    ForEach(AppModel.RemovalTarget.allCases) { target in
+                Picker(selection: $model.settings.removalTarget) {
+                    ForEach(AppSettings.RemovalTarget.allCases) { target in
                         VStack(alignment: .leading, spacing: 2) {
                             Text(target.title)
                             Text(target.detail).font(.caption).foregroundStyle(.secondary)

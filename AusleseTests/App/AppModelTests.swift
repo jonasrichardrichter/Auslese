@@ -16,16 +16,13 @@ import Testing
 struct AppModelTests {
     @Test func filterHidesReviewedGroupsAndShowsCloseCalls() {
         let model = AppModel.preview()
-        let saved = model.groupFilter
-        defer { model.groupFilter = saved }  // the filter is a setting; leave the user's choice alone
-
-        model.groupFilter = .closeCalls
+        model.settings.groupFilter = .closeCalls
         #expect(model.visibleGroups.map(\.id) == ["preview-0", "preview-2"])
         model.select("preview-0")
         model.accept()  // done, so hidden: on to the next close call
         #expect(model.selection == "preview-2")
 
-        model.groupFilter = .unreviewed
+        model.settings.groupFilter = .unreviewed
         #expect(model.visibleGroups.map(\.id) == ["preview-1", "preview-2"])
         model.select("preview-0")
         model.moveGroup(1)  // from a hidden group to its next visible neighbor
@@ -52,10 +49,7 @@ struct AppModelTests {
 
     @Test func reviewAlbumCommitsWithoutFreeingSpace() async throws {
         let model = AppModel.preview(staged: true)
-        let saved = (model.removalTarget, model.keepSuggestion)
-        defer { (model.removalTarget, model.keepSuggestion) = saved }
-
-        (model.removalTarget, model.keepSuggestion) = (.album, .best)
+        model.settings.removalTarget = .album
         let removal = model.pendingRemoval
         await model.commit()
         #expect(!removal.isEmpty && model.pendingRemoval.isEmpty)

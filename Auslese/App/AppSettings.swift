@@ -1,0 +1,99 @@
+//
+//  AppSettings.swift
+//  Auslese
+//
+//  Created by Jonas Richard Richter on 06.12.26.
+//  Copyright © 2026 Jonas Richard Richter.
+//  SPDX-License-Identifier: GPL-3.0-or-later
+//
+
+import Foundation
+
+/// What the user chose in onboarding and Settings, each value under its own `UserDefaults` key.
+/// `AppModel` saves it on every change and reacts to what changed.
+struct AppSettings: Equatable {
+    /// Which photos start out as "keep" before the user decides.
+    enum KeepSuggestion: String, CaseIterable, Identifiable {
+        case best, allGood
+        var id: Self { self }
+    }
+
+    enum DateRange: String, CaseIterable, Identifiable {
+        case any, month, year, custom
+        var id: Self { self }
+    }
+
+    /// Which groups the sidebar lists: all, the ones not reviewed yet, or the close calls among those.
+    enum GroupFilter: String, CaseIterable, Identifiable {
+        case all, unreviewed, closeCalls
+        var id: Self { self }
+    }
+
+    /// Where photos marked for deletion go when the user confirms.
+    enum RemovalTarget: String, CaseIterable, Identifiable {
+        case recentlyDeleted, album
+        var id: Self { self }
+    }
+
+    var grouping = GroupingMode.balanced
+    var keepSuggestion = KeepSuggestion.best
+    var protectFavorites = true
+    var removalTarget = RemovalTarget.recentlyDeleted
+    var downloadForAnalysis = true
+    /// The last scan selection is remembered, so later launches go straight to review.
+    var collectionID: String?
+    var dateRange = DateRange.any
+    var customStart = Calendar.current.date(byAdding: .month, value: -1, to: .now) ?? .now
+    var customEnd = Date.now
+    var groupFilter = GroupFilter.all
+    var hasCompletedOnboarding = false
+
+    /// A first launch: nothing chosen yet.
+    init() {}
+
+    init(defaults: UserDefaults) {
+        grouping = defaults.string(forKey: "grouping").flatMap(GroupingMode.init) ?? grouping
+        keepSuggestion = defaults.string(forKey: "keepSuggestion").flatMap(KeepSuggestion.init) ?? keepSuggestion
+        protectFavorites = defaults.object(forKey: "protectFavorites") as? Bool ?? protectFavorites
+        removalTarget = defaults.string(forKey: "removalTarget").flatMap(RemovalTarget.init) ?? removalTarget
+        downloadForAnalysis = defaults.object(forKey: "downloadForAnalysis") as? Bool ?? downloadForAnalysis
+        collectionID = defaults.string(forKey: "collectionID")
+        dateRange = defaults.string(forKey: "dateRange").flatMap(DateRange.init) ?? dateRange
+        customStart = defaults.object(forKey: "customStart") as? Date ?? customStart
+        customEnd = defaults.object(forKey: "customEnd") as? Date ?? customEnd
+        groupFilter = defaults.string(forKey: "groupFilter").flatMap(GroupFilter.init) ?? groupFilter
+        hasCompletedOnboarding = defaults.bool(forKey: "hasCompletedOnboarding")
+    }
+
+    func save(to defaults: UserDefaults) {
+        defaults.set(grouping.rawValue, forKey: "grouping")
+        defaults.set(keepSuggestion.rawValue, forKey: "keepSuggestion")
+        defaults.set(protectFavorites, forKey: "protectFavorites")
+        defaults.set(removalTarget.rawValue, forKey: "removalTarget")
+        defaults.set(downloadForAnalysis, forKey: "downloadForAnalysis")
+        defaults.set(collectionID, forKey: "collectionID")
+        defaults.set(dateRange.rawValue, forKey: "dateRange")
+        defaults.set(customStart, forKey: "customStart")
+        defaults.set(customEnd, forKey: "customEnd")
+        defaults.set(groupFilter.rawValue, forKey: "groupFilter")
+        defaults.set(hasCompletedOnboarding, forKey: "hasCompletedOnboarding")
+    }
+
+    /// What a scan reads: the album and the time range.
+    var scope: ScanScope {
+        let calendar = Calendar.current
+        var scope = ScanScope(collectionID: collectionID)
+        switch dateRange {
+        case .any:
+            break
+        case .month:
+            scope.start = calendar.date(byAdding: .day, value: -30, to: .now)
+        case .year:
+            scope.start = calendar.date(byAdding: .year, value: -1, to: .now)
+        case .custom:
+            scope.start = calendar.startOfDay(for: customStart)
+            scope.end = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: customEnd))
+        }
+        return scope
+    }
+}

@@ -35,7 +35,7 @@ extension GroupingMode {
     }
 }
 
-extension AppModel.KeepSuggestion {
+extension AppSettings.KeepSuggestion {
     var title: LocalizedStringResource {
         switch self {
         case .best: .keepSuggestionBestTitle
@@ -51,7 +51,7 @@ extension AppModel.KeepSuggestion {
     }
 }
 
-extension AppModel.RemovalTarget {
+extension AppSettings.RemovalTarget {
     var title: LocalizedStringResource {
         switch self {
         case .recentlyDeleted: .removalRecentlyDeletedTitle
@@ -77,7 +77,7 @@ extension Preferences.Emphasis {
     }
 }
 
-extension AppModel.DateRange {
+extension AppSettings.DateRange {
     var title: LocalizedStringResource {
         switch self {
         case .any: .dateRangeAny
@@ -88,7 +88,7 @@ extension AppModel.DateRange {
     }
 }
 
-extension AppModel.GroupFilter {
+extension AppSettings.GroupFilter {
     var title: LocalizedStringResource {
         switch self {
         case .all: .groupFilterAll

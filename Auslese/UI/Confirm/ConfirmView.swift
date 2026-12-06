@@ -23,7 +23,7 @@ struct ConfirmView: View {
 
     var body: some View {
         let removing = candidates.filter { model.decisions[$0]?.keep == false }
-        let toAlbum = model.removalTarget == .album
+        let toAlbum = model.settings.removalTarget == .album
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(

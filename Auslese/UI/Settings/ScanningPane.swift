@@ -20,7 +20,7 @@ struct ScanningPane: View {
         let albums = model.collections.filter { !$0.isSmart }
         Form {
             Section {
-                Picker(selection: $model.collectionID) {
+                Picker(selection: $model.settings.collectionID) {
                     Label(.scanOptionsAllPhotos, systemImage: "photo.on.rectangle.angled").tag(String?.none)
                     if !smart.isEmpty { Divider() }
                     ForEach(smart) { Label($0.title, systemImage: $0.symbol).tag(Optional($0.id)) }
@@ -30,17 +30,18 @@ struct ScanningPane: View {
                     Label(.scanOptionsSectionPhotos, systemImage: "photo.on.rectangle")
                 }
 
-                Picker(selection: $model.dateRange.animation(.snappy)) {
-                    ForEach(AppModel.DateRange.allCases) { Text($0.title).tag($0) }
+                Picker(selection: $model.settings.dateRange.animation(.snappy)) {
+                    ForEach(AppSettings.DateRange.allCases) { Text($0.title).tag($0) }
                 } label: {
                     Label(.scanOptionsSectionTime, systemImage: "calendar")
                 }
-                if model.dateRange == .custom {
-                    DatePicker(.scanOptionsDateFrom, selection: $model.customStart, displayedComponents: .date)
-                    DatePicker(.scanOptionsDateTo, selection: $model.customEnd, in: model.customStart..., displayedComponents: .date)
+                if model.settings.dateRange == .custom {
+                    DatePicker(.scanOptionsDateFrom, selection: $model.settings.customStart, displayedComponents: .date)
+                    DatePicker(
+                        .scanOptionsDateTo, selection: $model.settings.customEnd, in: model.settings.customStart..., displayedComponents: .date)
                 }
 
-                Picker(selection: $model.grouping) {
+                Picker(selection: $model.settings.grouping) {
                     ForEach(GroupingMode.allCases) { mode in
                         VStack(alignment: .leading, spacing: 2) {
                             Text(mode.title)
@@ -59,7 +60,7 @@ struct ScanningPane: View {
             }
 
             Section {
-                Toggle(isOn: $model.downloadForAnalysis) {
+                Toggle(isOn: $model.settings.downloadForAnalysis) {
                     Label {
                         Text(.settingsScanningDownloadPreviews)
                         Text(.settingsScanningDownloadPreviewsFooter)
@@ -81,6 +82,6 @@ struct ScanningPane: View {
 
 #Preview("Scanning, custom range") {
     let model = AppModel.preview()
-    model.dateRange = .custom
+    model.settings.dateRange = .custom
     return ScanningPane().environment(model)
 }

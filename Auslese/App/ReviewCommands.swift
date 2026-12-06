@@ -35,7 +35,7 @@ struct ReviewCommands: Commands {
         }
 
         CommandGroup(after: .help) {
-            Button(.onboardingWelcomeTitle) { model.hasCompletedOnboarding = false }
+            Button(.onboardingWelcomeTitle) { model.settings.hasCompletedOnboarding = false }
                 .disabled(model.confirming)
             Button(.menuExportLogs) { model.exportingLogs = true }
         }
@@ -51,8 +51,8 @@ struct ReviewCommands: Commands {
             }
             .disabled(model.layout != .compare || !model.canReview)
             Divider()
-            Picker(.groupFilterLabel, selection: Bindable(model).groupFilter) {
-                ForEach(AppModel.GroupFilter.allCases) { Text($0.title).tag($0) }
+            Picker(.groupFilterLabel, selection: Bindable(model).settings.groupFilter) {
+                ForEach(AppSettings.GroupFilter.allCases) { Text($0.title).tag($0) }
             }
             .pickerStyle(.inline)
             Divider()

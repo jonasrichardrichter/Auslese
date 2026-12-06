@@ -28,7 +28,7 @@ struct ScanConfigurationForm: View {
     var body: some View {
         @Bindable var model = model
         VStack(alignment: .leading, spacing: 26) {
-            let album = model.collectionID.flatMap { id in model.collections.first { $0.id == id }?.title }
+            let album = model.settings.collectionID.flatMap { id in model.collections.first { $0.id == id }?.title }
             section(
                 .scanOptionsSectionPhotos, systemImage: "photo.on.rectangle", folding: .photos,
                 choice: album ?? String(localized: .scanOptionsAllPhotos)
@@ -37,14 +37,14 @@ struct ScanConfigurationForm: View {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 10)], spacing: 10) {
                     ChoiceCard(
                         title: Text(.scanOptionsAllPhotos), subtitle: Text(.scanOptionsAllPhotosDetail), symbol: "photo.on.rectangle.angled",
-                        selected: model.collectionID == nil, accent: accent
-                    ) { model.collectionID = nil }
+                        selected: model.settings.collectionID == nil, accent: accent
+                    ) { model.settings.collectionID = nil }
                     ForEach(visible) { collection in
                         ChoiceCard(
                             title: Text(collection.title), subtitle: Text(.scanOptionsAlbumPhotoCount(count: collection.count)),
-                            symbol: collection.symbol, selected: model.collectionID == collection.id, accent: accent
+                            symbol: collection.symbol, selected: model.settings.collectionID == collection.id, accent: accent
                         ) {
-                            model.collectionID = collection.id
+                            model.settings.collectionID = collection.id
                         }
                     }
                 }
@@ -58,18 +58,19 @@ struct ScanConfigurationForm: View {
                 }
             }
 
-            section(.scanOptionsSectionTime, systemImage: "calendar", folding: .time, choice: String(localized: model.dateRange.title)) {
+            section(.scanOptionsSectionTime, systemImage: "calendar", folding: .time, choice: String(localized: model.settings.dateRange.title)) {
                 HStack(spacing: 8) {
-                    ForEach(AppModel.DateRange.allCases) { range in
-                        Chip(title: range.title, selected: model.dateRange == range, accent: accent) {
-                            withAnimation(reduceMotion ? nil : .snappy) { model.dateRange = range }
+                    ForEach(AppSettings.DateRange.allCases) { range in
+                        Chip(title: range.title, selected: model.settings.dateRange == range, accent: accent) {
+                            withAnimation(reduceMotion ? nil : .snappy) { model.settings.dateRange = range }
                         }
                     }
                 }
-                if model.dateRange == .custom {
+                if model.settings.dateRange == .custom {
                     HStack(spacing: 10) {
-                        DatePicker(.scanOptionsDateFrom, selection: $model.customStart, displayedComponents: .date)
-                        DatePicker(.scanOptionsDateTo, selection: $model.customEnd, in: model.customStart..., displayedComponents: .date)
+                        DatePicker(.scanOptionsDateFrom, selection: $model.settings.customStart, displayedComponents: .date)
+                        DatePicker(
+                            .scanOptionsDateTo, selection: $model.settings.customEnd, in: model.settings.customStart..., displayedComponents: .date)
                     }
                     .datePickerStyle(.field)
                     .transition(.opacity.combined(with: .move(edge: .top)))
@@ -81,8 +82,8 @@ struct ScanConfigurationForm: View {
                     ForEach(GroupingMode.allCases) { mode in
                         ChoiceCard(
                             title: Text(mode.title), subtitle: Text(mode.detail), symbol: mode.symbol,
-                            selected: model.grouping == mode, accent: accent, minHeight: 84
-                        ) { model.grouping = mode }
+                            selected: model.settings.grouping == mode, accent: accent, minHeight: 84
+                        ) { model.settings.grouping = mode }
                     }
                 }
             }

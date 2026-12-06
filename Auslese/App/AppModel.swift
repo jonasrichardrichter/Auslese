@@ -16,28 +16,6 @@ import SwiftUI
 final class AppModel {
     enum Screen { case onboarding, access, review }
     enum Layout { case grid, compare }
-    /// Which photos start out as "keep" before the user decides.
-    enum KeepSuggestion: String, CaseIterable, Identifiable {
-        case best, allGood
-        var id: Self { self }
-    }
-
-    enum DateRange: String, CaseIterable, Identifiable {
-        case any, month, year, custom
-        var id: Self { self }
-    }
-
-    /// Which groups the sidebar lists: all, the ones not reviewed yet, or the close calls among those.
-    enum GroupFilter: String, CaseIterable, Identifiable {
-        case all, unreviewed, closeCalls
-        var id: Self { self }
-    }
-
-    /// Where photos marked for deletion go when the user confirms.
-    enum RemovalTarget: String, CaseIterable, Identifiable {
-        case recentlyDeleted, album
-        var id: Self { self }
-    }
 
     struct ScanProgress: Equatable {
         var total = 0
@@ -52,69 +30,30 @@ final class AppModel {
 
     // MARK: Settings
 
-    /// On a mock library (`-AusleseMock`), settings live apart so trying things never changes the real ones.
-    static let defaults = MockSource.launchCount > 0 ? UserDefaults(suiteName: "eu.jonasrichter.auslese.mock")! : .standard
+    /// Tests run inside the app; their settings and data stay apart from the real ones.
+    static let isTesting = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+    /// On a mock library (`-AusleseMock`) or under tests, settings live apart so trying things never changes the real ones.
+    static let defaults =
+        MockSource.launchCount > 0
+        ? UserDefaults(suiteName: "eu.jonasrichter.auslese.mock")!
+        : isTesting ? UserDefaults(suiteName: "eu.jonasrichter.auslese.tests")! : .standard
 
-    var grouping = GroupingMode(rawValue: AppModel.defaults.string(forKey: "grouping") ?? "") ?? .balanced {
+    /// Saved on every change, and every change takes effect right away.
+    var settings: AppSettings {
         didSet {
-            AppModel.defaults.set(grouping.rawValue, forKey: "grouping")
-            regroup()
+            settings.save(to: AppModel.defaults)
+            let old = oldValue
+            if settings.grouping != old.grouping { regroup() }
+            if settings.keepSuggestion != old.keepSuggestion || settings.protectFavorites != old.protectFavorites { loadSizes() }
+            if (settings.collectionID, settings.dateRange, settings.customStart, settings.customEnd)
+                != (old.collectionID, old.dateRange, old.customStart, old.customEnd)
+            {
+                scheduleRescan()
+            }
+            if settings.groupFilter != old.groupFilter, let group = currentGroup, !isVisible(group) {
+                select(visibleGroups.first?.id ?? group.id)
+            }
         }
-    }
-    var keepSuggestion = KeepSuggestion(rawValue: AppModel.defaults.string(forKey: "keepSuggestion") ?? "") ?? .best {
-        didSet {
-            AppModel.defaults.set(keepSuggestion.rawValue, forKey: "keepSuggestion")
-            loadSizes()
-        }
-    }
-    var protectFavorites = AppModel.defaults.object(forKey: "protectFavorites") as? Bool ?? true {
-        didSet {
-            AppModel.defaults.set(protectFavorites, forKey: "protectFavorites")
-            loadSizes()
-        }
-    }
-    var removalTarget = RemovalTarget(rawValue: AppModel.defaults.string(forKey: "removalTarget") ?? "") ?? .recentlyDeleted {
-        didSet { AppModel.defaults.set(removalTarget.rawValue, forKey: "removalTarget") }
-    }
-    var downloadForAnalysis = AppModel.defaults.object(forKey: "downloadForAnalysis") as? Bool ?? true {
-        didSet { AppModel.defaults.set(downloadForAnalysis, forKey: "downloadForAnalysis") }
-    }
-    // The last scan selection is remembered so later launches go straight to review.
-    var collectionID = AppModel.defaults.string(forKey: "collectionID") {
-        didSet {
-            AppModel.defaults.set(collectionID, forKey: "collectionID")
-            scheduleRescan()
-        }
-    }
-    var dateRange = DateRange(rawValue: AppModel.defaults.string(forKey: "dateRange") ?? "") ?? .any {
-        didSet {
-            AppModel.defaults.set(dateRange.rawValue, forKey: "dateRange")
-            scheduleRescan()
-        }
-    }
-    var customStart =
-        AppModel.defaults.object(forKey: "customStart") as? Date
-        ?? Calendar.current.date(byAdding: .month, value: -1, to: .now) ?? .now
-    {
-        didSet {
-            AppModel.defaults.set(customStart, forKey: "customStart")
-            scheduleRescan()
-        }
-    }
-    var customEnd = AppModel.defaults.object(forKey: "customEnd") as? Date ?? .now {
-        didSet {
-            AppModel.defaults.set(customEnd, forKey: "customEnd")
-            scheduleRescan()
-        }
-    }
-    var groupFilter = GroupFilter(rawValue: AppModel.defaults.string(forKey: "groupFilter") ?? "") ?? .all {
-        didSet {
-            AppModel.defaults.set(groupFilter.rawValue, forKey: "groupFilter")
-            if let group = currentGroup, !isVisible(group) { select(visibleGroups.first?.id ?? group.id) }
-        }
-    }
-    var hasCompletedOnboarding = AppModel.defaults.bool(forKey: "hasCompletedOnboarding") {
-        didSet { AppModel.defaults.set(hasCompletedOnboarding, forKey: "hasCompletedOnboarding") }
     }
 
     // MARK: State
@@ -148,7 +87,7 @@ final class AppModel {
     private(set) var redoTitle: String?
     /// True while the library is read or analyzed; the empty state waits for it.
     /// Starts true after onboarding because launch immediately loads the library.
-    private(set) var isUpdating = AppModel.defaults.bool(forKey: "hasCompletedOnboarding")
+    private(set) var isUpdating: Bool
 
     @ObservationIgnored let undoManager = UndoManager()
     @ObservationIgnored let source: any PhotoSource
@@ -169,44 +108,29 @@ final class AppModel {
     @ObservationIgnored private var persistence: Task<Void, Never>?
     @ObservationIgnored private var hasPruned = false
 
-    init(source: any PhotoSource = PhotosLibrarySource()) {
+    init(source: any PhotoSource = PhotosLibrarySource(), settings: AppSettings = AppSettings(defaults: AppModel.defaults)) {
         self.source = source
+        self.settings = settings
+        isUpdating = settings.hasCompletedOnboarding
         if source is MockSource { access = .authorized }
     }
 
     var hasAccess: Bool { access == .authorized || access == .limited }
     var canAskForAccess: Bool { access == .notDetermined }
     var screen: Screen {
-        !hasCompletedOnboarding ? .onboarding : !hasAccess ? .access : .review
+        !settings.hasCompletedOnboarding ? .onboarding : !hasAccess ? .access : .review
     }
     var canReview: Bool { screen == .review && !confirming && celebration == nil && currentGroup != nil }
     var currentGroup: PhotoGroup? { groups.first { $0.id == selection } }
     /// The groups the sidebar shows under `groupFilter`, in the same order as `groups`.
-    var visibleGroups: [PhotoGroup] { groupFilter == .all ? groups : groups.filter(isVisible) }
+    var visibleGroups: [PhotoGroup] { settings.groupFilter == .all ? groups : groups.filter(isVisible) }
 
     func isVisible(_ group: PhotoGroup) -> Bool {
-        switch groupFilter {
+        switch settings.groupFilter {
         case .all: true
         case .unreviewed: !isDone(group)
         case .closeCalls: !isDone(group) && group.isCloseCall
         }
-    }
-
-    var scope: ScanScope {
-        let calendar = Calendar.current
-        var scope = ScanScope(collectionID: collectionID)
-        switch dateRange {
-        case .any:
-            break
-        case .month:
-            scope.start = calendar.date(byAdding: .day, value: -30, to: .now)
-        case .year:
-            scope.start = calendar.date(byAdding: .year, value: -1, to: .now)
-        case .custom:
-            scope.start = calendar.startOfDay(for: customStart)
-            scope.end = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: customEnd))
-        }
-        return scope
     }
 
     var pendingRemoval: [String] { decisions.filter { !$0.value.committed && !$0.value.keep }.map(\.key).sorted() }
@@ -252,9 +176,9 @@ final class AppModel {
         Log.app.info(source is MockSource ? "Mock library, Photos untouched" : "Photos access: \(access.logName)")
         guard hasAccess else { return }
         collections = await source.collections()
-        if let id = collectionID, !collections.contains(where: { $0.id == id }) { collectionID = nil }
+        if let id = settings.collectionID, !collections.contains(where: { $0.id == id }) { settings.collectionID = nil }
         observeLibrary()
-        if hasCompletedOnboarding, progress == nil, groups.isEmpty { update() }
+        if settings.hasCompletedOnboarding, progress == nil, groups.isEmpty { update() }
     }
 
     func requestAccess() async {
@@ -271,7 +195,7 @@ final class AppModel {
             Log.app.notice("Photos access granted in System Settings: \(access.logName)")
             Task { collections = await source.collections() }
             observeLibrary()
-            if hasCompletedOnboarding { update() }
+            if settings.hasCompletedOnboarding { update() }
         }
     }
 
@@ -279,8 +203,8 @@ final class AppModel {
 
     /// Applies the configuration from the setup screen and starts over.
     func scan() {
-        Log.scan.info(
-            "Scan configured: \(collectionID == nil ? "all photos" : "one album"), \(dateRange.rawValue) time, \(grouping.rawValue) grouping")
+        let album = settings.collectionID == nil ? "all photos" : "one album"
+        Log.scan.info("Scan configured: \(album), \(settings.dateRange.rawValue) time, \(settings.grouping.rawValue) grouping")
         scanTask?.cancel()
         undoManager.removeAllActions()
         updateUndoTitles()
@@ -292,13 +216,13 @@ final class AppModel {
 
     /// The last onboarding step: from here on scanning runs continuously.
     func finishOnboarding() {
-        hasCompletedOnboarding = true
+        settings.hasCompletedOnboarding = true
         if hasAccess { scan() }
     }
 
     /// Configuration changed in Settings: start over once the user stops clicking.
     private func scheduleRescan() {
-        guard hasCompletedOnboarding, hasAccess else { return }
+        guard settings.hasCompletedOnboarding, hasAccess else { return }
         rescanTask?.cancel()
         rescanTask = Task {
             try? await Task.sleep(for: .seconds(0.6))
@@ -308,7 +232,7 @@ final class AppModel {
 
     /// Brings groups up to date with the library without disturbing the review.
     func refresh() {
-        guard hasAccess, hasCompletedOnboarding else { return }
+        guard hasAccess, settings.hasCompletedOnboarding else { return }
         if scanTask != nil { refreshQueued = true } else { update() }
     }
 
@@ -324,7 +248,7 @@ final class AppModel {
     private func update() {
         updateGeneration += 1
         let generation = updateGeneration
-        let scope = scope
+        let scope = settings.scope
         isUpdating = true
         scanTask = Task {
             await runUpdate(scope: scope)
@@ -369,7 +293,7 @@ final class AppModel {
 
         // Local photos first; iCloud-only ones afterwards as small previews, if allowed.
         let inCloud = await analyze(todo, allowNetwork: false)
-        if downloadForAnalysis, !inCloud.isEmpty, !Task.isCancelled {
+        if settings.downloadForAnalysis, !inCloud.isEmpty, !Task.isCancelled {
             progress?.downloading = true
             progress?.remainingInCloud = inCloud.count
             _ = await analyze(inCloud, allowNetwork: true)
@@ -455,7 +379,7 @@ final class AppModel {
 
     private func rebuildGroups() async {
         let started = ContinuousClock.now
-        let (assets, analyses, mode, preferences) = (assets, analyses, grouping, preferences)
+        let (assets, analyses, mode, preferences) = (assets, analyses, settings.grouping, preferences)
         let settled = Set(decisions.filter(\.value.committed).keys)
         let (groups, memo) = await Grouper.rankedGroups(
             assets: assets, analyses: analyses, mode: mode, bias: preferences.groupingBias,
@@ -528,8 +452,8 @@ final class AppModel {
     /// Before the user decides: the best photo, every Good one if chosen, and favorites if protected.
     func suggestsKeeping(_ id: String, in group: PhotoGroup) -> Bool {
         if group.photos.first?.id == id { return true }
-        if protectFavorites, assets[id]?.isFavorite == true { return true }
-        return keepSuggestion == .allGood && group.photos.first { $0.id == id }?.standing == .good
+        if settings.protectFavorites, assets[id]?.isFavorite == true { return true }
+        return settings.keepSuggestion == .allGood && group.photos.first { $0.id == id }?.standing == .good
     }
 
     func isDone(_ group: PhotoGroup) -> Bool { group.photos.allSatisfy { decisions[$0.id] != nil } }
@@ -585,7 +509,7 @@ final class AppModel {
     /// Moves staged deletions to Recently Deleted (or the review album), then learns from every finished group.
     func commit() async {
         let removal = pendingRemoval
-        let toAlbum = removalTarget == .album
+        let toAlbum = settings.removalTarget == .album
         let freed = toAlbum ? 0 : bytes(removal)
         let kept = decisions.values.count { !$0.committed && $0.keep }
         do {
@@ -756,7 +680,7 @@ extension AppModel {
 extension AppModel {
     /// A model showing `PreviewSource`'s groups, for SwiftUI previews. Never touches Photos or disk.
     static func preview(staged: Bool = false, empty: Bool = false) -> AppModel {
-        let model = AppModel(source: PreviewSource())
+        let model = AppModel(source: PreviewSource(), settings: AppSettings())
         model.isUpdating = false
         guard !empty else { return model }
         model.assets = Dictionary(uniqueKeysWithValues: PreviewSource.assets.map { ($0.id, $0) })

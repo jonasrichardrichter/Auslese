@@ -26,24 +26,24 @@ struct GroupList: View {
             .overlay {
                 if groups.isEmpty, !model.groups.isEmpty {
                     ContentUnavailableView(
-                        model.groupFilter == .closeCalls ? .groupFilterNoCloseCalls : .groupFilterNothingLeft,
-                        systemImage: model.groupFilter == .closeCalls ? "scale.3d" : "checkmark.circle")
+                        model.settings.groupFilter == .closeCalls ? .groupFilterNoCloseCalls : .groupFilterNothingLeft,
+                        systemImage: model.settings.groupFilter == .closeCalls ? "scale.3d" : "checkmark.circle")
                 }
             }
             .toolbar {
                 ToolbarItem {
                     Menu {
-                        Picker(.groupFilterLabel, selection: $model.groupFilter) {
-                            ForEach(AppModel.GroupFilter.allCases) { Text($0.title).tag($0) }
+                        Picker(.groupFilterLabel, selection: $model.settings.groupFilter) {
+                            ForEach(AppSettings.GroupFilter.allCases) { Text($0.title).tag($0) }
                         }
                         .pickerStyle(.inline)
                     } label: {
                         // Filled and tinted while it hides groups, so a shorter list never looks like missing groups.
                         Label(
                             .groupFilterButton,
-                            systemImage: model.groupFilter == .all ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill")
+                            systemImage: model.settings.groupFilter == .all ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill")
                     }
-                    .tint(model.groupFilter == .all ? nil : Color.brand)
+                    .tint(model.settings.groupFilter == .all ? nil : Color.brand)
                     .help(.groupFilterHelp)
                 }
             }
