@@ -12,6 +12,7 @@ import SwiftUI
 struct GroupDetail: View {
     let group: PhotoGroup
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         @Bindable var model = model
@@ -55,9 +56,18 @@ struct GroupDetail: View {
             ToolbarSpacer(.fixed)
             ToolbarItem {
                 let count = model.pendingRemoval.count
-                Button(count > 0 ? .reviewToolbarReviewDeletionsCount(count: count) : .reviewToolbarReviewDeletions, systemImage: "trash") {
+                Button {
                     model.confirming = true
+                } label: {
+                    // Where staged photos go: the count rolls and the trash bounces, so a decision visibly lands here.
+                    Label {
+                        Text(count > 0 ? .reviewToolbarReviewDeletionsCount(count: count) : .reviewToolbarReviewDeletions)
+                            .contentTransition(.numericText(value: Double(count)))
+                    } icon: {
+                        Image(systemName: "trash").symbolEffect(.bounce, value: reduceMotion ? 0 : count)
+                    }
                 }
+                .animation(reduceMotion ? nil : .snappy, value: count)
                 .labelStyle(.titleAndIcon)
                 .buttonStyle(.glassProminent)
                 .tint(Color.brand)

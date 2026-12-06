@@ -77,6 +77,8 @@ struct InspectView: View {
                     )
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
+                    .contentTransition(.symbolEffect(.replace))
+                    .animation(.snappy(duration: 0.2), value: zoomed)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 9)
                     .glassEffect(in: .capsule)
@@ -88,7 +90,9 @@ struct InspectView: View {
         .environment(\.colorScheme, .dark)
         .task(id: photo.id) {
             (image, zoomed, failed) = (nil, false, false)
-            image = await model.image(photo.id, maxPixel: AppModel.inspectPixel)
+            let start = ContinuousClock.now
+            let loaded = await model.image(photo.id, maxPixel: AppModel.inspectPixel)
+            withAnimation(.photoArrival(since: start)) { image = loaded }
             failed = image == nil && !Task.isCancelled  // closed or moved on: cancelled, not failed
         }
     }

@@ -14,6 +14,8 @@ import SwiftUI
 struct DecisionBar: View {
     let group: PhotoGroup
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var warnings = 0
 
     var body: some View {
         let keep = model.focusedPhoto.map { model.keeps($0, in: group) } ?? true
@@ -29,6 +31,9 @@ struct DecisionBar: View {
                 if deletesAll {  // safety: easy to miss in a large group
                     Image(systemName: "exclamationmark.triangle.fill")
                         .foregroundStyle(.orange)
+                        .symbolEffect(.wiggle, options: .nonRepeating, value: warnings)  // pops in, then wiggles once
+                        .transition(.scale(scale: 0.4).combined(with: .opacity))
+                        .onAppear { if !reduceMotion { warnings += 1 } }
                         .help(.decisionAllDeleted)
                         .accessibilityLabel(.decisionAllDeleted)
                 }
@@ -52,6 +57,7 @@ struct DecisionBar: View {
                 .tint(Color.brand)
                 .fixedSize()
             }
+            .animation(reduceMotion ? nil : .spring(duration: 0.35, bounce: 0.45), value: deletesAll)
         }
         .controlSize(.large)
         .padding(.horizontal, 20)

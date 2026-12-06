@@ -95,7 +95,9 @@ struct AllClearView: View {
 struct CelebrationView: View {
     let summary: Cleanup
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var appeared = false
+    @State private var counted = false
 
     var body: some View {
         ZStack {
@@ -122,11 +124,14 @@ struct CelebrationView: View {
                     .multilineTextAlignment(.center)
                 }
                 HStack(spacing: 10) {
-                    if summary.bytes > 0 { stat(summary.bytes.fileSize, .celebrationStatFreed, symbol: "internaldrive") }
+                    if summary.bytes > 0 {
+                        stat(Double(summary.bytes), .celebrationStatFreed, symbol: "internaldrive") { Int64($0).fileSize }
+                    }
                     stat(
-                        summary.groups.formatted(), summary.groups == 1 ? .celebrationStatGroupReviewed : .celebrationStatGroupsReviewed,
-                        symbol: "square.stack")
-                    stat(summary.kept.formatted(), .celebrationStatKept, symbol: "checkmark.circle")
+                        Double(summary.groups), summary.groups == 1 ? .celebrationStatGroupReviewed : .celebrationStatGroupsReviewed,
+                        symbol: "square.stack"
+                    ) { Int($0).formatted() }
+                    stat(Double(summary.kept), .celebrationStatKept, symbol: "checkmark.circle") { Int($0).formatted() }
                 }
                 if summary.deleted > 0 {
                     Text(summary.toAlbum ? .celebrationAlbumHint : .celebrationRecentlyDeletedHint)
@@ -149,19 +154,35 @@ struct CelebrationView: View {
             .shadow(color: .black.opacity(0.25), radius: 30, y: 12)
             Confetti(count: 140)  // in front: the card is opaque
         }
-        .onAppear { appeared = true }
+        .onAppear {
+            appeared = true
+            // The payoff of the review: the numbers count up once the card has landed.
+            withAnimation(.easeOut(duration: 1.1).delay(0.3)) { counted = true }
+        }
     }
 
-    private func stat(_ value: String, _ label: LocalizedStringResource, symbol: String) -> some View {
+    private func stat(_ value: Double, _ label: LocalizedStringResource, symbol: String, format: @escaping (Double) -> String) -> some View {
         VStack(spacing: 4) {
             Image(systemName: symbol).foregroundStyle(Color.brand).frame(height: 20)
-            Text(value).font(.title3.weight(.semibold)).monospacedDigit()
+            CountUp(value: counted || reduceMotion ? value : 0, format: format)
+                .font(.title3.weight(.semibold))
+                .monospacedDigit()
+                .accessibilityLabel(format(value))  // the result, not a number on its way there
             Text(label).font(.caption).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 12)
         .background(Color.primary.opacity(0.05), in: .rect(cornerRadius: 14))
     }
+}
+
+/// A number that passes through every value on its way when it changes inside an animation.
+@Animatable
+private struct CountUp: View {
+    var value: Double
+    @AnimatableIgnored var format: (Double) -> String
+
+    var body: some View { Text(format(value)) }
 }
 
 #Preview("Celebration", traits: .fixedLayout(width: 900, height: 600)) {

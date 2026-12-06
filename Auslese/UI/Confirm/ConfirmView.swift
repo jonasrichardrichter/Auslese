@@ -16,6 +16,7 @@ struct ConfirmView: View {
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var candidates: [String] = []
     @State private var cursor = 0
     @State private var working = false
@@ -31,6 +32,7 @@ struct ConfirmView: View {
                         ? .confirmTitleSave : toAlbum ? .confirmTitleAlbum(count: removing.count) : .confirmTitleDelete(count: removing.count)
                 )
                 .font(.title2.weight(.bold).width(.expanded))
+                .contentTransition(.numericText(value: Double(removing.count)))
                 Text(
                     removing.isEmpty
                         ? .confirmMessageSave
@@ -39,7 +41,10 @@ struct ConfirmView: View {
                             : .confirmMessageDelete(size: model.bytes(removing).fileSize)
                 )
                 .foregroundStyle(.secondary)
+                .contentTransition(.numericText(value: Double(removing.count)))
             }
+            // Keeping a photo here rolls the count and the size down, so the change is seen where it matters.
+            .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: removing.count)
 
             if !candidates.isEmpty {
                 ScrollViewReader { proxy in
@@ -109,7 +114,8 @@ struct ConfirmView: View {
         .padding(24)
         .frame(width: 600)
         .onAppear {
-            candidates = model.pendingRemoval
+            // The sheet opens with its count; only later changes roll.
+            withTransaction(\.disablesAnimations, true) { candidates = model.pendingRemoval }
             gridFocused = true
         }
         // Anything staged while the sheet is open shows up here too: Delete never removes a photo that isn't on screen.
@@ -132,8 +138,10 @@ struct ConfirmView: View {
                         .frame(width: 22, height: 22)
                         .glassEffect(.regular.tint(.green), in: .circle)
                         .padding(4)
+                        .transition(.scale(scale: 0.4).combined(with: .opacity))
                 }
             }
+            .animation(reduceMotion ? .easeOut(duration: 0.15) : .spring(duration: 0.3, bounce: 0.4), value: keep)  // the check pops, the photo fades
             .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(Color.brand, lineWidth: focused ? 3 : 0) }
             .contentShape(.rect)
             .help(keep ? .confirmPhotoKeepingHelp : .confirmPhotoDeletingHelp)

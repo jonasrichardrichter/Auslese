@@ -40,9 +40,20 @@ struct PhotoImage: View {
             .clipShape(.rect(cornerRadius: fill ? cornerRadius : 0))
             .task(id: "\(id)@\(maxPixel)") {
                 if shown != id { (image, failed) = (nil, false) }  // a sharper copy of the same photo replaces it without a flash
-                if let loaded = await model.image(id, maxPixel: maxPixel) { (image, shown) = (loaded, id) }
+                let start = ContinuousClock.now
+                if let loaded = await model.image(id, maxPixel: maxPixel) {
+                    withAnimation(.photoArrival(since: start)) { (image, shown) = (loaded, id) }
+                }
                 failed = image == nil && !Task.isCancelled  // scrolled away: the request was cancelled, not failed
             }
+    }
+}
+
+extension Animation {
+    /// A photo that had to load fades in instead of popping over its spinner. One from the cache
+    /// appears at once, so paging through groups by keyboard never waits for a fade.
+    static func photoArrival(since start: ContinuousClock.Instant) -> Animation? {
+        ContinuousClock.now - start > .milliseconds(50) ? .easeOut(duration: 0.25) : nil
     }
 }
 

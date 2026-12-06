@@ -95,15 +95,19 @@ struct GroupRow: View {
 
 struct ScanStatus: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// A glass card floating over the list, like the rest of the chrome.
     var body: some View {
+        let phase = model.progress != nil ? 0 : model.isUpdating ? 1 : 2
         VStack(alignment: .leading, spacing: 8) {
             if let progress = model.progress {
                 HStack(spacing: 8) {
                     Image(systemName: progress.downloading ? "icloud.and.arrow.down" : "sparkle.magnifyingglass")
                         .foregroundStyle(Color.brand)
                         .symbolEffect(.pulse)
+                        .contentTransition(.symbolEffect(.replace))
+                        .animation(.default, value: progress.downloading)
                     Text(
                         progress.total == 0
                             ? .scanStatusReading
@@ -122,7 +126,10 @@ struct ScanStatus: View {
                 }
                 ProgressView(value: Double(progress.done), total: Double(max(progress.total, 1)))
                 if !model.groups.isEmpty {
-                    Text(.scanStatusGroupsFound(count: model.groups.count)).font(.caption).foregroundStyle(.secondary)
+                    Text(.scanStatusGroupsFound(count: model.groups.count))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .contentTransition(.numericText(value: Double(model.groups.count)))
                 }
             } else if model.isUpdating {
                 HStack(spacing: 8) {
@@ -142,6 +149,9 @@ struct ScanStatus: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .glassEffect(in: .rect(cornerRadius: 14))
         .padding(10)
+        // The card reshapes between scanning, loading and the summary, and found groups count up, instead of jumping.
+        .animation(reduceMotion ? nil : .snappy(duration: 0.35), value: phase)
+        .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: model.groups.count)
     }
 }
 
