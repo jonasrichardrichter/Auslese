@@ -20,7 +20,11 @@ struct GroupList: View {
             List(selection: Binding(get: { model.selection }, set: { model.select($0) })) {
                 // Letters are review shortcuts (K, D, R), not a search: without an empty equivalent, type select
                 // reads the text of every row before the key reaches the menu, over a second in a large library.
-                ForEach(groups) { GroupRow(group: $0).typeSelectEquivalent(Text(verbatim: "")) }
+                // The HStack is for Xcode Previews: they swap in GroupRow's body, and a row that is only a swapped body
+                // crashes the list.
+                ForEach(groups) { group in
+                    HStack { GroupRow(group: group) }.typeSelectEquivalent(Text(verbatim: ""))
+                }
             }
             .animation(reduceMotion ? nil : .snappy, value: groups.map(\.id))
             .overlay {
