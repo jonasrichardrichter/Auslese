@@ -217,40 +217,81 @@ struct Explanation: View {
     var learned: Set<Signal> = []
     /// Kept as the fun shot (`AppModel.showsFun`).
     var fun = false
+    /// The width it gets, when the caller knows it. Then which chips fit is worked out from their measured widths
+    /// and only those are built; otherwise `ViewThatFits` builds and lays out every combination, which on a
+    /// group of many photos made showing and resizing slow.
+    var width: CGFloat?
+
+    private static let spacing: CGFloat = 6
 
     var body: some View {
-        GlassEffectContainer(spacing: 6) {
-            ViewThatFits(in: .horizontal) {
-                ForEach((0...reasons.count).reversed(), id: \.self) { count in chips(reasons: count) }
-                chips(reasons: 0, compact: true)
-                standing(compact: true)
-                Color.clear.frame(width: 0, height: 0)  // not even the icon fits
+        let reasons = reasons
+        GlassEffectContainer(spacing: Self.spacing) {
+            Group {
+                if let width {
+                    switch fit(reasons, in: width) {
+                    case .chips(let count, let compact): chips(reasons, count, compact: compact)
+                    case .standingOnly: standing(compact: true)
+                    case .nothing: EmptyView()
+                    }
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        ForEach((0...reasons.count).reversed(), id: \.self) { count in chips(reasons, count) }
+                        chips(reasons, 0, compact: true)
+                        standing(compact: true)
+                        Color.clear.frame(width: 0, height: 0)  // not even the icon fits
+                    }
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityElement(children: .combine)
     }
 
-    private func chips(reasons count: Int, compact: Bool = false) -> some View {
-        HStack(spacing: 6) {
+    enum Fit: Equatable {
+        case chips(Int, compact: Bool)
+        case standingOnly, nothing
+    }
+
+    /// The first of `ViewThatFits`'s choices whose chips fit in `width`.
+    func fit(_ reasons: [ChipText], in width: CGFloat) -> Fit {
+        func fits(_ chips: [CGFloat]) -> Bool { chips.reduce(0, +) + Self.spacing * CGFloat(chips.count - 1) <= width + 0.5 }
+        let more = ChipWidths.of(MoreChip(hidden: []), key: "…")
+        func widths(_ count: Int, compact: Bool) -> [CGFloat] {
+            [ChipWidths.of(standing(compact: compact))] + (fun ? [ChipWidths.of(funChip(compact: compact))] : [])
+                + reasons.prefix(count).map { ChipWidths.of(reasonChip($0)) } + (count < reasons.count ? [more] : [])
+        }
+        if let count = (0...reasons.count).reversed().first(where: { fits(widths($0, compact: false)) }) {
+            return .chips(count, compact: false)
+        }
+        if fits(widths(0, compact: true)) { return .chips(0, compact: true) }
+        return fits([ChipWidths.of(standing(compact: true))]) ? .standingOnly : .nothing
+    }
+
+    private func chips(_ reasons: [ChipText], _ count: Int, compact: Bool = false) -> some View {
+        HStack(spacing: Self.spacing) {
             standing(compact: compact)
-            if fun {
-                CaptionChip(
-                    text: String(localized: .photoFun), symbol: "party.popper.fill", help: String(localized: .photoFunHelp), tint: .pink,
-                    compact: compact)
-            }
-            ForEach(reasons.prefix(count), id: \.text) { CaptionChip(text: $0.text, symbol: $0.symbol, help: $0.help) }
+            if fun { funChip(compact: compact) }
+            ForEach(reasons.prefix(count), id: \.text) { reasonChip($0) }
             if count < reasons.count { MoreChip(hidden: Array(reasons.dropFirst(count))) }
         }
     }
 
-    private func standing(compact: Bool) -> some View {
+    private func standing(compact: Bool) -> CaptionChip {
         CaptionChip(
             text: String(localized: photo.standingTitle), symbol: photo.standing.symbol, standing: photo.standing, compact: compact)
     }
 
+    private func funChip(compact: Bool) -> CaptionChip {
+        CaptionChip(
+            text: String(localized: .photoFun), symbol: "party.popper.fill", help: String(localized: .photoFunHelp), tint: .pink,
+            compact: compact)
+    }
+
+    private func reasonChip(_ reason: ChipText) -> CaptionChip { CaptionChip(text: reason.text, symbol: reason.symbol, help: reason.help) }
+
     /// Reasons, or one chip saying how close the call is.
-    private var reasons: [ChipText] {
+    var reasons: [ChipText] {
         guard !photo.reasons.isEmpty else {
             return [(String(localized: photo.fallbackReason), photo.standing == .weaker ? "minus" : "equal", nil)]
         }
@@ -262,7 +303,23 @@ struct Explanation: View {
     }
 }
 
-private typealias ChipText = (text: String, symbol: String, help: String?)
+typealias ChipText = (text: String, symbol: String, help: String?)
+
+/// How wide a chip is, measured once per kind of chip by laying it out on its own.
+private enum ChipWidths {
+    private static var cache: [String: CGFloat] = [:]
+
+    static func of(_ chip: CaptionChip) -> CGFloat {
+        of(chip, key: "\(chip.text)|\(chip.symbol)|\(chip.compact)|\(chip.standing != nil || chip.tint != nil)")
+    }
+
+    static func of(_ view: some View, key: String) -> CGFloat {
+        if let width = cache[key] { return width }
+        let width = NSHostingView(rootView: view).fittingSize.width
+        cache[key] = width
+        return width
+    }
+}
 
 /// "…" for reasons that don't fit; resting the pointer on it shows them.
 private struct MoreChip: View {
@@ -348,12 +405,13 @@ struct PhotoCard: View {
     var dims = true
     /// Compare: zoom and pan shared with the other photo.
     var zoom: Binding<Zoom>?
+    /// Its width, when the parent knows it, so the chips needn't try every combination (`Explanation.width`).
+    var width: CGFloat?
 
     @Environment(AppModel.self) private var model
 
     var body: some View {
         let keep = model.keeps(photo.id, in: group)
-        let focused = model.focusedPhoto == photo.id
         let image = PhotoImage(
             id: photo.id, maxPixel: zoom?.wrappedValue.isZoomed == true ? AppModel.inspectPixel : maxPixel, cornerRadius: 10, fill: true)
         image.modifier(ZoomPan(binding: zoom))
@@ -361,14 +419,14 @@ struct PhotoCard: View {
             .overlay(alignment: .topLeading) { RankBadge(rank: rank).padding(10) }
             .overlay(alignment: .topTrailing) { AvailabilityBadge(id: photo.id).padding(10) }
             .overlay(alignment: .bottom) {
-                HStack {
-                    Explanation(photo: photo, learned: model.preferences.learned, fun: model.showsFun(photo))
+                HStack(spacing: 8) {
+                    // The card less its padding, the verdict badge and the spacing.
+                    Explanation(
+                        photo: photo, learned: model.preferences.learned, fun: model.showsFun(photo), width: width.map { $0 - 20 - 30 - 8 })
                     VerdictBadge(keep: keep) { model.setKeep(!keep, photo: photo.id) }
                 }
                 .padding(10)
             }
-            .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(Color.brand, lineWidth: focused ? 3 : 0) }
-            .shadow(color: .black.opacity(focused ? 0.25 : 0.1), radius: focused ? 12 : 5, y: 3)
             .contentShape(.rect)
             .onTapGesture(count: 2) {
                 model.focusedPhoto = photo.id
@@ -382,7 +440,6 @@ struct PhotoCard: View {
                 photo.spokenDescription(
                     rank: rank, of: group.photos.count, keep: keep, learned: model.preferences.learned, fun: model.showsFun(photo))
             )
-            .accessibilityAddTraits(focused ? [.isButton, .isSelected] : .isButton)
             .accessibilityAction { model.focusedPhoto = photo.id }
             .accessibilityAction(named: keep ? .actionDelete : .actionKeep) { model.setKeep(!keep, photo: photo.id) }
             .accessibilityAction(named: .actionInspect) {
@@ -398,6 +455,22 @@ struct PhotoCard: View {
                     model.inspecting = true
                 }
             }
+            .modifier(FocusHighlight(id: photo.id))
+    }
+}
+
+/// The focus ring, the lifted shadow and VoiceOver's "selected". Its own modifier, so moving the focus
+/// doesn't evaluate every card again.
+private struct FocusHighlight: ViewModifier {
+    let id: String
+    @Environment(AppModel.self) private var model
+
+    func body(content: Content) -> some View {
+        let focused = model.focusedPhoto == id
+        content
+            .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(Color.brand, lineWidth: focused ? 3 : 0) }
+            .shadow(color: .black.opacity(focused ? 0.25 : 0.1), radius: focused ? 12 : 5, y: 3)
+            .accessibilityAddTraits(focused ? [.isButton, .isSelected] : .isButton)
     }
 }
 

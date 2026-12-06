@@ -105,7 +105,8 @@ struct GroupPhotos: View {
     }
 }
 
-/// Positions photo cards using `Mosaic`; scrolls only when the photos can't fit.
+/// Positions photo cards using `Mosaic`; scrolls only when the photos can't fit. A scrolling mosaic builds only
+/// the cards near what is in view; the rest wait as empty frames, so a large group costs what fits on screen.
 struct MosaicView: View {
     let photos: [RankedPhoto]
     let group: PhotoGroup
@@ -115,9 +116,14 @@ struct MosaicView: View {
     var zoom: Binding<Zoom>?
     private let padding: CGFloat = 24
     private let spacing: CGFloat = 20
+    /// The scroll offset is followed in steps this tall, so scrolling updates the mosaic now and then, not every frame.
+    private static let step: CGFloat = 200
+    /// Cards this far outside the view are built already, so they are ready before they scroll in.
+    private static let margin: CGFloat = 300
 
     @Environment(AppModel.self) private var model
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.displayScale) private var displayScale
+    @State private var scrollStep = 0
 
     var body: some View {
         GeometryReader { geometry in
@@ -126,27 +132,60 @@ struct MosaicView: View {
                 aspects: photos.map { model.aspectRatio(of: $0.id) }, in: area, spacing: spacing,
                 minRowHeight: minRowHeight, rowCounts: rowCounts)
             let height = max(area.height, frames.map(\.maxY).max() ?? 0)
+            let scrolls = height > area.height + 1
+            let top = CGFloat(scrollStep) * Self.step - padding  // in the cards' coordinates
+            let near = (top - Self.margin)...(top + Self.step + geometry.size.height + Self.margin)
             ScrollViewReader { proxy in
                 ScrollView {
                     ZStack(alignment: .topLeading) {
                         ForEach(Array(zip(photos, frames)), id: \.0.id) { photo, frame in
-                            PhotoCard(
-                                photo: photo, rank: (group.photos.firstIndex { $0.id == photo.id } ?? 0) + 1, group: group,
-                                maxPixel: max(frame.width, frame.height) > 600 ? AppModel.fullPixel : 1024, dims: dims, zoom: zoom
-                            )
+                            Group {
+                                if !scrolls || near.overlaps(frame.minY...frame.maxY) {
+                                    PhotoCard(
+                                        photo: photo, rank: (group.photos.firstIndex { $0.id == photo.id } ?? 0) + 1, group: group,
+                                        maxPixel: Self.pixels(for: frame.size, scale: displayScale), dims: dims, zoom: zoom,
+                                        width: frame.width)
+                                } else {
+                                    Color.clear
+                                }
+                            }
                             .frame(width: frame.width, height: frame.height)
-                            .id(photo.id)
+                            .id(photo.id)  // empty frames too, so the focus can scroll to any photo
                             .position(x: frame.midX, y: frame.midY)
                         }
                     }
                     .frame(width: area.width, height: height, alignment: .topLeading)
                     .padding(padding)
                 }
-                .scrollDisabled(height <= area.height + 1)
-                .onChange(of: model.focusedPhoto) { _, id in
-                    if let id { withAnimation(reduceMotion ? nil : .default) { proxy.scrollTo(id) } }
+                .scrollDisabled(!scrolls)
+                .onScrollGeometryChange(for: Int.self) {
+                    Int($0.visibleRect.minY / Self.step)
+                } action: {
+                    scrollStep = $1
                 }
+                .modifier(ScrollToFocus(proxy: proxy, scrolls: scrolls))
             }
+        }
+    }
+
+    /// The smallest usual image size that is sharp at `size` on this display: a small card needn't decode a large copy.
+    static func pixels(for size: CGSize, scale: CGFloat) -> Int {
+        let needed = Int(max(size.width, size.height) * scale)
+        return [512, 1024].first { needed <= $0 } ?? AppModel.fullPixel
+    }
+}
+
+/// Keeps the focused photo in view. Its own modifier, so a focus change doesn't lay out the mosaic again;
+/// and only when the photos scroll at all, as a scroll request costs a pass even when nothing moves.
+private struct ScrollToFocus: ViewModifier {
+    let proxy: ScrollViewProxy
+    let scrolls: Bool
+    @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content.onChange(of: model.focusedPhoto) { _, id in
+            if scrolls, let id { withAnimation(reduceMotion ? nil : .default) { proxy.scrollTo(id) } }
         }
     }
 }
