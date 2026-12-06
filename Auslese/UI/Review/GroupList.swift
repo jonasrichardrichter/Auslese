@@ -176,6 +176,7 @@ private struct ReviewedSummary: View {
             if reclaimable > 0 {
                 Label(.scanStatusReclaimable(size: reclaimable.fileSize), systemImage: "internaldrive")
                     .contentTransition(.numericText())
+                    .accessibilityLabel(.scanStatusReclaimableSpoken(size: reclaimable.fileSize))  // "about", not "tilde"
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
