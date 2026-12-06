@@ -25,16 +25,17 @@ struct ConfirmView: View {
     var body: some View {
         let removing = candidates.filter { model.decisions[$0]?.keep == false }
         let toAlbum = model.settings.removalTarget == .album
+        let saving = removing.isEmpty || model.isTestRun  // a test run keeps every photo
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(
-                    removing.isEmpty
+                    saving
                         ? .confirmTitleSave : toAlbum ? .confirmTitleAlbum(count: removing.count) : .confirmTitleDelete(count: removing.count)
                 )
                 .font(.title2.weight(.bold).width(.expanded))
                 .contentTransition(.numericText(value: Double(removing.count)))
                 Text(
-                    removing.isEmpty
+                    saving
                         ? .confirmMessageSave
                         : toAlbum
                             ? .confirmMessageAlbum(album: String(localized: .albumTitle))
@@ -94,8 +95,8 @@ struct ConfirmView: View {
                     .tint(nil)  // on macOS a glass button takes the window's tint; Cancel stays neutral and readable
                     .keyboardShortcut(.cancelAction)
                 Button(
-                    removing.isEmpty ? .actionSave : toAlbum ? .actionMoveToAlbum : .actionDelete,
-                    role: removing.isEmpty || toAlbum ? nil : .destructive
+                    saving ? .actionSave : toAlbum ? .actionMoveToAlbum : .actionDelete,
+                    role: saving || toAlbum ? nil : .destructive
                 ) {
                     working = true
                     Task {
@@ -105,7 +106,7 @@ struct ConfirmView: View {
                 }
                 .keyboardShortcut(.defaultAction)
                 .buttonStyle(.glassProminent)
-                .tint(removing.isEmpty || toAlbum ? Color.brand : .red)
+                .tint(saving || toAlbum ? Color.brand : .red)
             }
             .controlSize(.large)
             .buttonBorderShape(.capsule)
@@ -166,4 +167,10 @@ struct ConfirmView: View {
     ConfirmView()
         .tint(Color.brand)  // as ContentView sets it for the app
         .environment(AppModel.preview(staged: true))
+}
+
+#Preview("Confirm, test run") {
+    let model = AppModel.preview(staged: true)
+    model.isTestRun = true
+    return ConfirmView().tint(Color.brand).environment(model)
 }

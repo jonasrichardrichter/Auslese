@@ -62,6 +62,11 @@ Concepts: `docs/konzept-lernen-2026-12-06.md`, `docs/konzept-gruppenarten-2026-1
 - [x] The personal style learned together with the weights from what sets kept shots apart within their group, so it carries over to new scenes (measured on a hidden taste: 69 % of groups ranked right, 57 % before); corrected groups count double; Settings → Learning shows how often the suggestion was kept
 - [x] Documents (the page easiest to read; pages join only by the words Vision reads), exposure brackets (keep all or the best-exposed) and misfires (pocket shots, blown-out and blurred frames, collected per day) as kinds of their own, with settings and onboarding
 
+### Tuning on a real library
+
+- [x] Development test run (`-AusleseTestRun YES`, Debug only): confirming deletes nothing and records every finished group for tuning the ranking offline
+- [ ] Replay the recorded choices and tune the ranking until at least 95 % of groups keep exactly the suggestion
+
 ### Other QoL improvements
 
 - [ ] Convert old photos taken in jpeg or other to new heic (or other) if chosen optionally

@@ -76,7 +76,7 @@ nonisolated enum GroupingMode: String, CaseIterable, Identifiable, Sendable {
 
 /// What a group is. It says how the group was found and what decides within it (`GroupKind.weights`):
 /// photos of one moment by how they look, copies by which file is the original, screenshots by date.
-nonisolated enum GroupKind: String, CaseIterable, Sendable {
+nonisolated enum GroupKind: String, CaseIterable, Codable, Sendable {
     /// Shots in quick succession: a burst, or a camera's continuous shooting.
     case burst
     /// Taken twice: the same picture, seconds apart.
@@ -110,7 +110,7 @@ nonisolated extension QualitySignals {
 }
 
 /// Where a photo stands in its group; a misfire is judged on its own.
-nonisolated enum Standing: Sendable { case best, good, weaker, misfire }
+nonisolated enum Standing: String, Codable, Sendable { case best, good, weaker, misfire }
 
 nonisolated struct RankedPhoto: Sendable, Identifiable {
     let id: String

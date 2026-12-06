@@ -15,6 +15,8 @@ data flow; [README.md](README.md) lists the scripts; [ROADMAP.md](ROADMAP.md) tr
   `scripts/measure.sh`.
 - Never run anything against the real Photos library: tools, measurements and manual app runs use
   `MockSource` (launch with `-AusleseMock <count>`), previews use `PreviewSource`.
+- `-AusleseTestRun YES` (Debug builds only) deletes nothing on confirm and records each finished group to
+  `Choices.jsonl` (`Store.choices()`): the user's real choices, for tuning the ranking. It never ships.
 
 ## Project file
 

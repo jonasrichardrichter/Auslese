@@ -37,6 +37,10 @@ final class AppModel {
         ? UserDefaults(suiteName: "eu.jonasrichter.auslese.mock")!
         : isTesting ? UserDefaults(suiteName: "eu.jonasrichter.auslese.tests")! : .standard
 
+    /// Development only, set by `-AusleseTestRun YES` in Debug builds: confirming keeps every photo and records each
+    /// finished group (`Store.record`), for tuning the ranking on a real library.
+    @ObservationIgnored var isTestRun = false
+
     /// Saved on every change, and every change takes effect right away.
     var settings: AppSettings {
         didSet {
@@ -208,6 +212,7 @@ final class AppModel {
             Log.store.error("Opening the database failed: \(error)")
             errorMessage = String(localized: .errorDatabase) + "\n\(error)"
         }
+        if isTestRun { Log.app.notice("Test run: confirming keeps every photo and records the choices") }
         Log.app.info("Library access: \(access.rawValue)")
         guard hasAccess else { return }
         collections = await source.collections()
@@ -572,16 +577,17 @@ final class AppModel {
         write([id: Decision(keep: keep, committed: false)])
     }
 
-    /// Moves staged deletions to Recently Deleted (or the review album), then learns from every finished group.
+    /// Moves staged deletions to Recently Deleted (or the review album; in a test run nowhere), then learns from every finished group.
     func commit() async {
         let removal = pendingRemoval
         let toAlbum = settings.removalTarget == .album
-        let freed = toAlbum ? 0 : bytes(removal)
+        let removes = !toAlbum && !isTestRun
+        let freed = removes ? bytes(removal) : 0
         let kept = decisions.values.count { !$0.committed && $0.keep }
         do {
-            if toAlbum {
+            if toAlbum, !isTestRun {
                 try await source.collect(removal, inAlbum: String(localized: .albumTitle))
-            } else {
+            } else if removes {
                 try await source.remove(removal)
             }
         } catch {
@@ -594,6 +600,7 @@ final class AppModel {
         }
 
         let finished = groups.filter { isDone($0) && $0.photos.contains { decisions[$0.id]?.committed == false } }
+        let choices = isTestRun ? finished.compactMap(choice) : []
         func followed(_ group: PhotoGroup) -> Bool { group.photos.allSatisfy { decisions[$0.id]?.keep == suggestsKeeping($0.id, in: group) } }
         let examples = finished.filter(\.kind.teaches).compactMap { group -> Example? in
             let members = group.photos.compactMap { Grouper.member($0.id, assets: assets, analyses: analyses, styleScores: memo.styleScores) }
@@ -609,14 +616,14 @@ final class AppModel {
         var changes: [String: Decision?] = [:]
         for (id, decision) in decisions where !decision.committed { changes[id] = Decision(keep: decision.keep, committed: true) }
         write(changes)
-        if !toAlbum { for id in removal { (assets[id], analyses[id], analyzedVersions[id], availability[id]) = (nil, nil, nil, nil) } }
+        if removes { for id in removal { (assets[id], analyses[id], analyzedVersions[id], availability[id]) = (nil, nil, nil, nil) } }
         undoManager.removeAllActions()
         updateUndoTitles()
-        Log.review.info(
-            "Applied: \(removal.count) photos to \(toAlbum ? "the review album" : "Recently Deleted"), \(kept) kept, learned from \(finished.count) groups"
-        )
+        let target = isTestRun ? "nowhere (test run, \(choices.count) groups recorded)" : toAlbum ? "the review album" : "Recently Deleted"
+        Log.review.info("Applied: \(removal.count) photos to \(target), \(kept) kept, learned from \(finished.count) groups")
         confirming = false
-        let cleanup = Cleanup(deleted: removal.count, bytes: freed, groups: finished.count, kept: kept, agreed: agreed, toAlbum: toAlbum)
+        let cleanup = Cleanup(
+            deleted: isTestRun ? 0 : removal.count, bytes: freed, groups: finished.count, kept: kept, agreed: agreed, toAlbum: toAlbum)
         celebration = cleanup
         regroup()
         // Saved after the sheet closed, and awaited, so whoever awaits commit() finds everything on disk.
@@ -625,7 +632,23 @@ final class AppModel {
         await store?.save(preferences)
         await store?.add(examples)
         await store?.record(cleanup)
+        await store?.record(choices)
         retrain()
+    }
+
+    /// A finished group as a test run records it: what the ranking saw, suggested and what was kept.
+    private func choice(_ group: PhotoGroup) -> Choice? {
+        let members = group.photos.compactMap { Grouper.member($0.id, assets: assets, analyses: analyses, styleScores: memo.styleScores) }
+        guard members.count == group.photos.count else { return nil }
+        let start = members.compactMap(\.asset.creationDate).min()
+        let photos = zip(group.photos, members).map { photo, member in
+            Choice.Photo(
+                photo, member, print: analyses[photo.id]?.featurePrint ?? [], start: start, suggested: suggestsKeeping(photo.id, in: group),
+                kept: decisions[photo.id]?.keep ?? true)
+        }
+        return Choice(
+            kind: group.kind, weights: group.kind.weights(learned: preferences.weights), keepsGood: settings.keepSuggestion == .allGood,
+            protectsFavorites: settings.protectFavorites, keepsFun: settings.keepFun, keepsBrackets: settings.keepBrackets, photos: photos)
     }
 
     private func write(_ changes: [String: Decision?]) {

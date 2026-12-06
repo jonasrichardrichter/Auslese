@@ -183,6 +183,7 @@ without a decision.
 | Review decisions, learned weights, training examples, cleanup history | SwiftData `Library.store` in Application Support | can't be recomputed |
 | Analysis cache (feature print + signals) | SwiftData `Cache.store` in Caches | recomputable; no backups, may be purged |
 | Logs | `~/Library/Logs/Auslese/` | rolling text file for bug reports |
+| Test-run choices (Debug only) | `Choices.jsonl` next to `Library.store` | real choices for tuning the ranking offline |
 
 All paths are inside the app's sandbox container. There are no accounts, keys or secrets, so nothing
 goes to the Keychain. `Store` is a `@ModelActor`, so SwiftData work stays off the main actor and the
@@ -209,6 +210,14 @@ intervals, so `scripts/profile.sh` shows where a scan of the mock library spends
 times grouping, ranking and the store on synthetic feature prints (`load`), a full scan of the mock
 library (`scan`), and scores grouping against its known moments (`calibrate`). The DocC articles
 explain them and record the current baseline.
+
+A Debug build launched with `-AusleseTestRun YES` is a test run on a real library: confirming moves no
+photo anywhere, marks the choices done as usual, and appends each finished group of every kind as one
+`Choice` per line to `Choices.jsonl` next to `Library.store`: per photo the raw signals, the feature print,
+what the ranker gave it and what was suggested and kept; no identifiers, places or capture dates. Ranking
+a `Choice`'s `members` again reproduces the order shown, so the ranking can be tuned on real choices
+without touching Photos. Release builds ignore the flag. To review the same photos again afterwards,
+forget the history in Settings → Advanced.
 
 ## Future steps (not built)
 

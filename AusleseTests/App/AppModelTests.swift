@@ -166,6 +166,34 @@ struct AppModelTests {
         #expect(await store.decisions().count == group.photos.count && model.pendingRemoval.isEmpty)
     }
 
+    @Test(.timeLimit(.minutes(1))) func aTestRunKeepsEveryPhotoAndRecordsTheChoices() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)  // left behind: training saves after the test
+        let (source, store) = (CloudSource(count: 12, inCloud: 0), try Store(directory: directory))
+        var settings = AppSettings()
+        settings.hasCompletedOnboarding = true
+        let model = AppModel(source: source, settings: settings, store: store)
+        model.isTestRun = true
+        await model.start()
+        try await settled(model)
+        let group = try #require(model.groups.first { $0.photos.count > 1 && $0.kind.teaches })
+        model.select(group.id)
+        model.setKeep(false, photo: group.photos[0].id)  // the best goes after all: something to remove, and a correction
+        model.accept()
+        let removal = model.pendingRemoval
+        try #require(!removal.isEmpty)
+
+        await model.commit()
+        #expect(await source.existing(removal) == Set(removal))  // nothing left the library
+        #expect(model.celebration?.deleted == 0 && model.pendingRemoval.isEmpty)
+        let choice = try #require(await store.choices().first)
+        #expect(choice.kind == group.kind && choice.photos.map(\.kept) == group.photos.map { !removal.contains($0.id) })
+        #expect(choice.photos.map(\.suggested) == group.photos.map { model.suggestsKeeping($0.id, in: group) })
+        #expect(choice.photos.indices.filter { choice.photos[$0].suggested != choice.photos[$0].kept } == [0])
+        #expect(choice.photos.allSatisfy { !$0.featurePrint.isEmpty })
+        // Everything the ranking saw is recorded: ranking it again gives the order shown.
+        #expect(Ranker.rank(choice.members, weights: choice.weights).map(\.id) == choice.photos.indices.map(String.init))
+    }
+
     /// Waits until the model has read and analyzed the library.
     private func settled(_ model: AppModel) async throws {
         while model.isUpdating { try await Task.sleep(for: .milliseconds(20)) }

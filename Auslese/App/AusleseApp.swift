@@ -20,6 +20,9 @@ struct AusleseApp: App {
                 .task {
                     // Unit tests run inside the app; keep them away from the real library and database.
                     guard !AppModel.isTesting else { return }
+                    #if DEBUG
+                        model.isTestRun = UserDefaults.standard.bool(forKey: "AusleseTestRun")
+                    #endif
                     await model.start()
                 }
         }

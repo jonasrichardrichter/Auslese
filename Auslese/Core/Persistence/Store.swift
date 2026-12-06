@@ -188,6 +188,40 @@ actor Store {
         fetch(FetchDescriptor<StoredCleanup>(sortBy: [SortDescriptor(\.date)])).map(\.value)
     }
 
+    // MARK: Test runs
+
+    /// Groups finished in a test run, one JSON object per line next to the library, for improving the ranking offline.
+    nonisolated var choicesFile: URL? {
+        modelContainer.configurations.first { $0.name == "Library" }?.url.deletingLastPathComponent().appending(path: "Choices.jsonl")
+    }
+
+    private static let floats = (positiveInfinity: "inf", negativeInfinity: "-inf", nan: "nan")
+
+    func record(_ choices: [Choice]) {
+        guard let file = choicesFile, !choices.isEmpty else { return }
+        let encoder = JSONEncoder()
+        encoder.nonConformingFloatEncodingStrategy = .convertToString(
+            positiveInfinity: Self.floats.positiveInfinity, negativeInfinity: Self.floats.negativeInfinity, nan: Self.floats.nan)
+        do {
+            let lines = try choices.reduce(into: Data()) { $0 += try encoder.encode($1) + Data("\n".utf8) }
+            guard let handle = try? FileHandle(forWritingTo: file) else { return try lines.write(to: file) }
+            defer { try? handle.close() }
+            try handle.seekToEnd()
+            try handle.write(contentsOf: lines)
+        } catch {
+            Log.store.error("Recording \(choices.count) choices failed: \(error)")
+        }
+    }
+
+    /// Every group recorded in test runs, oldest first.
+    func choices() -> [Choice] {
+        guard let file = choicesFile, let data = try? Data(contentsOf: file) else { return [] }
+        let decoder = JSONDecoder()
+        decoder.nonConformingFloatDecodingStrategy = .convertFromString(
+            positiveInfinity: Self.floats.positiveInfinity, negativeInfinity: Self.floats.negativeInfinity, nan: Self.floats.nan)
+        return data.split(separator: UInt8(ascii: "\n")).compactMap { try? decoder.decode(Choice.self, from: $0) }
+    }
+
     // MARK: Helpers
 
     private func fetch<T: PersistentModel>(_ descriptor: FetchDescriptor<T>) -> [T] {
