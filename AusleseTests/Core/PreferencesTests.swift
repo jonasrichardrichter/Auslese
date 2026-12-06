@@ -31,6 +31,15 @@ struct PreferencesTests {
         #expect(best.spokenDescription(rank: 1, of: 2, keep: true, learned: preferences.learned).hasSuffix(best.learnedExplanation(.resolution)))
     }
 
+    /// When a photo was taken starts out not counting at all; a user who keeps the later shot teaches it.
+    @Test func aSignalStartingAtZeroCanBeLearned() {
+        var preferences = Preferences()
+        #expect(preferences.emphasis(.recency) == .usual && !preferences.learned.contains(.recency))
+        let members = [(asset: asset("later", at: 300), signals: signals()), (asset: asset("earlier", at: 0), signals: signals())]
+        preferences.train(on: Array(repeating: Example(features: Ranker.features(members), kept: [true, false], prints: []), count: 40))
+        #expect(preferences.emphasis(.recency) == .more && preferences.learned.contains(.recency))
+    }
+
     @Test func groupingFollowsWhatWasKept() {
         var eager = Preferences()
         eager.learn(kept: [true, false])

@@ -33,7 +33,7 @@ struct RankerTests {
             Signal.allCases.map { "\($0)" } == [
                 "sharpness", "faceSharpness", "faceQuality", "eyesOpen", "exposure", "aesthetics", "lensClean", "resolution", "favorite",
                 "contrast", "colorfulness", "horizon", "framing", "othersEyesOpen", "othersFaceQuality", "style",
-                "smile",
+                "smile", "recency",
             ])
     }
 
@@ -122,6 +122,22 @@ struct RankerTests {
         #expect(ranked.map(\.id) == ["mine", "sharper"])
         #expect(ranked[0].reasons.first == Reason(signal: .style, kind: .strength))
         #expect(ranked[1].reasons.first == Reason(signal: .style, kind: .weakness))
+    }
+
+    /// A copy is judged by which file is the original, a screenshot by when it was taken; neither by its looks.
+    @Test func copiesAndScreenshotsRankByWhatMattersThere() {
+        let weights = Preferences().weights
+        var crisp = signals(sharpness: 6)
+        crisp.exposure = 0.95
+        let copies = Ranker.rank(
+            [(asset("small", at: 0, pixels: 1600), crisp), (asset("original", at: 0, pixels: 4000), signals())],
+            weights: GroupKind.copy.weights(learned: weights))
+        #expect(copies.map(\.id) == ["original", "small"] && copies[0].reasons == [Reason(signal: .resolution, kind: .strength)])
+
+        let screens = Ranker.rank(
+            [(asset("complete", at: 30, screenshot: true), signals()), (asset("loading", at: 0, screenshot: true), crisp)],
+            weights: GroupKind.screenshot.weights(learned: weights))
+        #expect(screens.map(\.id) == ["complete", "loading"] && screens[1].reasons == [Reason(signal: .recency, kind: .weakness)])
     }
 
     @Test func tinyDifferencesProduceNoReasons() {

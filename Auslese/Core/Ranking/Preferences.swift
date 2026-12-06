@@ -71,7 +71,10 @@ nonisolated struct Preferences: Codable, Sendable, Equatable {
     enum Emphasis { case more, usual, less }
 
     func emphasis(_ signal: Signal) -> Emphasis {
-        let ratio = weights[signal.rawValue] / signal.prior
+        let weight = weights[signal.rawValue]
+        // A signal that starts at 0 (when a photo was taken) matters once it has grown a clear weight of its own.
+        guard signal.prior > 0 else { return weight > 0.25 ? .more : .usual }
+        let ratio = weight / signal.prior
         return ratio > 1.25 ? .more : ratio < 0.8 ? .less : .usual
     }
 

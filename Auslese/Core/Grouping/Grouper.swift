@@ -54,6 +54,18 @@ nonisolated enum Grouper {
     static let nearDuplicate: Float = 0.25
     /// Neighbors compared per photo; keeps dense bursts linear.
     static let maxNeighbors = 40
+    /// Screenshots link only with screenshots, only this close and this soon after: at 128 px no text is legible, so two
+    /// different chats of one app look alike, and only a near-copy of the same screen may join. Measured on
+    /// `MockSource`'s drawn screens (`scripts/measure.sh calibrate`): different screens of one app 0.137 and more
+    /// apart (median 0.25, so the photo thresholds joined nearly all of them), shots of one screen 0.008–0.16.
+    /// At 0.12 no different screens join and 101 of 121 shots of one screen do; a missed duplicate costs nothing.
+    static let screenshotLimit: Float = 0.12
+    static let screenshotWindow: TimeInterval = 120
+    /// A camera's continuous shooting, without a burst id: this many shots at most this far apart.
+    static let seriesCount = 3
+    static let seriesGap: TimeInterval = 1
+    /// Copies are the same picture at the same instant (a copy keeps its original's capture time), or far apart.
+    static let copyGap: TimeInterval = 3600
 
     /// `copies` link however far apart in time (`Copies`).
     static func cluster(_ items: [Item], mode: GroupingMode, bias: Float = 0, copies: Set<Copies.Pair> = []) -> [Cluster] {
@@ -79,21 +91,17 @@ nonisolated enum Grouper {
             for j in order[max(0, position - maxNeighbors)..<position].reversed() {
                 let b = items[j]
                 let gap = a.date.timeIntervalSince(b.date)
-                guard gap <= window else { break }
-                // Shots of people group by who is in them: A alone, B alone and A with B are three groups,
-                // however quickly they were taken in the same spot.
-                let people = a.faces > 0 || b.faces > 0
-                if people, !samePeople(a, b) { continue }
-                var limit = threshold + bias
-                if people { limit += samePeopleAllowance }
-                if gap <= sameMoment { limit += sameMomentAllowance }
-                if distance(a.print, b.print) < limit { union(i, j) }
+                guard gap <= max(window, screenshotWindow) else { break }
+                if linked(a, b, gap: gap, threshold: threshold + bias, window: window) { union(i, j) }
             }
         }
         if !copies.isEmpty {
             let index = Dictionary(items.indices.map { (items[$0].asset.id, $0) }, uniquingKeysWith: { first, _ in first })
             for pair in copies {
-                if let i = index[pair.first], let j = index[pair.second] { union(i, j) }
+                // Two screenshots this close may still show different text; a screenshot of a photo finds its original.
+                guard let i = index[pair.first], let j = index[pair.second], !(items[i].asset.isScreenshot && items[j].asset.isScreenshot)
+                else { continue }
+                union(i, j)
             }
         }
 
@@ -102,6 +110,22 @@ nonisolated enum Grouper {
         return members.values.filter { $0.count > 1 }.map { group in
             Cluster(ids: group.map { items[$0].asset.id }, kind: kind(of: group.map { items[$0] }))
         }
+    }
+
+    /// Whether two photos `gap` seconds apart belong together by time and looks.
+    static func linked(_ a: Item, _ b: Item, gap: TimeInterval, threshold: Float, window: TimeInterval) -> Bool {
+        if a.asset.isScreenshot || b.asset.isScreenshot {
+            return a.asset.isScreenshot && b.asset.isScreenshot && gap <= screenshotWindow && distance(a.print, b.print) < screenshotLimit
+        }
+        guard gap <= window else { return false }
+        // Shots of people group by who is in them: A alone, B alone and A with B are three groups,
+        // however quickly they were taken in the same spot.
+        let people = a.faces > 0 || b.faces > 0
+        if people, !samePeople(a, b) { return false }
+        var limit = threshold
+        if people { limit += samePeopleAllowance }
+        if gap <= sameMoment { limit += sameMomentAllowance }
+        return distance(a.print, b.print) < limit
     }
 
     /// As many faces in both, and each face of one with a look-alike of its own in the other, most prominent
@@ -119,12 +143,20 @@ nonisolated enum Grouper {
         return true
     }
 
+    /// `items` oldest first. The first kind that fits wins: screenshots, a series, copies, near-duplicates, the rest.
     static func kind(of items: [Item]) -> GroupKind {
+        if items.allSatisfy(\.asset.isScreenshot) { return .screenshot }
+        if items.contains(where: \.asset.isScreenshot) { return .copy }  // a screenshot of a photo, found by `Copies`
         if let burst = items[0].asset.burstID, items.allSatisfy({ $0.asset.burstID == burst }) { return .burst }
+        if items.count >= seriesCount, zip(items, items.dropFirst()).allSatisfy({ $1.date.timeIntervalSince($0.date) <= seriesGap }) {
+            return .burst
+        }
         for (n, a) in items.enumerated() {
             for b in items[(n + 1)...] where distance(a.print, b.print) >= nearDuplicate { return .similar }
         }
-        return .nearDuplicate
+        let dates = Set(items.map(\.date))
+        let span = items[items.count - 1].date.timeIntervalSince(items[0].date)
+        return dates.count == 1 || span > copyGap ? .copy : .nearDuplicate
     }
 
     /// Pairs `(i, j)`, `i < j < items.count`, `i < newCount`, whose prints are closer than `limit`, however far
@@ -248,7 +280,7 @@ nonisolated extension Grouper {
                 let members = cluster.ids.compactMap { member($0, assets: assets, analyses: analyses, styleScores: scores) }
                 return PhotoGroup(
                     id: cluster.ids[0], kind: cluster.kind, date: members.first?.asset.creationDate,
-                    photos: Ranker.rank(members, weights: weights))
+                    photos: Ranker.rank(members, weights: cluster.kind.weights(learned: weights)))
             }
             .sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
         memo.styleScores = scores

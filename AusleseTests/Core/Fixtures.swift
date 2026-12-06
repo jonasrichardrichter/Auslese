@@ -11,10 +11,12 @@ import Foundation
 
 @testable import Auslese
 
-func asset(_ id: String, at seconds: TimeInterval, burst: String? = nil, pixels: Int = 4000, favorite: Bool = false) -> PhotoAsset {
+func asset(
+    _ id: String, at seconds: TimeInterval, burst: String? = nil, pixels: Int = 4000, favorite: Bool = false, screenshot: Bool = false
+) -> PhotoAsset {
     PhotoAsset(
         id: id, creationDate: Date(timeIntervalSinceReferenceDate: seconds), modificationDate: nil,
-        pixelWidth: pixels, pixelHeight: pixels * 3 / 4, burstID: burst, isFavorite: favorite)
+        pixelWidth: pixels, pixelHeight: pixels * 3 / 4, burstID: burst, isFavorite: favorite, isScreenshot: screenshot)
 }
 
 /// Unit vector pointing mostly along `axis`, tilted by `tilt` toward the next axis.

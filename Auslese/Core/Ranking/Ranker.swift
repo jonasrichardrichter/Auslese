@@ -14,12 +14,14 @@ import Foundation
 nonisolated enum Signal: Int, CaseIterable, Identifiable, Sendable {
     case sharpness, faceSharpness, faceQuality, eyesOpen, exposure, aesthetics, lensClean, resolution, favorite
     case contrast, colorfulness, horizon, framing, othersEyesOpen, othersFaceQuality, style, smile
+    /// When it was taken: decides between screenshots; for photos it counts only if the user's choices say so.
+    case recency
 
     var id: Self { self }
 
     /// Signals that say much the same thing. A photo names at most one of each family as a reason,
     /// so "Sharper" never comes with "Sharper face".
-    enum Family: Sendable { case focus, eyes, face, expression, light, composition, technical, personal }
+    enum Family: Sendable { case focus, eyes, face, expression, light, composition, technical, personal, time }
 
     var family: Family {
         switch self {
@@ -31,6 +33,7 @@ nonisolated enum Signal: Int, CaseIterable, Identifiable, Sendable {
         case .aesthetics, .framing, .horizon: .composition
         case .lensClean, .resolution: .technical
         case .favorite, .style: .personal
+        case .recency: .time
         }
     }
 
@@ -47,6 +50,7 @@ nonisolated enum Signal: Int, CaseIterable, Identifiable, Sendable {
         case .colorfulness: 0.1
         case .horizon: 4  // degrees
         case .framing, .style: 0.4
+        case .recency: 60  // seconds
         }
     }
 
@@ -70,6 +74,7 @@ nonisolated enum Signal: Int, CaseIterable, Identifiable, Sendable {
         case .othersFaceQuality: 0.5
         case .style: 0.5
         case .smile: 0.6
+        case .recency: 0
         }
     }
 
@@ -92,7 +97,23 @@ nonisolated enum Signal: Int, CaseIterable, Identifiable, Sendable {
         case .othersFaceQuality: s.othersFaceQuality.map(Double.init)
         case .style: s.style.map(Double.init)
         case .smile: s.smile.map(Double.init)
+        case .recency: asset.creationDate?.timeIntervalSinceReferenceDate
         }
+    }
+}
+
+nonisolated extension GroupKind {
+    /// The weights that rank a group of this kind: what was learned for photos; for the rest, what decides there.
+    func weights(learned: [Double]) -> [Double] {
+        let fixed: [Signal: Double]
+        switch self {
+        case .burst, .nearDuplicate, .similar: return learned
+        // The same picture: the largest file is the original, and among equals the older one.
+        case .copy: fixed = [.resolution: 1.5, .sharpness: 0.5, .favorite: 2, .recency: -0.5]
+        // The later screenshot of a screen is usually the complete one.
+        case .screenshot: fixed = [.recency: 1, .favorite: 2]
+        }
+        return Signal.allCases.map { fixed[$0] ?? 0 }
     }
 }
 

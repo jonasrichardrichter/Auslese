@@ -116,6 +116,8 @@ extension GroupKind {
         case .burst: .groupKindBurst
         case .nearDuplicate: .groupKindNearDuplicate
         case .similar: .groupKindSimilar
+        case .copy: .groupKindCopy
+        case .screenshot: .groupKindScreenshot
         }
     }
 
@@ -124,6 +126,8 @@ extension GroupKind {
         case .burst: "square.stack.3d.down.right"
         case .nearDuplicate: "square.on.square"
         case .similar: "clock"
+        case .copy: "doc.on.doc"
+        case .screenshot: "camera.viewfinder"  // as in Photos
         }
     }
 }
@@ -163,6 +167,7 @@ extension Signal {
         case .othersFaceQuality: .signalOthersFaceQuality
         case .style: .signalStyle
         case .smile: .signalSmile
+        case .recency: .signalRecency
         }
     }
 
@@ -185,6 +190,7 @@ extension Signal {
         case .othersFaceQuality: .reasonOthersLookBetter
         case .style: .reasonMatchesYourStyle
         case .smile: .reasonMoreSmiles
+        case .recency: .reasonNewer
         }
     }
 
@@ -207,6 +213,7 @@ extension Signal {
         case .othersFaceQuality: .reasonOthersLookWorse
         case .style: .reasonLessYourStyle
         case .smile: .reasonFewerSmiles
+        case .recency: .reasonOlder
         }
     }
 
@@ -232,6 +239,7 @@ extension Signal {
         case .othersFaceQuality: "person.2"
         case .style: "wand.and.stars"
         case .smile: "face.smiling"
+        case .recency: "calendar.badge.clock"
         }
     }
 }

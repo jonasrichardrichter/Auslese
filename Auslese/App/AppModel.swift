@@ -513,7 +513,7 @@ final class AppModel {
 
     /// Signals whose reasons say Auslese learned them from the user: the personal style, and whatever the user's
     /// choices made matter more.
-    func learned(in group: PhotoGroup) -> Set<Signal> { preferences.learned.union([.style]) }
+    func learned(in group: PhotoGroup) -> Set<Signal> { group.kind.teaches ? preferences.learned.union([.style]) : [] }
 
     func isDone(_ group: PhotoGroup) -> Bool { group.photos.allSatisfy { decisions[$0.id] != nil } }
 
@@ -588,7 +588,7 @@ final class AppModel {
         }
 
         let finished = groups.filter { isDone($0) && $0.photos.contains { decisions[$0.id]?.committed == false } }
-        let examples = finished.compactMap { group -> Example? in
+        let examples = finished.filter(\.kind.teaches).compactMap { group -> Example? in
             let members = group.photos.compactMap { Grouper.member($0.id, assets: assets, analyses: analyses, styleScores: memo.styleScores) }
             guard members.count == group.photos.count else { return nil }
             let kept = group.photos.map { decisions[$0.id]?.keep ?? true }

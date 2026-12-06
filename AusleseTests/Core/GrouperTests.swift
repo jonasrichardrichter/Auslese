@@ -65,8 +65,41 @@ struct GrouperTests {
 
         let clusters = Grouper.cluster(items, mode: .strict, copies: copies.pairs)
         let original = clusters.filter { $0.ids.contains("original") }
-        #expect(original.count == 1 && Set(original[0].ids) == ["original", "export"] && original[0].kind == .nearDuplicate)
+        #expect(original.count == 1 && Set(original[0].ids) == ["original", "export"] && original[0].kind == .copy)
         #expect(Grouper.cluster(items, mode: .strict).allSatisfy { !$0.ids.contains("original") })  // time alone never links them
+    }
+
+    /// Two chats of one app look alike at 128 px: screenshots join only a near-copy of the same screen, taken soon
+    /// after, and never a photo, except as a copy of it.
+    @Test func screenshotsGroupOnlyWithTheSameScreen() {
+        func shot(_ id: String, at seconds: TimeInterval, tilt: Float) -> Grouper.Item {
+            Grouper.Item(asset: asset(id, at: seconds, screenshot: true), print: featurePrint(0, tilt: tilt), faces: 0)
+        }
+        let photo = Grouper.Item(asset: asset("photo", at: 0), print: featurePrint(0), faces: 0)
+        let again = shot("again", at: 5, tilt: 0.05)
+        let otherChat = shot("other chat", at: 10, tilt: 0.3)
+        let muchLater = shot("much later", at: 600, tilt: 0.05)
+        let clusters = Grouper.cluster([photo, shot("first", at: 1, tilt: 0), again, otherChat, muchLater], mode: .aggressive)
+        #expect(clusters.map { Set($0.ids) } == [["first", "again"]] && clusters[0].kind == .screenshot)
+
+        let ofThePhoto = shot("of the photo", at: 7200, tilt: 0.1)
+        let copies: Set<Grouper.Copies.Pair> = [.init("photo", "of the photo"), .init("first", "much later")]
+        let found = Grouper.cluster([photo, ofThePhoto, shot("first", at: 1, tilt: 0), muchLater], mode: .strict, copies: copies)
+        #expect(found.map { Set($0.ids) } == [["photo", "of the photo"]] && found[0].kind == .copy)
+    }
+
+    /// A camera's continuous shooting has no burst id, but is a series all the same.
+    @Test func quickShotsAreASeriesAndCopiesAreCopies() {
+        let quick = (0..<3).map {
+            Grouper.Item(asset: asset("q\($0)", at: Double($0) * 0.3), print: featurePrint(0, tilt: Float($0) * 0.05), faces: 0)
+        }
+        #expect(Grouper.kind(of: quick) == .burst)
+        #expect(Grouper.kind(of: Array(quick.prefix(2))) == .nearDuplicate)
+        let sameTime = [
+            Grouper.Item(asset: asset("original", at: 10, pixels: 4000), print: featurePrint(0), faces: 0),
+            Grouper.Item(asset: asset("sent back", at: 10, pixels: 1600), print: featurePrint(0, tilt: 0.05), faces: 0),
+        ]
+        #expect(Grouper.kind(of: sameTime) == .copy)
     }
 
     @Test func samePeopleGetMoreRoom() {

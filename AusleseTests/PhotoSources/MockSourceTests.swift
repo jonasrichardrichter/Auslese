@@ -32,12 +32,27 @@ struct MockSourceTests {
         #expect(!inAlbum.isEmpty && inAlbum.count == album.count && inAlbum.count < 300)
 
         let start = try #require(source.assets[49].creationDate)
-        #expect(await source.assets(in: ScanScope(start: start)).count == 50)
+        #expect(await source.assets(in: ScanScope(start: start)).count == source.assets.count { $0.creationDate! >= start })
 
         let gone = Array(source.assets.prefix(3).map(\.id))
         try await source.remove(gone)
         #expect(await source.existing(source.assets.prefix(5).map(\.id)).count == 2)
         #expect(await source.assets(in: ScanScope()).count == 297)
+    }
+
+    /// Screens of one app, copies of single photos and series a third of a second apart, each knowing its moment.
+    @Test func hasScreenshotsCopiesAndSeries() throws {
+        let source = MockSource(count: 600)
+        let screens = source.assets.filter(\.isScreenshot)
+        let copies = source.assets.filter { $0.id.hasPrefix("copy-") }
+        #expect(!screens.isEmpty && screens.allSatisfy { $0.id.hasPrefix("screen-") })
+        #expect(!copies.isEmpty && !source.series.isEmpty)
+        let copy = try #require(copies.first)
+        #expect(MockSource.moment(of: copy.id) == MockSource.moment(of: MockSource.original(of: copy.id)))
+        let original = MockSource.draw(id: MockSource.original(of: copy.id), width: 64, height: 48)?.dataProvider?.data as Data?
+        #expect(original != nil && original == MockSource.draw(id: copy.id, width: 64, height: 48)?.dataProvider?.data as Data?)
+        let page = MockSource.drawScreen(id: "screen-3-0-0", width: 60, height: 130)?.dataProvider?.data as Data?
+        #expect(page != nil && page != MockSource.drawScreen(id: "screen-3-1-0", width: 60, height: 130)?.dataProvider?.data as Data?)
     }
 
     @Test func drawsEveryShotDifferently() async throws {

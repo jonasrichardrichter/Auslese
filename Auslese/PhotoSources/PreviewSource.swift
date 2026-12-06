@@ -12,12 +12,18 @@ import Foundation
 
 /// Synthetic photos for SwiftUI previews: drawn on the fly, no Photos access, nothing on disk.
 nonisolated struct PreviewSource: PhotoSource {
-    /// Nine photos in three groups, with mixed aspect ratios.
-    static let assets: [PhotoAsset] = (0..<9).map { index in
-        let (width, height) = [(4032, 3024), (3024, 4032), (4032, 2268)][index % 3]
+    /// Nine photos in three groups, with mixed aspect ratios; then a photo and its half-size copy at the same
+    /// time, and two screenshots.
+    static let assets: [PhotoAsset] = (0..<13).map { index in
+        let (width, height) =
+            switch index {
+            case 10: (2016, 1512)
+            case 11, 12: (1179, 2556)
+            default: [(4032, 3024), (3024, 4032), (4032, 2268)][index % 3]
+            }
         return PhotoAsset(
-            id: "preview-\(index)", creationDate: Date(timeIntervalSinceReferenceDate: 820_000_000 - Double(index) * 4000),
-            modificationDate: nil, pixelWidth: width, pixelHeight: height, burstID: nil, isFavorite: index == 4)
+            id: "preview-\(index)", creationDate: Date(timeIntervalSinceReferenceDate: 820_000_000 - Double(index == 10 ? 9 : index) * 4000),
+            modificationDate: nil, pixelWidth: width, pixelHeight: height, burstID: nil, isFavorite: index == 4, isScreenshot: index >= 11)
     }
 
     static let groups: [PhotoGroup] = [
@@ -55,6 +61,18 @@ nonisolated struct PreviewSource: PhotoSource {
                 RankedPhoto(id: "preview-2", score: 1, standing: .best, reasons: []),
                 RankedPhoto(id: "preview-5", score: 0.9, standing: .good, reasons: []),
             ]),
+        PhotoGroup(
+            id: "preview-9", kind: .copy, date: assets[9].creationDate,
+            photos: [
+                RankedPhoto(id: "preview-9", score: 1.5, standing: .best, reasons: [Reason(signal: .resolution, kind: .strength)]),
+                RankedPhoto(id: "preview-10", score: 0, standing: .weaker, reasons: [Reason(signal: .resolution, kind: .weakness)]),
+            ]),
+        PhotoGroup(
+            id: "preview-11", kind: .screenshot, date: assets[11].creationDate,
+            photos: [
+                RankedPhoto(id: "preview-11", score: 1, standing: .best, reasons: [Reason(signal: .recency, kind: .strength)]),
+                RankedPhoto(id: "preview-12", score: 0, standing: .weaker, reasons: [Reason(signal: .recency, kind: .weakness)]),
+            ]),
     ]
 
     /// Made-up photos need no permission.
@@ -76,11 +94,15 @@ nonisolated struct PreviewSource: PhotoSource {
     func image(for id: String, maxPixel: Int, allowNetwork: Bool, progress: (@Sendable (Double) -> Void)?) async -> ImageLoad {
         guard let asset = Self.assets.first(where: { $0.id == id }) else { return .failed }
         let scale = Double(min(maxPixel, 640)) / Double(max(asset.pixelWidth, asset.pixelHeight))
-        return Self.landscape(
-            width: Int(Double(asset.pixelWidth) * scale), height: Int(Double(asset.pixelHeight) * scale),
-            hue: Double(id.unicodeScalars.reduce(0) { $0 + Int($1.value) } % 12) / 12
-        )
-        .map(ImageLoad.image) ?? .failed
+        let (width, height) = (Int(Double(asset.pixelWidth) * scale), Int(Double(asset.pixelHeight) * scale))
+        // A copy looks like its original; the two screenshots show one chat.
+        let image =
+            asset.isScreenshot
+            ? MockSource.drawScreen(id: "screen-1-1-\(id.suffix(1))", width: width, height: height)
+            : Self.landscape(
+                width: width, height: height,
+                hue: Double((id == "preview-10" ? "preview-9" : id).unicodeScalars.reduce(0) { $0 + Int($1.value) } % 12) / 12)
+        return image.map(ImageLoad.image) ?? .failed
     }
 
     func fileSizes(for ids: [String]) async -> [String: Int64] {

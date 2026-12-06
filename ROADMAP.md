@@ -57,6 +57,8 @@ calm native UI, keyboard first.
 Concepts: `docs/konzept-lernen-2026-12-06.md`, `docs/konzept-gruppenarten-2026-12-06.md`.
 
 - [x] Clearer reasons: one per family, the signal's own symbol colored by which way it counts, learned ones in the brand color, no contradiction on the fun shot
+- [x] Screenshots group only with near-copies of the same screen (measured: different chats of one app no longer join)
+- [x] Group kinds decide what counts: series without a burst id, copies (keep the original), screenshots (keep the newest); only photo groups teach the ranking
 
 ### Other QoL improvements
 

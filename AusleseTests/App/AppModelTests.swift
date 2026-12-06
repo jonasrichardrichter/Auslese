@@ -24,7 +24,7 @@ struct AppModelTests {
         #expect(model.selection == "preview-2")
 
         model.settings.groupFilter = .unreviewed
-        #expect(model.visibleGroups.map(\.id) == ["preview-1", "preview-2"])
+        #expect(model.visibleGroups.map(\.id) == ["preview-1", "preview-2", "preview-9", "preview-11"])
         model.select("preview-0")
         model.moveGroup(1)  // from a hidden group to its next visible neighbor
         #expect(model.selection == "preview-1")
@@ -37,16 +37,16 @@ struct AppModelTests {
         (model.settings.groupKind, model.settings.onlyFun) = (nil, true)
         #expect(model.visibleGroups.map(\.id) == ["preview-1"])
         model.settings.keepFun = false  // fun shots aren't marked, so there's nothing to filter by
-        #expect(model.visibleGroups.count == 3 && !model.isFiltering)
+        #expect(model.visibleGroups.count == 5 && !model.isFiltering)
         (model.settings.keepFun, model.settings.onlyFun) = (true, false)
 
         model.settings.groupSort = .mostPhotos
-        #expect(model.visibleGroups.map(\.id) == ["preview-0", "preview-1", "preview-2"])  // a tie keeps newest first
+        #expect(model.visibleGroups.map(\.id) == ["preview-0", "preview-1", "preview-2", "preview-9", "preview-11"])  // a tie keeps newest first
         model.settings.groupSort = .oldest
-        #expect(model.visibleGroups.map(\.id) == ["preview-2", "preview-1", "preview-0"])
+        #expect(model.visibleGroups.map(\.id) == ["preview-11", "preview-9", "preview-2", "preview-1", "preview-0"])
         model.select("preview-0")
         model.accept()
-        #expect(model.selection == "preview-2")  // on to the next group in the chosen order
+        #expect(model.selection == "preview-11")  // on to the next group in the chosen order
         model.settings.groupFilter = .reviewed
         #expect(model.visibleGroups.map(\.id) == ["preview-0"] && model.selection == "preview-0")
     }
@@ -137,7 +137,7 @@ struct AppModelTests {
         let model = AppModel(source: source, settings: settings, store: store)
         await model.start()
         try await settled(model)
-        let group = try #require(model.groups.first { $0.photos.count > 1 })
+        let group = try #require(model.groups.first { $0.photos.count > 1 && $0.kind.teaches })
         model.select(group.id)
         model.accept()
         let removal = model.pendingRemoval

@@ -17,47 +17,89 @@ import Synchronization
 ///
 /// Sessions happen days apart at one place each (sky, hills, light). A session has a few moments
 /// minutes apart, each with its own subjects and framing; a moment has one to eight shots seconds
-/// apart that differ by a little camera shake, exposure and, now and then, blur.
+/// apart that differ by a little camera shake, exposure and, now and then, blur. Larger moments are
+/// sometimes a series a third of a second apart, with or without a burst id (a camera has none).
+///
+/// Every fourth session is screenshots instead (`screen-…`): pages of one app that look alike but show
+/// different messages, each taken once or a few times. Now and then a single photo comes back as a copy
+/// (`copy-…`) at half the size, at its original's time or much later, as messengers and exports do.
 nonisolated final class MockSource: PhotoSource {
     /// Photos to run the app on, from `-AusleseMock <count>`; 0 runs it on the real library.
     static let launchCount = UserDefaults.standard.integer(forKey: "AusleseMock")
 
     /// Newest first, like Photos.
     let assets: [PhotoAsset]
+    /// Moments shot as a series, a third of a second apart: they should group as a burst.
+    let series: Set<String>
     private let byID: [String: PhotoAsset]
     private let removed = Mutex<Set<String>>([])
 
     init(count: Int, seed: UInt64 = 7) {
         var random = SplitMix(seed: seed)
         var assets: [PhotoAsset] = []
-        var time = Date.now.timeIntervalSinceReferenceDate - 3600
+        var series: Set<String> = []
+        var copies: [PhotoAsset] = []
+        let start = Date.now.timeIntervalSinceReferenceDate - 3600
+        var time = start
         var session = 0
         var moment = 0
-        while assets.count < count {
-            for _ in 0..<Int.random(in: 1...5, using: &random) where assets.count < count {
-                let shots = min(count - assets.count, [1, 1, 2, 2, 3, 3, 4, 5, 6, 8].randomElement(using: &random)!)
-                let burst = shots >= 5 && Bool.random(using: &random)
-                let (width, height) = [(4032, 3024), (4032, 3024), (4032, 3024), (3024, 4032), (4032, 2268)].randomElement(using: &random)!
-                for shot in 0..<shots {
-                    assets.append(
-                        PhotoAsset(
+        while assets.count + copies.count < count {
+            let left = { count - assets.count - copies.count }
+            if session % 4 == 3 {
+                for page in 0..<Int.random(in: 3...6, using: &random) where left() > 0 {
+                    for shot in 0..<min(left(), [1, 1, 2, 3].randomElement(using: &random)!) {
+                        assets.append(
+                            PhotoAsset(
+                                id: "screen-\(session)-\(page)-\(shot)", creationDate: Date(timeIntervalSinceReferenceDate: time),
+                                modificationDate: nil, pixelWidth: 1179, pixelHeight: 2556, burstID: nil, isFavorite: false, isScreenshot: true))
+                        time -= .random(in: 1...3, using: &random)
+                    }
+                    time -= .random(in: 5...40, using: &random)
+                }
+            } else {
+                for _ in 0..<Int.random(in: 1...5, using: &random) where left() > 0 {
+                    let shots = min(left(), [1, 1, 2, 2, 3, 3, 4, 5, 6, 8].randomElement(using: &random)!)
+                    let isSeries = shots >= 5 && Bool.random(using: &random)
+                    let burst = isSeries && Bool.random(using: &random)
+                    if isSeries { series.insert("mock-\(session)-\(moment)") }
+                    let (width, height) = [(4032, 3024), (4032, 3024), (4032, 3024), (3024, 4032), (4032, 2268)].randomElement(using: &random)!
+                    for shot in 0..<shots {
+                        let photo = PhotoAsset(
                             id: "mock-\(session)-\(moment)-\(shot)", creationDate: Date(timeIntervalSinceReferenceDate: time),
                             modificationDate: nil, pixelWidth: width, pixelHeight: height,
-                            burstID: burst ? "mock-burst-\(moment)" : nil, isFavorite: random.next() % 40 == 0))
-                    time -= burst ? 0.3 : .random(in: 1...6, using: &random)
+                            burstID: burst ? "mock-burst-\(moment)" : nil, isFavorite: random.next() % 40 == 0)
+                        assets.append(photo)
+                        if shots == 1, random.next() % 6 == 0, left() > 0 {
+                            // Sent back by a messenger at the same capture time, or exported and imported again later.
+                            let later = Bool.random(using: &random)
+                            copies.append(
+                                PhotoAsset(
+                                    id: "copy-\(session)-\(moment)-\(shot)",
+                                    creationDate: later ? Date(timeIntervalSinceReferenceDate: start + Double(copies.count)) : photo.creationDate,
+                                    modificationDate: nil, pixelWidth: width / 2, pixelHeight: height / 2, burstID: nil, isFavorite: false))
+                        }
+                        time -= isSeries ? 0.3 : .random(in: 1...6, using: &random)
+                    }
+                    moment += 1
+                    time -= .random(in: 120...1200, using: &random)
                 }
-                moment += 1
-                time -= .random(in: 120...1200, using: &random)
             }
             session += 1
             time -= .random(in: 6 * 3600...5 * 86400, using: &random)
         }
-        self.assets = assets
-        byID = Dictionary(uniqueKeysWithValues: assets.map { ($0.id, $0) })
+        self.assets = (assets + copies).sorted { ($0.creationDate!, $0.id) > ($1.creationDate!, $1.id) }
+        self.series = series
+        byID = Dictionary(uniqueKeysWithValues: self.assets.map { ($0.id, $0) })
     }
 
-    /// The moment a photo was taken in: photos of one moment belong in one group.
-    static func moment(of id: String) -> String { String(id[..<(id.lastIndex(of: "-") ?? id.endIndex)]) }
+    /// The moment a photo was taken in: photos of one moment belong in one group, a copy with its original.
+    static func moment(of id: String) -> String {
+        let original = original(of: id)
+        return String(original[..<(original.lastIndex(of: "-") ?? original.endIndex)])
+    }
+
+    /// A copy's original; any other photo is its own.
+    static func original(of id: String) -> String { id.hasPrefix("copy-") ? "mock-" + id.dropFirst(5) : id }
 
     private var current: [PhotoAsset] {
         let removed = removed.withLock { $0 }
@@ -116,7 +158,7 @@ nonisolated final class MockSource: PhotoSource {
     private static let albums = ["Lisboa", "Dolomiti"]
 
     private static func album(of id: String) -> String? {
-        guard let session = Int(id.split(separator: "-")[1]) else { return nil }
+        guard id.hasPrefix("mock-"), let session = Int(id.split(separator: "-")[1]) else { return nil }
         return session % 5 == 0 ? albums[0] : session % 7 == 3 ? albums[1] : nil
     }
 
@@ -126,7 +168,10 @@ nonisolated final class MockSource: PhotoSource {
     }
 
     /// Place from the session, subjects and framing from the moment, shake, light and blur from the shot.
+    /// A copy looks like its original; a screenshot is drawn by `drawScreen`.
     static func draw(id: String, width: Int, height: Int) -> CGImage? {
+        if id.hasPrefix("screen-") { return drawScreen(id: id, width: width, height: height) }
+        let id = original(of: id)
         let parts = id.split(separator: "-")
         guard parts.count == 4 else { return nil }
         var place = SplitMix(seed: seed(parts[1]))
@@ -215,6 +260,57 @@ nonisolated final class MockSource: PhotoSource {
         large.interpolationQuality = .high
         large.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
         return large.makeImage()
+    }
+
+    /// A chat screen: the app's bars and colors from the session, the messages from the page, a slightly different
+    /// scroll position from the shot. Pages of one app share everything but their messages.
+    static func drawScreen(id: String, width: Int, height: Int) -> CGImage? {
+        let parts = id.split(separator: "-")
+        guard parts.count == 4,
+            let context = CGContext(
+                data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+        else { return nil }
+        var app = SplitMix(seed: seed(parts[1]))
+        var page = SplitMix(seed: seed(parts[1] + "-" + parts[2]))
+        var shot = SplitMix(seed: seed(id))
+        let (w, h) = (CGFloat(width), CGFloat(height))
+        let hue = Double.random(in: 0..<1, using: &app)
+        let dark = Bool.random(using: &app)
+        context.setFillColor(CGColor(gray: dark ? 0.08 : 0.97, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: w, height: h))
+        // Messages, newest at the bottom; the shot scrolls a little.
+        var y = h * 0.12 + CGFloat.random(in: 0...0.012, using: &shot) * h
+        while y < h * 0.84 {
+            let mine = Bool.random(using: &page)
+            let lines = Int.random(in: 1...4, using: &page)
+            let bubble = CGSize(width: .random(in: 0.3...0.72, using: &page) * w, height: (0.028 + 0.022 * CGFloat(lines)) * h)
+            let x = mine ? w * 0.95 - bubble.width : w * 0.05
+            context.setFillColor(mine ? color(hue, 0.7, 0.9) : CGColor(gray: dark ? 0.22 : 0.88, alpha: 1))
+            context.addPath(
+                CGPath(
+                    roundedRect: CGRect(x: x, y: y, width: bubble.width, height: bubble.height), cornerWidth: h * 0.018, cornerHeight: h * 0.018,
+                    transform: nil))
+            context.fillPath()
+            context.setFillColor(CGColor(gray: mine || dark ? 1 : 0.15, alpha: 0.75))
+            for line in 0..<lines {
+                let length = line == lines - 1 ? CGFloat.random(in: 0.3...0.9, using: &page) : 0.9
+                context.fill(
+                    CGRect(
+                        x: x + w * 0.04, y: y + h * (0.016 + 0.022 * CGFloat(lines - 1 - line)), width: (bubble.width - w * 0.08) * length,
+                        height: h * 0.009))
+            }
+            y += bubble.height + .random(in: 0.01...0.03, using: &page) * h
+        }
+        // The app's bars: input field and tabs below, title above, the status bar on top.
+        context.setFillColor(CGColor(gray: dark ? 0.14 : 0.93, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: w, height: h * 0.1))
+        context.setFillColor(color(hue, 0.6, dark ? 0.35 : 0.85))
+        context.fill(CGRect(x: 0, y: h * 0.86, width: w, height: h * 0.14))
+        context.setFillColor(CGColor(gray: 1, alpha: 0.9))
+        context.fill(CGRect(x: w * 0.3, y: h * 0.91, width: w * 0.4, height: h * 0.018))
+        context.fill(CGRect(x: w * 0.06, y: h * 0.975, width: w * .random(in: 0.1...0.14, using: &shot), height: h * 0.012))  // the clock
+        return context.makeImage()
     }
 
     /// HSB to sRGB (CoreGraphics has none); any hue wraps around. Previews draw with it too.

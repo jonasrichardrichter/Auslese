@@ -55,6 +55,63 @@ struct CalibrationTests {
         let csv = rows.joined(separator: "\n")
         print(csv)
         Attachment.record(Data(csv.utf8), named: "calibration.csv")
+
+        Self.screenshotDistances(items, label: label)
+        Self.kinds(Grouper.cluster(items, mode: .balanced, copies: copies.pairs), source: source, label: label)
+    }
+
+    /// How far apart screenshots of one screen are, and how close different screens of one app come:
+    /// `Grouper.screenshotLimit` has to sit between the two.
+    static func screenshotDistances(_ items: [Grouper.Item], label: [String: String]) {
+        let screens = items.filter(\.asset.isScreenshot)
+        var (same, other) = ([Float](), [Float]())
+        var (sameSoon, otherSoon) = ([Float](), [Float]())  // as close in time as the grouper looks
+        for (n, a) in screens.enumerated() {
+            for b in screens[(n + 1)...] where a.asset.id.split(separator: "-")[1] == b.asset.id.split(separator: "-")[1] {
+                let distance = Grouper.distance(a.print, b.print)
+                let soon = abs(a.date.timeIntervalSince(b.date)) <= Grouper.screenshotWindow
+                if label[a.asset.id] == label[b.asset.id] {
+                    same.append(distance)
+                    if soon { sameSoon.append(distance) }
+                } else {
+                    other.append(distance)
+                    if soon { otherSoon.append(distance) }
+                }
+            }
+        }
+        for limit: Float in [0.06, 0.08, 0.1, 0.12, 0.14, 0.16] {
+            print(
+                "Screenshot limit \(limit): \(sameSoon.count { $0 < limit }) of \(sameSoon.count) same-screen pairs linked, "
+                    + "\(otherSoon.count { $0 < limit }) of \(otherSoon.count) different-screen pairs linked")
+        }
+        func describe(_ values: [Float]) -> String {
+            let sorted = values.sorted()
+            guard !sorted.isEmpty else { return "none" }
+            return "\(sorted.count) pairs, min \(sorted[0]), median \(sorted[sorted.count / 2]), max \(sorted[sorted.count - 1])"
+        }
+        print("Screenshots of one screen: \(describe(same))")
+        print("Different screens of one app: \(describe(other))")
+    }
+
+    /// Whether groups that are all one moment got the kind they should: screenshots, copies and series.
+    static func kinds(_ clusters: [Grouper.Cluster], source: MockSource, label: [String: String]) {
+        var counts: [String: (right: Int, all: Int)] = [:]
+        for cluster in clusters where Set(cluster.ids.map { label[$0] }).count == 1 {
+            let expected: GroupKind?
+            if cluster.ids.allSatisfy({ $0.hasPrefix("screen-") }) {
+                expected = .screenshot
+            } else if cluster.ids.contains(where: { $0.hasPrefix("copy-") }), Set(cluster.ids.map(MockSource.original)).count == 1 {
+                expected = .copy
+            } else if let moment = label[cluster.ids[0]], source.series.contains(moment) {
+                expected = .burst
+            } else {
+                expected = nil  // same shot or same moment: the drawing doesn't say which
+            }
+            guard let expected else { continue }
+            let count = counts["\(expected)", default: (0, 0)]
+            counts["\(expected)"] = (count.right + (cluster.kind == expected ? 1 : 0), count.all + 1)
+        }
+        for (kind, count) in counts.sorted(by: { $0.key < $1.key }) { print("Kind \(kind): \(count.right) of \(count.all) right") }
     }
 }
 

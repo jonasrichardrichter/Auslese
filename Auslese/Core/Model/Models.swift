@@ -18,6 +18,10 @@ nonisolated struct PhotoAsset: Sendable, Hashable, Identifiable {
     let pixelHeight: Int
     let burstID: String?
     let isFavorite: Bool
+    /// A screenshot: grouped only with screenshots, and kept by date rather than by looks.
+    var isScreenshot = false
+    /// Edited in Photos: someone cared about it, so it is never suggested as a misfire.
+    var isEdited = false
 
     /// Changes whenever the photo is edited, so cached analysis can be invalidated.
     var version: Double { modificationDate?.timeIntervalSinceReferenceDate ?? 0 }
@@ -66,7 +70,28 @@ nonisolated enum GroupingMode: String, CaseIterable, Identifiable, Sendable {
     var id: Self { self }
 }
 
-nonisolated enum GroupKind: String, CaseIterable, Sendable { case burst, nearDuplicate, similar }
+/// What a group is. It says how the group was found and what decides within it (`GroupKind.weights`):
+/// photos of one moment by how they look, copies by which file is the original, screenshots by date.
+nonisolated enum GroupKind: String, CaseIterable, Sendable {
+    /// Shots in quick succession: a burst, or a camera's continuous shooting.
+    case burst
+    /// Taken twice: the same picture, seconds apart.
+    case nearDuplicate
+    /// The same moment from a slightly different angle, or the same scene a while later.
+    case similar
+    /// The same picture as another file: re-imported, exported or sent back by a messenger.
+    case copy
+    /// Screenshots of the same screen.
+    case screenshot
+
+    /// Whether choices here teach the ranking. Keeping a copy or a screenshot says nothing about taste in photos.
+    var teaches: Bool {
+        switch self {
+        case .burst, .nearDuplicate, .similar: true
+        case .copy, .screenshot: false
+        }
+    }
+}
 
 nonisolated enum Standing: Sendable { case best, good, weaker }
 

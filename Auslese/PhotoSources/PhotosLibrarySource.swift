@@ -77,7 +77,8 @@ nonisolated struct PhotosLibrarySource: PhotoSource {
             result.append(
                 PhotoAsset(
                     id: asset.localIdentifier, creationDate: asset.creationDate, modificationDate: asset.modificationDate,
-                    pixelWidth: asset.pixelWidth, pixelHeight: asset.pixelHeight, burstID: asset.burstIdentifier, isFavorite: asset.isFavorite))
+                    pixelWidth: asset.pixelWidth, pixelHeight: asset.pixelHeight, burstID: asset.burstIdentifier, isFavorite: asset.isFavorite,
+                    isScreenshot: asset.mediaSubtypes.contains(.photoScreenshot), isEdited: asset.hasAdjustments))
         }
         return result
     }
