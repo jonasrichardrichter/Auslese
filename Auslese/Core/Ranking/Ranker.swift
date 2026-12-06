@@ -49,7 +49,8 @@ nonisolated enum Signal: Int, CaseIterable, Identifiable, Sendable {
         case .contrast: 0.06
         case .colorfulness: 0.1
         case .horizon: 4  // degrees
-        case .framing, .style: 0.4
+        case .framing: 0.4
+        case .style: 1  // log-odds: about a 3:1 preference
         case .recency: 60  // seconds
         }
     }
@@ -72,11 +73,14 @@ nonisolated enum Signal: Int, CaseIterable, Identifiable, Sendable {
         case .framing: 0.3
         case .othersEyesOpen: 0.8
         case .othersFaceQuality: 0.5
-        case .style: 0.5
+        case .style: 1  // fixed: `StyleModel` learns how much it matters
         case .smile: 0.6
         case .recency: 0
         }
     }
+
+    /// Whether the user's choices in photo groups move its weight. The style learns through `StyleModel`.
+    var isLearned: Bool { self != .style }
 
     func value(_ asset: PhotoAsset, _ s: QualitySignals) -> Double? {
         switch self {

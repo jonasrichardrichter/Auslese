@@ -146,6 +146,7 @@ struct AppModelTests {
         await model.commit()
         #expect(await source.existing(removal).isEmpty)  // in Recently Deleted
         #expect(await store.examples().map(\.kept) == [group.photos.map { !removal.contains($0.id) }])
+        #expect(await store.examples().map(\.corrected) == [false])  // accepted as suggested
         #expect(await store.decisions().count == group.photos.count && model.pendingRemoval.isEmpty)
     }
 

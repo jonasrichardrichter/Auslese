@@ -4347,25 +4347,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Auslese learns what the photos you keep look like, beyond sharpness and open eyes. After a few finished groups it picks in your style and tells you when that tips the choice. Only on this Mac."
+            "value" : "Auslese learns what sets the photos you keep apart from the similar shots you delete, beyond sharpness and open eyes, so it carries over to scenes it has never seen. After a few finished groups it picks in your style and tells you when that tips the choice. Only on this Mac."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Auslese lernt, wie die Fotos aussehen, die du behältst – über Schärfe und offene Augen hinaus. Nach ein paar abgeschlossenen Gruppen wählt es in deinem Stil und sagt dir, wenn das den Ausschlag gibt. Nur auf diesem Mac."
+            "value" : "Auslese lernt, was die Fotos, die du behältst, von den ähnlichen unterscheidet, die du löschst – über Schärfe und offene Augen hinaus. So überträgt es sich auch auf Szenen, die es noch nie gesehen hat. Nach ein paar abgeschlossenen Gruppen wählt es in deinem Stil und sagt dir, wenn das den Ausschlag gibt. Nur auf diesem Mac."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Auslese apprend à quoi ressemblent les photos que vous gardez, au-delà de la netteté et des yeux ouverts. Après quelques groupes terminés, il choisit selon votre style et vous dit quand cela fait pencher la balance. Uniquement sur ce Mac."
+            "value" : "Auslese apprend ce qui distingue les photos que vous gardez des prises similaires que vous supprimez, au-delà de la netteté et des yeux ouverts, si bien que cela s’applique aussi à des scènes jamais vues. Après quelques groupes terminés, il choisit selon votre style et vous dit quand cela fait la différence. Uniquement sur ce Mac."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Auslese aprende cómo son las fotos que conservas, más allá de la nitidez y los ojos abiertos. Tras unos cuantos grupos terminados, elige a tu estilo y te dice cuándo eso inclina la balanza. Solo en este Mac."
+            "value" : "Auslese aprende qué distingue las fotos que conservas de las tomas parecidas que eliminas, más allá de la nitidez y los ojos abiertos, así que también sirve para escenas que nunca ha visto. Tras unos pocos grupos terminados, elige según tu estilo y te dice cuándo eso decide. Solo en este Mac."
           }
         }
       }
@@ -7655,6 +7655,122 @@
         }
       }
     },
+    "settings.learning.agreement.before" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$(count)lld of %2$(groups)lld before that"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "davor %1$lld von %2$lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld sur %2$lld auparavant"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "antes, %1$lld de %2$lld"
+          }
+        }
+      }
+    },
+    "settings.learning.agreement.footer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo groups in which you kept exactly what Auslese suggested. The more it learns your taste, the higher this goes."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotogruppen, in denen du genau das behalten hast, was Auslese vorgeschlagen hat. Je besser es deinen Geschmack kennt, desto höher steigt der Wert."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Groupes de photos dans lesquels vous avez gardé exactement ce qu’Auslese suggérait. Plus il apprend vos goûts, plus ce nombre augmente."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grupos de fotos en los que conservaste exactamente lo que Auslese sugirió. Cuanto mejor conoce tus gustos, más sube."
+          }
+        }
+      }
+    },
+    "settings.learning.agreement.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kept as suggested"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie vorgeschlagen behalten"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gardé comme suggéré"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conservado como se sugirió"
+          }
+        }
+      }
+    },
+    "settings.learning.agreement.value" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$(count)lld of the last %2$(groups)lld groups"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld der letzten %2$lld Gruppen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld des %2$lld derniers groupes"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de los últimos %2$lld grupos"
+          }
+        }
+      }
+    },
     "settings.learning.based_on" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7944,13 +8060,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Learned from %(count)lld photo"
+                  "value" : "Learned from %(count)lld group"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Learned from %(count)lld photos"
+                  "value" : "Learned from %(count)lld groups"
                 }
               }
             }
@@ -7962,13 +8078,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Aus %lld Foto gelernt"
+                  "value" : "Aus %lld Gruppe gelernt"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Aus %lld Fotos gelernt"
+                  "value" : "Aus %lld Gruppen gelernt"
                 }
               }
             }
@@ -7980,13 +8096,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Appris de %lld photo"
+                  "value" : "Appris de %lld groupe"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Appris de %lld photos"
+                  "value" : "Appris de %lld groupes"
                 }
               }
             }
@@ -7998,13 +8114,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Aprendido de %lld foto"
+                  "value" : "Aprendido de %lld grupo"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Aprendido de %lld fotos"
+                  "value" : "Aprendido de %lld grupos"
                 }
               }
             }
@@ -8018,25 +8134,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Auslese learns what the photos you keep look like, beyond sharpness and open eyes, and ranks new groups the same way. It learns from every group you finish, only on this Mac."
+            "value" : "Auslese learns what sets the photos you keep apart from the similar shots you delete, beyond sharpness and open eyes, and applies it to new groups, even of scenes it has never seen. It learns from every group you finish, only on this Mac."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Auslese lernt, wie die Fotos aussehen, die du behältst – über Schärfe und offene Augen hinaus – und sortiert neue Gruppen danach. Es lernt aus jeder Gruppe, die du abschließt, und nur auf diesem Mac."
+            "value" : "Auslese lernt, was die Fotos, die du behältst, von den ähnlichen unterscheidet, die du löschst – über Schärfe und offene Augen hinaus – und wendet es auf neue Gruppen an, auch auf Szenen, die es noch nie gesehen hat. Es lernt aus jeder Gruppe, die du abschließt, und nur auf diesem Mac."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Auslese apprend à quoi ressemblent les photos que vous gardez, au-delà de la netteté et des yeux ouverts, et classe les nouveaux groupes de la même façon. Il apprend de chaque groupe terminé, uniquement sur ce Mac."
+            "value" : "Auslese apprend ce qui distingue les photos que vous gardez des prises similaires que vous supprimez, au-delà de la netteté et des yeux ouverts, et l’applique aux nouveaux groupes, même pour des scènes jamais vues. Il apprend de chaque groupe terminé, uniquement sur ce Mac."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Auslese aprende cómo son las fotos que conservas, más allá de la nitidez y los ojos abiertos, y ordena los grupos nuevos del mismo modo. Aprende de cada grupo que terminas, solo en este Mac."
+            "value" : "Auslese aprende qué distingue las fotos que conservas de las tomas parecidas que eliminas, más allá de la nitidez y los ojos abiertos, y lo aplica a grupos nuevos, incluso de escenas que nunca ha visto. Aprende de cada grupo que terminas, solo en este Mac."
           }
         }
       }

@@ -262,15 +262,11 @@ nonisolated extension Grouper {
         }
         .filter { $0.ids.contains { !settled.contains($0) } }
         var scores = memo.styleScores
-        // shortcut: Create ML takes ~0.25 ms per photo, so the first pass after training costs seconds on a large
-        // library (in the background, cached afterwards); evaluate the network with Accelerate if that shows up.
         let unscored = clusters.flatMap(\.ids).filter { scores[$0] == nil && analyses[$0] != nil }
         if let style, !unscored.isEmpty {
-            let interval = Log.signposter.beginInterval("Style", "\(unscored.count) photos")
-            if let new = try? await style.scores(unscored.compactMap { analyses[$0]?.featurePrint }) {
-                for (id, score) in zip(unscored, new) { scores[id] = score }
+            Log.signposter.withIntervalSignpost("Style", "\(unscored.count) photos") {
+                for (id, score) in zip(unscored, style.scores(unscored.compactMap { analyses[$0]?.featurePrint })) { scores[id] = score }
             }
-            Log.signposter.endInterval("Style", interval)
         }
         let ranking = Log.signposter.beginInterval("Rank", "\(clusters.count) groups")
         defer { Log.signposter.endInterval("Rank", ranking) }

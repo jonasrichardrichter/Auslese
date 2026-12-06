@@ -14,11 +14,12 @@ struct LearningPane: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let learned = Signal.allCases.filter { $0 != .style && model.preferences.emphasis($0) != .usual }
+        let learned = Signal.allCases.filter { $0.isLearned && model.preferences.emphasis($0) != .usual }
         let bias = model.preferences.groupingBias
 
         Form {
             Section { StyleCard() }
+            AgreementSection()
             Section {
                 if model.preferences.learnedGroups == 0 {
                     Text(.settingsLearningEmpty)
@@ -81,7 +82,7 @@ private struct StyleCard: View {
                         .font(.title2.weight(.bold).width(.expanded))
                     Group {
                         if let style = model.style {
-                            Text(.settingsLearningStyleActive(count: style.photos))
+                            Text(.settingsLearningStyleActive(count: style.groups))
                         } else {
                             Text(.settingsLearningStyleWaiting(count: max(1, needed - model.styleGroups)))
                         }
@@ -104,6 +105,41 @@ private struct StyleCard: View {
     }
 }
 
+/// Whether learning works, in the user's own numbers: how often the latest photo groups kept exactly the suggestion.
+private struct AgreementSection: View {
+    @Environment(AppModel.self) private var model
+    /// Fewer groups make a share that jumps around.
+    static let minimumGroups = 10
+
+    var body: some View {
+        let (latest, before) = model.agreement
+        if latest.groups >= Self.minimumGroups {
+            Section {
+                LabeledContent {
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text(.settingsLearningAgreementValue(count: latest.agreed, groups: latest.groups))
+                            .monospacedDigit()
+                        if before.groups >= Self.minimumGroups {
+                            Text(.settingsLearningAgreementBefore(count: before.agreed, groups: before.groups))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .monospacedDigit()
+                        }
+                    }
+                } label: {
+                    Label(.settingsLearningAgreementTitle, systemImage: "checkmark.circle")
+                }
+            } footer: {
+                Text(.settingsLearningAgreementFooter)
+            }
+        }
+    }
+}
+
 #Preview("Learning") {
     LearningPane().environment(AppModel.preview())
+}
+
+#Preview("Learned") {
+    LearningPane().environment(AppModel.preview(learned: true))
 }

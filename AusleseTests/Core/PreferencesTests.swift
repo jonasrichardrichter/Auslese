@@ -65,17 +65,41 @@ struct PreferencesTests {
         #expect(sharpness > Signal.sharpness.prior && sharpness < Signal.sharpness.prior * 1.5)
     }
 
-    @Test func personalStyleLearnsWhatKeptPhotosLookLike() async throws {
-        // Kept photos lean one way in embedding space, deleted ones the other, with some noise.
-        func print(_ side: Float, _ seed: Int) -> [Float] {
-            (0..<16).map { d in (d < 8 ? side : -side) + Float((seed * 7 + d * 3) % 5) * 0.1 - 0.2 }
-        }
-        let examples = (0..<24).map { Example(features: [], kept: [true, false], prints: [print(1, $0), print(-1, $0)]) }
-        #expect(try await StyleModel.train(on: Array(examples.prefix(StyleModel.minimumGroups - 1))) == nil)
+    /// A group the user corrected says more than one accepted as it was.
+    @Test func correctionsCountDouble() {
+        let members = [
+            (asset: asset("big", at: 0, pixels: 8000), signals: signals()), (asset: asset("small", at: 1, pixels: 2000), signals: signals()),
+        ]
+        let accepted = Example(features: Ranker.features(members), kept: [true, false], prints: [])
+        var corrected = accepted
+        corrected.corrected = true
+        let resolution = { (example: Example) in Preferences.fit([example]).weights[Signal.resolution.rawValue] }
+        #expect(resolution(corrected) > resolution(accepted) && resolution(accepted) > Signal.resolution.prior)
+    }
 
-        let style = try #require(try await StyleModel.train(on: examples))
-        #expect(style.photos == 48)
-        let scores = try await style.scores([print(1, 99), print(-1, 99)])
-        #expect(scores[0] > 0.7 && scores[1] < 0.3)
+    @Test func personalStyleLearnsWhatSetsKeptPhotosApart() async throws {
+        // Scenes differ a lot; within each, the kept shot leans one way in embedding space. Named signals don't differ.
+        func print(scene: Int, lean: Float) -> [Float] {
+            (0..<16).map { d in Float((scene * 7 + d * 3) % 5) - 2 + (d < 8 ? lean : -lean) * 0.2 }
+        }
+        let examples = (0..<StyleModel.minimumGroups).map {
+            Example(features: [[], []], kept: [true, false], prints: [print(scene: $0, lean: 1), print(scene: $0, lean: -1)])
+        }
+        #expect(await Preferences().fitted(to: Array(examples.dropLast())).style == nil)
+
+        let (weights, style) = await Preferences().fitted(to: examples)
+        let model = try #require(style)
+        #expect(model.groups == StyleModel.minimumGroups)
+        #expect(weights == Preferences().weights)  // nothing named differed
+        // A scene never reviewed: the shot leaning the kept way scores clearly higher.
+        let scores = model.scores([print(scene: 99, lean: 1), print(scene: 99, lean: -1)])
+        #expect(scores[0] - scores[1] > 0.5)
+    }
+
+    @Test func agreementCountsTheLatestGroupsAndTheOnesBefore() {
+        let groups = (0..<70).map { Example(features: [], kept: [true, false], prints: [], corrected: $0 < 15) }
+        let (latest, before) = Agreement.recent(groups)
+        #expect(latest == Agreement(agreed: 50, groups: 50))
+        #expect(before == Agreement(agreed: 5, groups: 20))
     }
 }

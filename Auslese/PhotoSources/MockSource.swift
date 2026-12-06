@@ -177,7 +177,7 @@ nonisolated final class MockSource: PhotoSource {
         var place = SplitMix(seed: seed(parts[1]))
         var scene = SplitMix(seed: seed(parts[1] + "-" + parts[2]))
         var shot = SplitMix(seed: seed(id))
-        let blurred = parts[3] != "0" && shot.next() % 5 == 0
+        let blurred = parts[3] != "0" && shot.next() % 5 == 0  // as `isBlurred`
         // A blurred shot is drawn small and scaled up, which softens edges like camera shake does.
         let factor = blurred ? 8 : 1
         let (w, h) = (max(width / factor, 8), max(height / factor, 8))
@@ -249,12 +249,19 @@ nonisolated final class MockSource: PhotoSource {
         let exposure = shot.next() % 6 == 0 ? Double.random(in: -0.45...0.35, using: &shot) : .random(in: -0.08...0.08, using: &shot)
         context.setFillColor(CGColor(gray: exposure > 0 ? 1 : 0, alpha: abs(exposure)))
         context.fill(CGRect(x: -cw, y: -ch, width: cw * 3, height: ch * 3))
+        // White balance drifts a little warmer or cooler from shot to shot: a look no named signal measures.
+        let warmth = warmth(of: id)
+        context.setFillColor(warmth > 0 ? color(0.08, 0.9, 1, alpha: warmth * 0.12) : color(0.6, 0.9, 1, alpha: -warmth * 0.12))
+        context.fill(CGRect(x: -cw, y: -ch, width: cw * 3, height: ch * 3))
 
         guard let image = context.makeImage() else { return nil }
-        guard blurred else { return image }
+        return blurred ? scaled(image, width: width, height: height) : image
+    }
+
+    private static func scaled(_ image: CGImage, width: Int, height: Int) -> CGImage? {
         guard
             let large = CGContext(
-                data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
                 bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
         else { return nil }
         large.interpolationQuality = .high
@@ -311,6 +318,19 @@ nonisolated final class MockSource: PhotoSource {
         context.fill(CGRect(x: w * 0.3, y: h * 0.91, width: w * 0.4, height: h * 0.018))
         context.fill(CGRect(x: w * 0.06, y: h * 0.975, width: w * .random(in: 0.1...0.14, using: &shot), height: h * 0.012))  // the clock
         return context.makeImage()
+    }
+
+    /// −1 (cool) … 1 (warm): how a shot's white balance drifted. The learning measurement's made-up user prefers warm.
+    static func warmth(of id: String) -> Double {
+        var random = SplitMix(seed: seed(original(of: id) + "/warmth"))
+        return .random(in: -1...1, using: &random)
+    }
+
+    /// Drawn soft, as if shaken: never the first shot of a moment, one in five of the others.
+    static func isBlurred(_ id: String) -> Bool {
+        let id = original(of: id)
+        var shot = SplitMix(seed: seed(id))
+        return !id.hasSuffix("-0") && shot.next() % 5 == 0
     }
 
     /// HSB to sRGB (CoreGraphics has none); any hue wraps around. Previews draw with it too.

@@ -302,10 +302,11 @@ nonisolated final class StoredExample {
     var features: Data
     /// Feature prints per photo, one after another, as raw `Float`s.
     var prints: Data
+    var corrected = false
 
     init(_ example: Example) {
         date = .now
-        kept = example.kept
+        (kept, corrected) = (example.kept, example.corrected)
         features = Array(example.features.joined()).withUnsafeBufferPointer { Data(buffer: $0) }
         prints = Array(example.prints.joined()).withUnsafeBufferPointer { Data(buffer: $0) }
     }
@@ -315,7 +316,8 @@ nonisolated final class StoredExample {
         let prints = prints.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
         let photos = max(kept.count, 1)
         return Example(
-            features: features.chunked(max(features.count / photos, 1)), kept: kept, prints: prints.chunked(max(prints.count / photos, 1)))
+            features: features.chunked(max(features.count / photos, 1)), kept: kept, prints: prints.chunked(max(prints.count / photos, 1)),
+            corrected: corrected)
     }
 }
 

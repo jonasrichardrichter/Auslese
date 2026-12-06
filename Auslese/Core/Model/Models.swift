@@ -62,7 +62,7 @@ nonisolated struct QualitySignals: Sendable, Codable {
     var framing: Float?  // 0…1, how close the subject sits to a thirds or golden-section crossing
     var smile: Float?  // 0…1, mean over all faces (`Analyzer.mouth`)
     var expression: Float?  // 0…1, the liveliest face or body: mouth wide open, head tilted far, arms up
-    var style: Float?  // 0…1 from `StyleModel`, filled in at ranking time, never cached
+    var style: Float?  // log-odds from `StyleModel`, filled in at ranking time, never cached
 }
 
 nonisolated enum GroupingMode: String, CaseIterable, Identifiable, Sendable {

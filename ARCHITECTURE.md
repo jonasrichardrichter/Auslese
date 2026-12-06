@@ -73,8 +73,8 @@ switch, not for every library change.
 and shown as a quiet badge only when it is not local.
 
 `MockSource` draws a library of any size: sessions at one place, moments with their own subjects,
-shots with a little shake, light and blur, so every photo's moment is known. `-AusleseMock <count>`
-runs the app on it with a separate `UserDefaults` suite (`AppModel.defaults`) and a fresh database
+shots with a little shake, light, white balance and blur, so every photo's moment is known.
+`-AusleseMock <count>` runs the app on it with a separate `UserDefaults` suite (`AppModel.defaults`) and a fresh database
 per launch; measuring, calibration, profiling and screenshots all use it and never touch Photos.
 
 A camera-import source later implements the same protocol (scope = a mounted device, `remove`
@@ -91,8 +91,9 @@ A camera-import source later implements the same protocol (scope = a mounted dev
 | `RankedPhoto` | score, standing (best / good / weaker), human reasons, whether it is the group's fun shot |
 | `Decision` | keep or delete per photo; `committed` once applied in Photos |
 | `Preferences` | learned signal weights + grouping bias |
-| `Example` | one finished group as training data: features and feature prints per photo, what was kept |
-| `StyleModel` | the personal-style network (Create ML) on feature prints |
+| `Example` | one finished photo group as training data: features and feature prints per photo, what was kept, whether the user corrected the suggestion |
+| `StyleModel` | the personal style: a direction in feature-print space, learned pairwise within groups |
+| `Agreement` | how many of the latest finished photo groups kept exactly the suggestion |
 | `Cleanup` | one confirmed cleanup: counts, bytes, agreement with the suggestion (statistics) |
 
 ## Pipeline
@@ -133,20 +134,29 @@ A camera-import source later implements the same protocol (scope = a mounted dev
 
 ## Learning
 
-Every committed group is stored as an `Example` (the newest 2000 are kept): the ranking features
-and feature print of each photo, and what was kept. After each confirmation, and once per launch, two
-models are refit in the background on all of them:
+Every committed photo group (burst, near-duplicate, similar: `GroupKind.teaches`) is stored as an
+`Example` (the newest 2000 are kept): the ranking features and feature print of each photo, what was
+kept, and whether the user changed the suggestion. Keeping a copy or a screenshot says nothing about
+taste in photos. After each confirmation, and once per launch, one pairwise logistic
+(Bradley–Terry) regression (`Preferences.fit`, `Pairwise.fit`) is refit in the background on all of
+them: each kept photo should outscore each deleted one of its group. Each group counts once however
+many pairs it has, a corrected one twice (it says more than an accepted suggestion; measured: +8 points).
 
-- **Signal weights** (`Preferences.train`): a pairwise logistic (Bradley–Terry) regression in which
-  each kept photo should outscore each deleted one, pulled toward the defaults with the weight of
-  about two groups, so a few odd groups can't dominate. Each group counts once, however many pairs it
-  has. The weights stay explainable: Settings shows what was learned in words ("Matters more to you"),
-  and a reason whose signal learning made matter more carries a sparkle in place and explains itself
-  ("Ranked first because “Eyes open” matters more to you", as tooltip and for VoiceOver).
-- **Personal style** (`StyleModel`): once 20 groups had a choice, a small fully connected network
-  (Create ML, one hidden layer) learns from the feature prints what kept photos look like beyond the
-  named signals. Its 0…1 score is the ranking signal `style`, whose weight the regression learns like
-  any other; examples store the style feature as it was at review time, so that weight stays honest.
+- **Signal weights**: one per named signal, pulled toward the defaults with the weight of about two
+  groups and kept within 0…4, so a few odd groups can't dominate. They stay explainable: Settings
+  shows what was learned in words ("Matters more to you"), and a reason whose signal learning made
+  matter more is tinted in the brand color and explains itself ("Ranked first because “Eyes open”
+  matters more to you", as tooltip and for VoiceOver).
+- **Personal style** (`StyleModel`): once 8 groups had a choice, the same regression also learns a
+  direction in feature-print space, pulled toward nothing. Fitted on *differences* within a group, it
+  learns what sets the kept shot apart from its siblings beyond the named signals, not which scenes
+  get kept, so it carries over to scenes never reviewed. A photo's style score is its print along that
+  direction (log-odds); when it decides the order, "Your style" is the best photo's first reason.
+
+`scripts/measure.sh learn` checks this on the mock library: a made-up user keeps the warmest sharp
+shot of every group, a look no named signal measures (`MockSource.warmth`). Settings → Learning
+shows the same in the user's own numbers: how many of the last 50 photo groups kept exactly the
+suggestion, and the 50 before.
 
 Groups where everything was kept nudge the grouping threshold tighter; groups with deletions nudge it
 looser (`Preferences.learn`). Ranking is learned only: there are no manual weights to set.

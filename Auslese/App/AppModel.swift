@@ -73,9 +73,11 @@ final class AppModel {
     private(set) var sizes: [String: Int64] = [:]
     private(set) var preferences = Preferences()
     private(set) var decisions: [String: Decision] = [:]
-    /// The personal-style network, once enough groups are finished; `styleGroups` counts those so far.
+    /// The personal style, once enough groups are finished; `styleGroups` counts those so far.
     private(set) var style: StyleModel?
     private(set) var styleGroups = 0
+    /// How often the latest finished photo groups kept exactly the suggestion, and the ones before them.
+    private(set) var agreement = (latest: Agreement(), before: Agreement())
     /// Choices made in groups that aren't marked done yet. Not persisted.
     private var overrides: [String: Bool] = [:]
     private(set) var selection: String?
@@ -588,14 +590,17 @@ final class AppModel {
         }
 
         let finished = groups.filter { isDone($0) && $0.photos.contains { decisions[$0.id]?.committed == false } }
+        func followed(_ group: PhotoGroup) -> Bool { group.photos.allSatisfy { decisions[$0.id]?.keep == suggestsKeeping($0.id, in: group) } }
         let examples = finished.filter(\.kind.teaches).compactMap { group -> Example? in
             let members = group.photos.compactMap { Grouper.member($0.id, assets: assets, analyses: analyses, styleScores: memo.styleScores) }
             guard members.count == group.photos.count else { return nil }
             let kept = group.photos.map { decisions[$0.id]?.keep ?? true }
             preferences.learn(kept: kept)
-            return Example(features: Ranker.features(members), kept: kept, prints: group.photos.compactMap { analyses[$0.id]?.featurePrint })
+            return Example(
+                features: Ranker.features(members), kept: kept, prints: group.photos.compactMap { analyses[$0.id]?.featurePrint },
+                corrected: !followed(group))
         }
-        let agreed = finished.count { group in group.photos.allSatisfy { decisions[$0.id]?.keep == suggestsKeeping($0.id, in: group) } }
+        let agreed = finished.count(where: followed)
         var changes: [String: Decision?] = [:]
         for (id, decision) in decisions where !decision.committed { changes[id] = Decision(keep: decision.keep, committed: true) }
         write(changes)
@@ -697,7 +702,7 @@ extension AppModel {
 
     func resetLearning() {
         trainTask?.cancel()
-        (preferences, style, memo.styleScores, styleGroups) = (Preferences(), nil, [:], 0)
+        (preferences, style, memo.styleScores, styleGroups, agreement) = (Preferences(), nil, [:], 0, (Agreement(), Agreement()))
         let (store, preferences) = (store, preferences)
         Task {
             await store?.save(preferences)
@@ -718,6 +723,7 @@ extension AppModel {
             guard !Task.isCancelled else { return }
             Log.review.info("Learned from \(examples.count) groups, personal style \(style == nil ? "waiting" : "active") (\(started.elapsed))")
             (preferences.weights, self.style, memo.styleScores, styleGroups) = (weights, style, [:], examples.count(where: \.hasChoice))
+            agreement = Agreement.recent(examples)
             let preferences = preferences
             await store?.save(preferences)
             regroup()
@@ -740,7 +746,8 @@ extension AppModel {
 
 extension AppModel {
     /// A model showing `PreviewSource`'s groups, for SwiftUI previews. Never touches Photos or disk.
-    static func preview(staged: Bool = false, empty: Bool = false) -> AppModel {
+    /// `learned` fills in what a few weeks of cleanups would have taught.
+    static func preview(staged: Bool = false, empty: Bool = false, learned: Bool = false) -> AppModel {
         let model = AppModel(source: PreviewSource(), settings: AppSettings())
         model.isUpdating = false
         guard !empty else { return model }
@@ -750,6 +757,13 @@ extension AppModel {
         model.select(PreviewSource.groups.first?.id)
         if staged {
             for photo in PreviewSource.groups[0].photos { model.decisions[photo.id] = Decision(keep: photo.standing == .best, committed: false) }
+        }
+        if learned {
+            model.preferences.learnedGroups = 64
+            model.preferences.weights[Signal.eyesOpen.rawValue] = 2.4
+            model.preferences.weights[Signal.colorfulness.rawValue] = 0.1
+            model.style = StyleModel(direction: [], groups: 52)
+            (model.styleGroups, model.agreement) = (52, (Agreement(agreed: 41, groups: 50), Agreement(agreed: 30, groups: 14)))
         }
         Task { model.collections = await model.source.collections() }
         return model

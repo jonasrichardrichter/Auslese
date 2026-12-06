@@ -11,7 +11,7 @@ data flow; [README.md](README.md) lists the scripts; [ROADMAP.md](ROADMAP.md) tr
   gets its data from fixtures and a temporary `Store(directory:)`, never from the real library.
 - A change is done when `scripts/lint.sh` is clean (run `--fix` first), the tests pass, and a
   Release build compiles (`-configuration Release`): previews are compiled in every configuration.
-- Measurement suites (`CalibrationTests`, `LoadTests`, `ScanTests`) only run through
+- Measurement suites (`CalibrationTests`, `LearningTests`, `LoadTests`, `ScanTests`) only run through
   `scripts/measure.sh`.
 - Never run anything against the real Photos library: tools, measurements and manual app runs use
   `MockSource` (launch with `-AusleseMock <count>`), previews use `PreviewSource`.
