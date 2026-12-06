@@ -24,8 +24,12 @@ struct ReviewCommands: Commands {
         CommandGroup(replacing: .undoRedo) {
             // Not while the confirmation is open: it shows what Delete removes, and undo or redo would change that.
             Group {
-                Button(.menuUndo) { model.undoManager.undo() }.keyboardShortcut("z")
-                Button(.menuRedo) { model.undoManager.redo() }.keyboardShortcut("z", modifiers: [.command, .shift])
+                Button(model.undoTitle ?? String(localized: .menuUndo), action: model.undo)
+                    .keyboardShortcut("z")
+                    .disabled(model.undoTitle == nil)
+                Button(model.redoTitle ?? String(localized: .menuRedo), action: model.redo)
+                    .keyboardShortcut("z", modifiers: [.command, .shift])
+                    .disabled(model.redoTitle == nil)
             }
             .disabled(model.confirming)
         }

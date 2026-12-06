@@ -32,6 +32,24 @@ struct AppModelTests {
         #expect(model.selection == "preview-1")
     }
 
+    @Test func undoAndRedoADoneGroup() {
+        let model = AppModel.preview()
+        model.select("preview-0")
+        #expect(model.undoTitle == nil && model.redoTitle == nil)
+
+        model.accept()
+        let staged = model.decisions
+        #expect(staged.count == 3 && model.undoTitle?.contains(String(localized: .actionDone)) == true)
+        #expect(model.selection != "preview-0")
+
+        model.undo()
+        #expect(model.decisions.isEmpty && model.selection == "preview-0")
+        #expect(model.undoTitle == nil && model.redoTitle != nil)
+
+        model.redo()
+        #expect(model.decisions == staged && model.redoTitle == nil)
+    }
+
     @Test func reviewAlbumCommitsWithoutFreeingSpace() async throws {
         let model = AppModel.preview(staged: true)
         let saved = (model.removalTarget, model.keepSuggestion)

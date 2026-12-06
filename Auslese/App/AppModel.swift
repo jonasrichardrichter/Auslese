@@ -143,6 +143,9 @@ final class AppModel {
     var errorMessage: String?
     var exportingLogs = false
     var celebration: Cleanup?
+    /// The Edit menu's titles, such as "Undo Keep"; `nil` when there is nothing to undo or redo.
+    private(set) var undoTitle: String?
+    private(set) var redoTitle: String?
     /// True while the library is read or analyzed; the empty state waits for it.
     /// Starts true after onboarding because launch immediately loads the library.
     private(set) var isUpdating = AppModel.defaults.bool(forKey: "hasCompletedOnboarding")
@@ -280,6 +283,7 @@ final class AppModel {
             "Scan configured: \(collectionID == nil ? "all photos" : "one album"), \(dateRange.rawValue) time, \(grouping.rawValue) grouping")
         scanTask?.cancel()
         undoManager.removeAllActions()
+        updateUndoTitles()
         (groups, selection, focusedPhoto, skippedInCloud) = ([], nil, nil, 0)
         (analyses, analyzedVersions) = ([:], [:])
         refreshQueued = false
@@ -532,7 +536,7 @@ final class AppModel {
 
     func setKeep(_ keep: Bool, photo: String? = nil) {
         guard let group = currentGroup, let id = photo ?? focusedPhoto else { return }
-        registerUndo(group, name: keep ? "Keep" : "Delete")
+        registerUndo(group, name: String(localized: keep ? .actionKeep : .actionDelete))
         if isDone(group) {
             write([id: Decision(keep: keep, committed: false)])
         } else {
@@ -544,7 +548,7 @@ final class AppModel {
     /// Marks the current group as reviewed with its current choices and moves on.
     func accept() {
         guard let group = currentGroup else { return }
-        registerUndo(group, name: "Done")
+        registerUndo(group, name: String(localized: .actionDone))
         var changes: [String: Decision?] = [:]
         for photo in group.photos {
             let keep = keeps(photo.id, in: group)
@@ -561,7 +565,7 @@ final class AppModel {
     /// Back to the suggestion; forgets choices that weren't applied yet.
     func reset() {
         guard let group = currentGroup else { return }
-        registerUndo(group, name: "Reset")
+        registerUndo(group, name: String(localized: .actionReset))
         var changes: [String: Decision?] = [:]
         for photo in group.photos {
             overrides[photo.id] = nil
@@ -619,6 +623,7 @@ final class AppModel {
             retrain()
         }
         undoManager.removeAllActions()
+        updateUndoTitles()
         Log.review.info(
             "Applied: \(removal.count) photos to \(toAlbum ? "the review album" : "Recently Deleted"), \(kept) kept, learned from \(finished.count) groups"
         )
@@ -657,6 +662,22 @@ final class AppModel {
             if model.groups.contains(where: { $0.id == groupID }) { model.selection = groupID }
         }
         undoManager.setActionName(name)
+        updateUndoTitles()
+    }
+
+    func undo() {
+        undoManager.undo()
+        updateUndoTitles()
+    }
+
+    func redo() {
+        undoManager.redo()
+        updateUndoTitles()
+    }
+
+    private func updateUndoTitles() {
+        undoTitle = undoManager.canUndo ? undoManager.undoMenuItemTitle : nil
+        redoTitle = undoManager.canRedo ? undoManager.redoMenuItemTitle : nil
     }
 }
 
@@ -722,6 +743,7 @@ extension AppModel {
         decisions = [:]
         overrides = [:]
         undoManager.removeAllActions()
+        updateUndoTitles()
         let (store, previous) = (store, persistence)
         persistence = Task {
             await previous?.value
