@@ -45,8 +45,12 @@ struct AppSettings: Equatable {
     var keepSuggestion = KeepSuggestion.best
     var protectFavorites = true
     var keepFun = true
+    /// Every shot of an exposure bracket stays, for merging later; off, only the best-exposed one.
+    var keepBrackets = true
     var removalTarget = RemovalTarget.recentlyDeleted
     var downloadForAnalysis = true
+    /// Single photos that failed outright come in groups per day (`Misfire`).
+    var findMisfires = true
     /// The last scan selection is remembered, so later launches go straight to review.
     var collectionID: String?
     var dateRange = DateRange.any
@@ -68,8 +72,10 @@ struct AppSettings: Equatable {
         keepSuggestion = defaults.string(forKey: "keepSuggestion").flatMap(KeepSuggestion.init) ?? keepSuggestion
         protectFavorites = defaults.object(forKey: "protectFavorites") as? Bool ?? protectFavorites
         keepFun = defaults.object(forKey: "keepFun") as? Bool ?? keepFun
+        keepBrackets = defaults.object(forKey: "keepBrackets") as? Bool ?? keepBrackets
         removalTarget = defaults.string(forKey: "removalTarget").flatMap(RemovalTarget.init) ?? removalTarget
         downloadForAnalysis = defaults.object(forKey: "downloadForAnalysis") as? Bool ?? downloadForAnalysis
+        findMisfires = defaults.object(forKey: "findMisfires") as? Bool ?? findMisfires
         collectionID = defaults.string(forKey: "collectionID")
         dateRange = defaults.string(forKey: "dateRange").flatMap(DateRange.init) ?? dateRange
         customStart = defaults.object(forKey: "customStart") as? Date ?? customStart
@@ -86,8 +92,10 @@ struct AppSettings: Equatable {
         defaults.set(keepSuggestion.rawValue, forKey: "keepSuggestion")
         defaults.set(protectFavorites, forKey: "protectFavorites")
         defaults.set(keepFun, forKey: "keepFun")
+        defaults.set(keepBrackets, forKey: "keepBrackets")
         defaults.set(removalTarget.rawValue, forKey: "removalTarget")
         defaults.set(downloadForAnalysis, forKey: "downloadForAnalysis")
+        defaults.set(findMisfires, forKey: "findMisfires")
         defaults.set(collectionID, forKey: "collectionID")
         defaults.set(dateRange.rawValue, forKey: "dateRange")
         defaults.set(customStart, forKey: "customStart")

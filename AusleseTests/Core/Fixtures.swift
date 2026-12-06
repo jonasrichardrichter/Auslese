@@ -12,11 +12,12 @@ import Foundation
 @testable import Auslese
 
 func asset(
-    _ id: String, at seconds: TimeInterval, burst: String? = nil, pixels: Int = 4000, favorite: Bool = false, screenshot: Bool = false
+    _ id: String, at seconds: TimeInterval, burst: String? = nil, pixels: Int = 4000, favorite: Bool = false, screenshot: Bool = false,
+    edited: Bool = false
 ) -> PhotoAsset {
     PhotoAsset(
         id: id, creationDate: Date(timeIntervalSinceReferenceDate: seconds), modificationDate: nil,
-        pixelWidth: pixels, pixelHeight: pixels * 3 / 4, burstID: burst, isFavorite: favorite, isScreenshot: screenshot)
+        pixelWidth: pixels, pixelHeight: pixels * 3 / 4, burstID: burst, isFavorite: favorite, isScreenshot: screenshot, isEdited: edited)
 }
 
 /// Unit vector pointing mostly along `axis`, tilted by `tilt` toward the next axis.
@@ -27,10 +28,13 @@ func featurePrint(_ axis: Int, tilt: Float = 0) -> [Float] {
     return v
 }
 
-func signals(sharpness: Float = 5, faceSharpness: Float? = nil, eyes: Float? = nil, faces: Int = 0) -> QualitySignals {
+func signals(
+    sharpness: Float = 5, faceSharpness: Float? = nil, eyes: Float? = nil, faces: Int = 0, aesthetics: Float = 0.2, brightness: Float = 0.5,
+    contrast: Float = 0.2, utility: Bool = false, document: Float? = nil
+) -> QualitySignals {
     QualitySignals(
-        sharpness: sharpness, exposure: 0.8, aesthetics: 0.2, lensClean: 1, faceCount: faces,
+        sharpness: sharpness, exposure: 0.8, aesthetics: aesthetics, lensClean: 1, faceCount: faces,
         faceQuality: faces > 0 ? 0.5 : nil, faceSharpness: faceSharpness, eyesOpen: eyes,
         othersEyesOpen: faces > 1 ? eyes : nil, othersFaceQuality: faces > 1 ? 0.5 : nil,
-        contrast: 0.2, colorfulness: 0.15, horizonTilt: nil, framing: 0.5)
+        contrast: contrast, colorfulness: 0.15, horizonTilt: nil, framing: 0.5, brightness: brightness, isUtility: utility, document: document)
 }

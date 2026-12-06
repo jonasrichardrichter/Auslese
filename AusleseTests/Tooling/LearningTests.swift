@@ -74,7 +74,7 @@ struct LearningTests {
         let assets = Dictionary(uniqueKeysWithValues: source.assets.map { ($0.id, $0) })
         let analyses = try await Self.analyze(source)
         let items = analyses.compactMap { id, analysis in
-            assets[id].map { Grouper.Item(asset: $0, print: analysis.featurePrint, faces: analysis.signals.faceCount, people: analysis.facePrints) }
+            assets[id].map { Grouper.Item(asset: $0, analysis: analysis) }
         }
         var copies = Grouper.Copies()
         copies.update(with: items)

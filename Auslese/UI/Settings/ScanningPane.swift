@@ -68,6 +68,15 @@ struct ScanningPane: View {
                         Image(systemName: "icloud.and.arrow.down")
                     }
                 }
+
+                Toggle(isOn: $model.settings.findMisfires) {
+                    Label {
+                        Text(.settingsScanningFindMisfires)
+                        Text(.settingsScanningFindMisfiresFooter)
+                    } icon: {
+                        Image(systemName: GroupKind.misfire.symbol)
+                    }
+                }
             } header: {
                 Label(.settingsScanningOptions, systemImage: "switch.2")
             }

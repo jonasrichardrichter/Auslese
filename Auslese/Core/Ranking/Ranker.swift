@@ -16,6 +16,8 @@ nonisolated enum Signal: Int, CaseIterable, Identifiable, Sendable {
     case contrast, colorfulness, horizon, framing, othersEyesOpen, othersFaceQuality, style, smile
     /// When it was taken: decides between screenshots; for photos it counts only if the user's choices say so.
     case recency
+    /// How much of the frame a document fills: decides between shots of a document, never between photos.
+    case document
 
     var id: Self { self }
 
@@ -30,7 +32,7 @@ nonisolated enum Signal: Int, CaseIterable, Identifiable, Sendable {
         case .faceQuality, .othersFaceQuality: .face
         case .smile: .expression
         case .exposure, .contrast, .colorfulness: .light
-        case .aesthetics, .framing, .horizon: .composition
+        case .aesthetics, .framing, .horizon, .document: .composition
         case .lensClean, .resolution: .technical
         case .favorite, .style: .personal
         case .recency: .time
@@ -52,6 +54,7 @@ nonisolated enum Signal: Int, CaseIterable, Identifiable, Sendable {
         case .framing: 0.4
         case .style: 1  // log-odds: about a 3:1 preference
         case .recency: 60  // seconds
+        case .document: 0.1  // of the frame
         }
     }
 
@@ -75,12 +78,13 @@ nonisolated enum Signal: Int, CaseIterable, Identifiable, Sendable {
         case .othersFaceQuality: 0.5
         case .style: 1  // fixed: `StyleModel` learns how much it matters
         case .smile: 0.6
-        case .recency: 0
+        case .recency, .document: 0
         }
     }
 
-    /// Whether the user's choices in photo groups move its weight. The style learns through `StyleModel`.
-    var isLearned: Bool { self != .style }
+    /// Whether the user's choices in photo groups move its weight. The style learns through `StyleModel`;
+    /// documents are ranked by fixed weights.
+    var isLearned: Bool { self != .style && self != .document }
 
     func value(_ asset: PhotoAsset, _ s: QualitySignals) -> Double? {
         switch self {
@@ -102,6 +106,7 @@ nonisolated enum Signal: Int, CaseIterable, Identifiable, Sendable {
         case .style: s.style.map(Double.init)
         case .smile: s.smile.map(Double.init)
         case .recency: asset.creationDate?.timeIntervalSinceReferenceDate
+        case .document: s.document.map(Double.init)
         }
     }
 }
@@ -116,6 +121,12 @@ nonisolated extension GroupKind {
         case .copy: fixed = [.resolution: 1.5, .sharpness: 0.5, .favorite: 2, .recency: -0.5]
         // The later screenshot of a screen is usually the complete one.
         case .screenshot: fixed = [.recency: 1, .favorite: 2]
+        // The shot easiest to read: the page large, sharp and evenly lit, the lens clean.
+        case .document: fixed = [.document: 1.5, .sharpness: 1, .exposure: 0.6, .contrast: 0.6, .lensClean: 0.5, .resolution: 0.3, .favorite: 2]
+        // The best-exposed shot, if one is to stay.
+        case .bracket: fixed = [.exposure: 2, .sharpness: 0.5, .favorite: 2]
+        // Not ranked: every photo is judged on its own (`Misfire`).
+        case .misfire: fixed = [:]
         }
         return Signal.allCases.map { fixed[$0] ?? 0 }
     }

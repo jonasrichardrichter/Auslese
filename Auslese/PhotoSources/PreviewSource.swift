@@ -13,12 +13,14 @@ import Foundation
 /// Synthetic photos for SwiftUI previews: drawn on the fly, no Photos access, nothing on disk.
 nonisolated struct PreviewSource: PhotoSource {
     /// Nine photos in three groups, with mixed aspect ratios; then a photo and its half-size copy at the same
-    /// time, and two screenshots.
-    static let assets: [PhotoAsset] = (0..<13).map { index in
+    /// time, two screenshots, a page shot twice, an exposure bracket and two misfires.
+    static let assets: [PhotoAsset] = (0..<20).map { index in
         let (width, height) =
             switch index {
             case 10: (2016, 1512)
             case 11, 12: (1179, 2556)
+            case 13, 14: (3024, 4032)
+            case 15...19: (4032, 3024)
             default: [(4032, 3024), (3024, 4032), (4032, 2268)][index % 3]
             }
         return PhotoAsset(
@@ -73,6 +75,33 @@ nonisolated struct PreviewSource: PhotoSource {
                 RankedPhoto(id: "preview-11", score: 1, standing: .best, reasons: [Reason(signal: .recency, kind: .strength)]),
                 RankedPhoto(id: "preview-12", score: 0, standing: .weaker, reasons: [Reason(signal: .recency, kind: .weakness)]),
             ]),
+        PhotoGroup(
+            id: "preview-13", kind: .document, date: assets[13].creationDate,
+            photos: [
+                RankedPhoto(id: "preview-13", score: 1.5, standing: .best, reasons: [Reason(signal: .document, kind: .strength)]),
+                RankedPhoto(
+                    id: "preview-14", score: 0.4, standing: .weaker,
+                    reasons: [Reason(signal: .document, kind: .weakness), Reason(signal: .sharpness, kind: .weakness)]),
+            ]),
+        PhotoGroup(
+            id: "preview-15", kind: .bracket, date: assets[15].creationDate,
+            photos: [
+                RankedPhoto(id: "preview-15", score: 2, standing: .best, reasons: [Reason(signal: .exposure, kind: .strength)]),
+                RankedPhoto(id: "preview-17", score: 1.2, standing: .weaker, reasons: [Reason(signal: .exposure, kind: .weakness)]),
+                RankedPhoto(id: "preview-16", score: 0.8, standing: .weaker, reasons: [Reason(signal: .exposure, kind: .weakness)]),
+            ]),
+        PhotoGroup(
+            id: "preview-18", kind: .misfire, date: assets[18].creationDate,
+            photos: [
+                RankedPhoto(id: "preview-18", score: 0, standing: .misfire, reasons: [Reason(signal: .exposure, kind: .almostBlack)]),
+                RankedPhoto(id: "preview-19", score: 0, standing: .misfire, reasons: [Reason(signal: .sharpness, kind: .blurredThroughout)]),
+            ]),
+    ]
+
+    /// Photos drawn by `MockSource`: the page, the bracket and the misfires.
+    private static let drawn = [
+        "preview-13": "doc-1-1-0", "preview-14": "doc-1-1-2", "preview-15": "bracket-1-1-0", "preview-16": "bracket-1-1-1",
+        "preview-17": "bracket-1-1-2", "preview-18": "miss-1-0-0", "preview-19": "miss-1-2-0",
     ]
 
     /// Made-up photos need no permission.
@@ -97,11 +126,15 @@ nonisolated struct PreviewSource: PhotoSource {
         let (width, height) = (Int(Double(asset.pixelWidth) * scale), Int(Double(asset.pixelHeight) * scale))
         // A copy looks like its original; the two screenshots show one chat.
         let image =
-            asset.isScreenshot
-            ? MockSource.drawScreen(id: "screen-1-1-\(id.suffix(1))", width: width, height: height)
-            : Self.landscape(
-                width: width, height: height,
-                hue: Double((id == "preview-10" ? "preview-9" : id).unicodeScalars.reduce(0) { $0 + Int($1.value) } % 12) / 12)
+            if let mock = Self.drawn[id] {
+                MockSource.draw(id: mock, width: width, height: height)
+            } else if asset.isScreenshot {
+                MockSource.drawScreen(id: "screen-1-1-\(id.suffix(1))", width: width, height: height)
+            } else {
+                Self.landscape(
+                    width: width, height: height,
+                    hue: Double((id == "preview-10" ? "preview-9" : id).unicodeScalars.reduce(0) { $0 + Int($1.value) } % 12) / 12)
+            }
         return image.map(ImageLoad.image) ?? .failed
     }
 

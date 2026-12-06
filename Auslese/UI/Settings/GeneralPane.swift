@@ -48,8 +48,17 @@ struct GeneralPane: View {
                         Image(systemName: "party.popper.fill").foregroundStyle(.orange).frame(width: 16)
                     }
                 }
+
+                Toggle(isOn: $model.settings.keepBrackets) {
+                    Label {
+                        Text(.settingsGeneralKeepBrackets)
+                        Text(.settingsGeneralKeepBracketsFooter)
+                    } icon: {
+                        Image(systemName: GroupKind.bracket.symbol).foregroundStyle(.teal).frame(width: 16)
+                    }
+                }
             } header: {
-                Label(.settingsGeneralSuggestions, systemImage: "wand.and.stars")
+                Label(.settingsGeneralSuggestions, systemImage: "lightbulb")  // the wand is the personal style's
             } footer: {
                 Text(.settingsGeneralSuggestionsFooter)
             }

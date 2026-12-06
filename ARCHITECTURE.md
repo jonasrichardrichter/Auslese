@@ -73,8 +73,9 @@ switch, not for every library change.
 and shown as a quiet badge only when it is not local.
 
 `MockSource` draws a library of any size: sessions at one place, moments with their own subjects,
-shots with a little shake, light, white balance and blur, so every photo's moment is known.
-`-AusleseMock <count>` runs the app on it with a separate `UserDefaults` suite (`AppModel.defaults`) and a fresh database
+shots with a little shake, light, white balance and blur, so every photo's moment is known; also chat
+screenshots, copies, pages of text, exposure brackets and misfires. `-AusleseMock <count>`
+runs the app on it with a separate `UserDefaults` suite (`AppModel.defaults`) and a fresh database
 per launch; measuring, calibration, profiling and screenshots all use it and never touch Photos.
 
 A camera-import source later implements the same protocol (scope = a mounted device, `remove`
@@ -84,13 +85,13 @@ A camera-import source later implements the same protocol (scope = a mounted dev
 
 | Type | Meaning |
 |---|---|
-| `PhotoAsset` | id, dates, pixel size, burst id, favorite — what the source knows without pixels |
+| `PhotoAsset` | id, dates, pixel size, burst id, favorite, screenshot, edited — what the source knows without pixels |
 | `PhotoAnalysis` | L2-normalized Vision feature print, one small print per face (up to four) + `QualitySignals` |
-| `QualitySignals` | sharpness, exposure, aesthetics, lens smudge, contrast, colorfulness, horizon tilt, framing; the main person's face quality, sharpness and eyes, and everyone else's eyes and faces; smiles and how lively the liveliest face or pose is |
-| `PhotoGroup` | id, kind (burst / near-duplicate / similar), date, ranked photos |
-| `RankedPhoto` | score, standing (best / good / weaker), human reasons, whether it is the group's fun shot |
+| `QualitySignals` | sharpness, exposure, brightness, aesthetics and whether Vision calls it a utility shot, lens smudge, contrast, colorfulness, horizon tilt, framing, how much of the frame a document fills; the main person's face quality, sharpness and eyes, and everyone else's eyes and faces; smiles and how lively the liveliest face or pose is |
+| `PhotoGroup` | id, kind (`GroupKind`: burst, near-duplicate, similar, copy, screenshot, document, bracket, misfire), date, ranked photos |
+| `RankedPhoto` | score, standing (best / good / weaker, or misfire), human reasons, whether it is the group's fun shot |
 | `Decision` | keep or delete per photo; `committed` once applied in Photos |
-| `Preferences` | learned signal weights + grouping bias |
+| `Preferences` | learned signal weights, grouping bias and how cautiously misfires are suggested |
 | `Example` | one finished photo group as training data: features and feature prints per photo, what was kept, whether the user corrected the suggestion |
 | `StyleModel` | the personal style: a direction in feature-print space, learned pairwise within groups |
 | `Agreement` | how many of the latest finished photo groups kept exactly the suggestion |
@@ -99,9 +100,9 @@ A camera-import source later implements the same protocol (scope = a mounted dev
 ## Pipeline
 
 1. **Analyze** (`Analyzer`) — one 1024 px image per photo, one Vision pass (feature print,
-   face landmarks, face capture quality, aesthetics, lens smudge, horizon, attention saliency) plus
-   Laplacian sharpness, histogram exposure and RMS contrast via Accelerate and colorfulness on the
-   small print copy. The main person is the most prominent face (largest, discounted by distance from
+   face landmarks, face capture quality, aesthetics, lens smudge, horizon, attention saliency, document
+   segmentation) plus Laplacian sharpness, histogram exposure, brightness and RMS contrast via Accelerate
+   and colorfulness on the small print copy. The main person is the most prominent face (largest, discounted by distance from
    the middle); everyone else is measured separately, so learning finds out how much they matter.
    Smiles and open mouths come from the lip landmarks measured against the eye axis (Vision has no smile
    detector); photos with faces also get a body-pose pass, so raised arms count as lively.
@@ -118,7 +119,16 @@ A camera-import source later implements the same protocol (scope = a mounted dev
    Burst ids always link. Photos closer than the near-duplicate distance (0.25) link however far
    apart in time, so re-imported, exported or messaged copies meet their original: every photo not
    searched before is compared with all as tiled matrix products (`Grouper.Copies`, kept per launch).
-   Union-find gives groups of any size.
+   Screenshots and documents link only among themselves, only as near-copies (0.12) and minutes apart:
+   at 128 px one chat or page of text looks like the next. Union-find gives groups of any size.
+   Each group then gets a kind (`Grouper.kind(of:)`), and the kind decides what counts in it
+   (`GroupKind.weights`): screenshots keep the newest, documents the shot where the page is largest and
+   sharpest, an exposure bracket (shots seconds apart whose brightness steps) the best-exposed or all of
+   them, copies the original; bursts, near-duplicates and similar shots use what was learned.
+   **Misfires** (`Misfire`) are judged on their own: a blank frame (nearly black or white, no contrast)
+   or a single shot blurred throughout that Vision also finds unappealing, never a favorite, an edited
+   photo, a screenshot, a document or a photo with a face. Blank frames join no group; misfires come
+   in a group per day that suggests deleting them all. Each one kept makes the limits stricter.
 3. **Rank** (`Ranker`) — signals are normalized *within the group*, weighted by learned
    preferences. Output is ordinal (Best / Good / Weaker) plus reasons such as
    "Sharper face · Eyes open". No percentages. A `Reason` names a signal and whether it is a
@@ -126,7 +136,7 @@ A camera-import source later implements the same protocol (scope = a mounted dev
    The liveliest other photo (a laugh, a face pulled, arms up) is marked as the fun shot when it is
    clearly livelier than the best and not clearly blurrier; Settings decide whether it stays too.
 4. **Review** — the best photo is pre-selected to keep, others to delete (Settings: also keep every
-   "Good" photo; always keep favorites). Keyboard-first.
+   "Good" photo; always keep favorites; keep a whole bracket), misfires all to delete. Keyboard-first.
 5. **Confirm** — one sheet lists everything to remove and the space it frees, then moves the
    photos to Photos' Recently Deleted (30 days, synced with iCloud Photos). Settings → General can
    send them to a review album ("Sorted Out by Auslese") instead; they stay in the library until the
@@ -136,8 +146,8 @@ A camera-import source later implements the same protocol (scope = a mounted dev
 
 Every committed photo group (burst, near-duplicate, similar: `GroupKind.teaches`) is stored as an
 `Example` (the newest 2000 are kept): the ranking features and feature print of each photo, what was
-kept, and whether the user changed the suggestion. Keeping a copy or a screenshot says nothing about
-taste in photos. After each confirmation, and once per launch, one pairwise logistic
+kept, and whether the user changed the suggestion. Keeping a copy, a screenshot or a document says
+nothing about taste in photos. After each confirmation, and once per launch, one pairwise logistic
 (Bradley–Terry) regression (`Preferences.fit`, `Pairwise.fit`) is refit in the background on all of
 them: each kept photo should outscore each deleted one of its group. Each group counts once however
 many pairs it has, a corrected one twice (it says more than an accepted suggestion; measured: +8 points).
@@ -159,7 +169,8 @@ shows the same in the user's own numbers: how many of the last 50 photo groups k
 suggestion, and the 50 before.
 
 Groups where everything was kept nudge the grouping threshold tighter; groups with deletions nudge it
-looser (`Preferences.learn`). Ranking is learned only: there are no manual weights to set.
+looser (`Preferences.learn`). A kept misfire makes misfires stricter, deleting a whole day of them eases
+back (`Preferences.learn(misfires:)`). Ranking is learned only: there are no manual weights to set.
 
 Decisions are persisted per photo. A group is only suggested again if it contains a photo
 without a decision.

@@ -15,6 +15,8 @@ nonisolated struct Preferences: Codable, Sendable, Equatable {
     /// Added to the grouping threshold. Positive groups more eagerly.
     var groupingBias = 0.0
     var learnedGroups = 0
+    /// 0…1: how much stricter misfires are judged (`Misfire.reason`). Rises each time a suggested one is kept.
+    var misfireStrictness = 0.0
 
     static let maxBias = 0.08
     /// How strongly the weights stay near their priors: about two groups' worth of evidence.
@@ -29,6 +31,12 @@ nonisolated struct Preferences: Codable, Sendable, Equatable {
             kept.contains(false)
             ? min(Self.maxBias, groupingBias + 0.005)
             : max(-Self.maxBias, groupingBias - 0.01)
+    }
+
+    /// Keeping a suggested misfire says the limits were too eager; deleting them all eases back a little.
+    mutating func learn(misfires kept: [Bool]) {
+        let kept = kept.count(where: \.self)
+        misfireStrictness = kept > 0 ? min(1, misfireStrictness + 0.15 * Double(kept)) : max(0, misfireStrictness - 0.02)
     }
 
     /// Fits the weights to every finished group at once (`fit`), without the personal style.

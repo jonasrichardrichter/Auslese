@@ -60,6 +60,7 @@ Concepts: `docs/konzept-lernen-2026-12-06.md`, `docs/konzept-gruppenarten-2026-1
 - [x] Screenshots group only with near-copies of the same screen (measured: different chats of one app no longer join)
 - [x] Group kinds decide what counts: series without a burst id, copies (keep the original), screenshots (keep the newest); only photo groups teach the ranking
 - [x] The personal style learned together with the weights from what sets kept shots apart within their group, so it carries over to new scenes (measured on a hidden taste: 69 % of groups ranked right, 57 % before); corrected groups count double; Settings → Learning shows how often the suggestion was kept
+- [x] Documents (the page easiest to read; pages join only by the words Vision reads), exposure brackets (keep all or the best-exposed) and misfires (pocket shots, blown-out and blurred frames, collected per day) as kinds of their own, with settings and onboarding
 
 ### Other QoL improvements
 

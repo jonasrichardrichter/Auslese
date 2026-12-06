@@ -102,6 +102,42 @@ struct GrouperTests {
         #expect(Grouper.kind(of: sameTime) == .copy)
     }
 
+    @Test func documentsAndBracketsAreKindsOfTheirOwn() {
+        func shot(_ id: String, at seconds: Double, _ signals: QualitySignals) -> Grouper.Item {
+            Grouper.Item(asset: asset(id, at: seconds), print: featurePrint(0, tilt: Float(seconds) * 0.01), faces: 0, signals: signals)
+        }
+        let pages = [shot("page", at: 0, signals(utility: true, document: 0.6)), shot("again", at: 4, signals(utility: true, document: 0.4))]
+        #expect(Grouper.kind(of: pages) == .document)
+        // A picture frame on a wall is no document: Vision doesn't call the shot a utility one.
+        let frames = [shot("frame", at: 0, signals(document: 0.6)), shot("again", at: 4, signals(document: 0.4))]
+        #expect(Grouper.kind(of: frames) == .nearDuplicate)
+
+        let bracket = [0.5, 0.3, 0.7].enumerated().map { shot("b\($0)", at: Double($0) * 0.5, signals(brightness: $1)) }
+        #expect(Grouper.kind(of: bracket) == .bracket)
+        // A series keeps its exposure.
+        let series = [0.5, 0.52, 0.49].enumerated().map { shot("s\($0)", at: Double($0) * 0.5, signals(brightness: $1)) }
+        #expect(Grouper.kind(of: series) == .burst)
+    }
+
+    /// A contract shot page by page looks the same page after page: only what the pages say keeps them apart.
+    @Test func pagesGroupOnlyWhenTheySayTheSame() {
+        func page(_ id: String, at seconds: Double, _ text: String) -> Grouper.Item {
+            var read = signals(utility: true, document: 0.6)
+            read.words = Analyzer.words([text])
+            return Grouper.Item(asset: asset(id, at: seconds), print: featurePrint(0, tilt: Float(seconds) * 0.005), faces: 0, signals: read)
+        }
+        let contract = [
+            page("page 1", at: 0, "Rental contract between the landlord and the tenant, section one: term begins 4821"),
+            page("page 2", at: 8, "Section two: rent and deposit are due monthly on the first working day 1290"),
+            page("page 3", at: 16, "Section three: termination requires written notice three months ahead, signed by both parties 7734"),
+            page("page 3 again", at: 30, "Section three: termination requires written notice three months ahead, signed by both parties 7734 ok"),
+        ]
+        #expect(Grouper.textOverlap(contract[2].signals!.words!, contract[3].signals!.words!) > 0.8)
+        let groups = Grouper.cluster(contract, mode: .aggressive, copies: [.init("page 1", "page 2")])
+        #expect(groups.map(\.ids) == [["page 3", "page 3 again"]])
+        #expect(groups.first?.kind == .document)
+    }
+
     @Test func samePeopleGetMoreRoom() {
         let a = Grouper.Item(asset: asset("a", at: 0), print: featurePrint(0), faces: 2)
         let b = Grouper.Item(asset: asset("b", at: 30), print: featurePrint(0, tilt: 0.38), faces: 2)  // ≈ 0.38 > strict 0.35

@@ -140,13 +140,16 @@ actor Store {
         else { return Preferences() }
         // Signals added since the profile was saved start at their prior; what was learned stays.
         let weights = profile.weights + Signal.allCases.dropFirst(profile.weights.count).map(\.prior)
-        return Preferences(weights: weights, groupingBias: profile.groupingBias, learnedGroups: profile.learnedGroups)
+        return Preferences(
+            weights: weights, groupingBias: profile.groupingBias, learnedGroups: profile.learnedGroups, misfireStrictness: profile.misfireStrictness)
     }
 
     func save(_ preferences: Preferences) {
         try? modelContext.delete(model: LearnedProfile.self)
         modelContext.insert(
-            LearnedProfile(weights: preferences.weights, groupingBias: preferences.groupingBias, learnedGroups: preferences.learnedGroups))
+            LearnedProfile(
+                weights: preferences.weights, groupingBias: preferences.groupingBias, learnedGroups: preferences.learnedGroups,
+                misfireStrictness: preferences.misfireStrictness))
         persist()
     }
 
@@ -264,11 +267,13 @@ nonisolated final class LearnedProfile {
     var weights: [Double]
     var groupingBias: Double
     var learnedGroups: Int
+    var misfireStrictness = 0.0
 
-    init(weights: [Double], groupingBias: Double, learnedGroups: Int) {
+    init(weights: [Double], groupingBias: Double, learnedGroups: Int, misfireStrictness: Double) {
         self.weights = weights
         self.groupingBias = groupingBias
         self.learnedGroups = learnedGroups
+        self.misfireStrictness = misfireStrictness
     }
 }
 

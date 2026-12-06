@@ -18,7 +18,21 @@ nonisolated enum Grouper {
         let faces: Int
         /// `PhotoAnalysis.facePrints`: how the most prominent faces look.
         var people: [[Float]] = []
+        /// What the analysis measured, to tell documents, brackets and misfires.
+        var signals: QualitySignals?
         var date: Date { asset.creationDate ?? .distantPast }
+        var isDocument: Bool { signals?.isDocument == true }
+        /// A receipt, a page or a whiteboard: Vision calls it a utility shot, not a memory.
+        var isUtility: Bool { signals?.isUtility == true }
+
+        init(asset: PhotoAsset, print: [Float], faces: Int, people: [[Float]] = [], signals: QualitySignals? = nil) {
+            (self.asset, self.print, self.faces, self.people, self.signals) = (asset, print, faces, people, signals)
+        }
+
+        init(asset: PhotoAsset, analysis: PhotoAnalysis) {
+            self.init(
+                asset: asset, print: analysis.featurePrint, faces: analysis.signals.faceCount, people: analysis.facePrints, signals: analysis.signals)
+        }
     }
 
     struct Cluster: Sendable {
@@ -61,11 +75,25 @@ nonisolated enum Grouper {
     /// At 0.12 no different screens join and 101 of 121 shots of one screen do; a missed duplicate costs nothing.
     static let screenshotLimit: Float = 0.12
     static let screenshotWindow: TimeInterval = 120
+    /// Utility shots (pages, receipts) likewise: at 128 px one page of text looks like the next, and shots of one page
+    /// taken a little differently are as far apart as two pages (measured on `MockSource`'s drawn pages: 0.11–0.55 and
+    /// 0.13–0.62). So they link only when they say much the same (`textOverlap`, documents only: shots of one page
+    /// share a median of all their words, different pages 0.3 at most), or as near-copies, and minutes apart.
+    static let documentLimit: Float = 0.12
+    static let documentText: Float = 0.6
+    /// Fewer words read than this say too little to compare two pages by.
+    static let documentWords = 10
+    static let documentWindow: TimeInterval = 300
     /// A camera's continuous shooting, without a burst id: this many shots at most this far apart.
     static let seriesCount = 3
     static let seriesGap: TimeInterval = 1
     /// Copies are the same picture at the same instant (a copy keeps its original's capture time), or far apart.
     static let copyGap: TimeInterval = 3600
+    /// An exposure bracket: this many shots at most this far apart, each this much brighter or darker than the
+    /// others. A camera brackets by a stop or more; drawn shots 0.3 apart in exposure differ by 0.1 and more.
+    static let bracketCount = 3
+    static let bracketGap: TimeInterval = 2
+    static let bracketStep: Float = 0.05
 
     /// `copies` link however far apart in time (`Copies`).
     static func cluster(_ items: [Item], mode: GroupingMode, bias: Float = 0, copies: Set<Copies.Pair> = []) -> [Cluster] {
@@ -91,15 +119,16 @@ nonisolated enum Grouper {
             for j in order[max(0, position - maxNeighbors)..<position].reversed() {
                 let b = items[j]
                 let gap = a.date.timeIntervalSince(b.date)
-                guard gap <= max(window, screenshotWindow) else { break }
+                guard gap <= max(window, screenshotWindow, documentWindow) else { break }
                 if linked(a, b, gap: gap, threshold: threshold + bias, window: window) { union(i, j) }
             }
         }
         if !copies.isEmpty {
             let index = Dictionary(items.indices.map { (items[$0].asset.id, $0) }, uniquingKeysWith: { first, _ in first })
             for pair in copies {
-                // Two screenshots this close may still show different text; a screenshot of a photo finds its original.
-                guard let i = index[pair.first], let j = index[pair.second], !(items[i].asset.isScreenshot && items[j].asset.isScreenshot)
+                // Two screenshots or pages this close may still show different text; a screenshot of a photo finds its original.
+                guard let i = index[pair.first], let j = index[pair.second], !(items[i].asset.isScreenshot && items[j].asset.isScreenshot),
+                    !(items[i].isUtility || items[j].isUtility) || sameDocument(items[i], items[j])
                 else { continue }
                 union(i, j)
             }
@@ -117,6 +146,7 @@ nonisolated enum Grouper {
         if a.asset.isScreenshot || b.asset.isScreenshot {
             return a.asset.isScreenshot && b.asset.isScreenshot && gap <= screenshotWindow && distance(a.print, b.print) < screenshotLimit
         }
+        if a.isUtility || b.isUtility { return a.isUtility && b.isUtility && gap <= documentWindow && sameDocument(a, b) }
         guard gap <= window else { return false }
         // Shots of people group by who is in them: A alone, B alone and A with B are three groups,
         // however quickly they were taken in the same spot.
@@ -143,10 +173,13 @@ nonisolated enum Grouper {
         return true
     }
 
-    /// `items` oldest first. The first kind that fits wins: screenshots, a series, copies, near-duplicates, the rest.
+    /// `items` oldest first. The first kind that fits wins: screenshots, documents, a bracket, a series, copies,
+    /// near-duplicates, the rest.
     static func kind(of items: [Item]) -> GroupKind {
         if items.allSatisfy(\.asset.isScreenshot) { return .screenshot }
         if items.contains(where: \.asset.isScreenshot) { return .copy }  // a screenshot of a photo, found by `Copies`
+        if items.allSatisfy({ $0.signals?.isDocument == true }) { return .document }
+        if isBracket(items) { return .bracket }
         if let burst = items[0].asset.burstID, items.allSatisfy({ $0.asset.burstID == burst }) { return .burst }
         if items.count >= seriesCount, zip(items, items.dropFirst()).allSatisfy({ $1.date.timeIntervalSince($0.date) <= seriesGap }) {
             return .burst
@@ -157,6 +190,39 @@ nonisolated enum Grouper {
         let dates = Set(items.map(\.date))
         let span = items[items.count - 1].date.timeIntervalSince(items[0].date)
         return dates.count == 1 || span > copyGap ? .copy : .nearDuplicate
+    }
+
+    /// Whether two utility shots show the same page: by their words when both were read, else only as near-copies.
+    static func sameDocument(_ a: Item, _ b: Item) -> Bool {
+        if let words = a.signals?.words, let others = b.signals?.words, words.count >= documentWords, others.count >= documentWords {
+            return textOverlap(words, others) >= documentText
+        }
+        return distance(a.print, b.print) < documentLimit
+    }
+
+    /// Share of words two texts have in common (Jaccard), from sorted distinct hashes.
+    static func textOverlap(_ a: [UInt32], _ b: [UInt32]) -> Float {
+        var (i, j, shared) = (0, 0, 0)
+        while i < a.count, j < b.count {
+            if a[i] == b[j] {
+                (i, j, shared) = (i + 1, j + 1, shared + 1)
+            } else if a[i] < b[j] {
+                i += 1
+            } else {
+                j += 1
+            }
+        }
+        let all = a.count + b.count - shared
+        return all == 0 ? 0 : Float(shared) / Float(all)
+    }
+
+    /// Shots seconds apart whose brightness steps apart: one picture at several exposures.
+    static func isBracket(_ items: [Item]) -> Bool {
+        guard items.count >= bracketCount, zip(items, items.dropFirst()).allSatisfy({ $1.date.timeIntervalSince($0.date) <= bracketGap }) else {
+            return false
+        }
+        let levels = items.compactMap(\.signals?.brightness).sorted()
+        return levels.count == items.count && zip(levels, levels.dropFirst()).allSatisfy { $1 - $0 >= bracketStep }
     }
 
     /// Pairs `(i, j)`, `i < j < items.count`, `i < newCount`, whose prints are closer than `limit`, however far
@@ -245,22 +311,32 @@ nonisolated extension Grouper {
 
     /// Groups that still contain a photo without a final decision, newest first, each ranked.
     /// Photos `memo` hasn't seen are searched for copies and scored with `style` first; it comes back updated.
+    /// With `misfires` (`Preferences.misfireStrictness`), single photos that failed outright come in groups per day.
     @concurrent
     static func rankedGroups(
         assets: [String: PhotoAsset], analyses: [String: PhotoAnalysis], mode: GroupingMode, bias: Double, weights: [Double],
-        settled: Set<String>, memo: Memo, style: StyleModel?
+        settled: Set<String>, memo: Memo, style: StyleModel?, misfires strictness: Double? = nil
     ) async -> (groups: [PhotoGroup], memo: Memo) {
-        let items = analyses.compactMap { id, analysis in
-            assets[id].map { Item(asset: $0, print: analysis.featurePrint, faces: analysis.signals.faceCount, people: analysis.facePrints) }
-        }
+        let all = analyses.compactMap { id, analysis in assets[id].map { Item(asset: $0, analysis: analysis) } }
+        let misfire = Dictionary(
+            uniqueKeysWithValues: strictness.map { strictness in
+                all.compactMap { item in item.signals.flatMap { Misfire.reason(item.asset, $0, strictness: strictness) }.map { (item.asset.id, $0) } }
+            } ?? [])
+        // A blank frame's print says nothing: it would join every other blank frame.
+        let items = all.filter { !Misfire.isBlank(misfire[$0.asset.id]) }
         var memo = memo
         Log.signposter.withIntervalSignpost("Copies", "\(items.count - memo.copies.checked.count) new photos") {
             memo.copies.update(with: items)
         }
-        let clusters = Log.signposter.withIntervalSignpost("Group", "\(items.count) photos") {
+        let clustered = Log.signposter.withIntervalSignpost("Group", "\(items.count) photos") {
             cluster(items, mode: mode, bias: Float(bias), copies: memo.copies.pairs)
         }
-        .filter { $0.ids.contains { !settled.contains($0) } }
+        let grouped = Set(clustered.flatMap(\.ids))
+        let clusters = clustered.filter { $0.ids.contains { !settled.contains($0) } }
+        let misfires = Misfire.groups(
+            all.compactMap { item in
+                misfire[item.asset.id].flatMap { grouped.contains(item.asset.id) || settled.contains(item.asset.id) ? nil : (item, $0) }
+            })
         var scores = memo.styleScores
         let unscored = clusters.flatMap(\.ids).filter { scores[$0] == nil && analyses[$0] != nil }
         if let style, !unscored.isEmpty {
@@ -278,9 +354,8 @@ nonisolated extension Grouper {
                     id: cluster.ids[0], kind: cluster.kind, date: members.first?.asset.creationDate,
                     photos: Ranker.rank(members, weights: cluster.kind.weights(learned: weights)))
             }
-            .sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
         memo.styleScores = scores
-        return (groups, memo)
+        return ((groups + misfires).sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }, memo)
     }
 
     /// A photo as the ranker sees it, personal style included.

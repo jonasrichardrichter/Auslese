@@ -2194,6 +2194,93 @@
         }
       }
     },
+    "group.kind.bracket" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exposure bracket"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Belichtungsreihe"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bracketing d’exposition"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Horquillado de exposición"
+          }
+        }
+      }
+    },
+    "group.kind.document" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Document"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dokument"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Document"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Documento"
+          }
+        }
+      }
+    },
+    "group.kind.misfire" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Misfires"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fehlaufnahmen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photos ratées"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotos fallidas"
+          }
+        }
+      }
+    },
     "group.reviewed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4289,25 +4376,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bursts, near-duplicates and the same moment from a slightly different angle are grouped for you, as strictly or as generously as you like. Even copies, years apart."
+            "value" : "Bursts, near-duplicates and the same moment from another angle are grouped for you, as strictly or as generously as you like. So are copies years apart, screenshots of one screen, pages of a document and exposure brackets, each judged by what matters there. Pocket shots and other misfires are collected by day."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Serien, Beinahe-Duplikate und derselbe Moment aus einem etwas anderen Winkel werden für dich gruppiert – so streng oder so großzügig, wie du möchtest. Auch Kopien, Jahre auseinander."
+            "value" : "Serien, Beinahe-Duplikate und derselbe Moment aus einem anderen Winkel werden für dich gruppiert – so streng oder so großzügig, wie du möchtest. Ebenso Kopien, Jahre auseinander, Bildschirmfotos desselben Bildschirms, Seiten eines Dokuments und Belichtungsreihen, jeweils danach beurteilt, worauf es dort ankommt. Hosentaschenfotos und andere Fehlaufnahmen werden nach Tag gesammelt."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rafales, quasi-doublons et un même moment pris sous un angle légèrement différent sont regroupés pour vous, aussi strictement ou largement que vous le souhaitez. Même des copies à des années d’écart."
+            "value" : "Les rafales, les quasi-doublons et un même moment sous un autre angle sont regroupés pour vous, aussi strictement ou généreusement que vous le souhaitez. De même pour les copies à des années d’écart, les captures d’un même écran, les pages d’un document et les bracketings d’exposition, chacun jugé sur ce qui compte. Les photos prises dans la poche et autres ratés sont rassemblés par jour."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Las ráfagas, los casi duplicados y el mismo momento desde un ángulo algo distinto se agrupan por ti, de forma tan estricta o tan amplia como quieras. Incluso copias con años de diferencia."
+            "value" : "Las ráfagas, los casi duplicados y un mismo momento desde otro ángulo se agrupan por ti, con la rigurosidad o la generosidad que prefieras. También las copias separadas por años, las capturas de una misma pantalla, las páginas de un documento y los horquillados de exposición, cada uno juzgado por lo que importa. Las fotos tomadas en el bolsillo y otros fallos se reúnen por día."
           }
         }
       }
@@ -4921,6 +5008,64 @@
         }
       }
     },
+    "reason.almost_black" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Almost black"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fast schwarz"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Presque noire"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Casi negra"
+          }
+        }
+      }
+    },
+    "reason.almost_white" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Almost white"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fast weiß"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Presque blanche"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Casi blanca"
+          }
+        }
+      }
+    },
     "reason.better_composition" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5004,6 +5149,93 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cara más visible"
+          }
+        }
+      }
+    },
+    "reason.blurred_throughout" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blurred throughout"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Durchgehend unscharf"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Floue partout"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Borrosa por completo"
+          }
+        }
+      }
+    },
+    "reason.document_larger" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Document fills more of the frame"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dokument füllt mehr vom Bild"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le document remplit davantage l’image"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El documento ocupa más de la imagen"
+          }
+        }
+      }
+    },
+    "reason.document_smaller" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Document smaller in the frame"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dokument kleiner im Bild"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Document plus petit dans l’image"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Documento más pequeño en la imagen"
           }
         }
       }
@@ -7423,6 +7655,64 @@
         }
       }
     },
+    "settings.general.keep_brackets" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep every exposure of a bracket"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Belichtungen einer Reihe behalten"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garder toutes les expositions d’un bracketing"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conservar todas las exposiciones de un horquillado"
+          }
+        }
+      }
+    },
+    "settings.general.keep_brackets.footer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bracketed shots are often merged into one photo later. When off, only the best-exposed shot stays."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Belichtungsreihen werden oft später zu einem Foto zusammengefügt. Wenn aus, bleibt nur die am besten belichtete Aufnahme."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les prises en bracketing sont souvent fusionnées plus tard en une seule photo. Si désactivé, seule la mieux exposée est gardée."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las tomas en horquillado suelen combinarse después en una sola foto. Si se desactiva, solo se conserva la mejor expuesta."
+          }
+        }
+      }
+    },
     "settings.general.keep_fun" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7993,6 +8283,35 @@
         }
       }
     },
+    "settings.learning.misfires_stricter" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suggested more cautiously"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorsichtiger vorgeschlagen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suggérées avec plus de prudence"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sugeridas con más cautela"
+          }
+        }
+      }
+    },
     "settings.learning.reset" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8408,6 +8727,64 @@
         }
       }
     },
+    "settings.scanning.find_misfires" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Find misfires"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fehlaufnahmen finden"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trouver les photos ratées"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar fotos fallidas"
+          }
+        }
+      }
+    },
+    "settings.scanning.find_misfires.footer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collects single photos that failed outright, like pocket shots and blown-out or completely blurred frames, by day. Favorites, edited photos and photos of people are never among them."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sammelt einzelne Fotos, die ganz misslungen sind, etwa Hosentaschenfotos oder überstrahlte und völlig unscharfe Bilder, nach Tag. Favoriten, bearbeitete Fotos und Fotos von Personen sind nie dabei."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regroupe par jour les photos isolées complètement ratées, comme les photos prises dans la poche ou les images surexposées ou entièrement floues. Les favoris, les photos retouchées et les photos de personnes n’en font jamais partie."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reúne por día las fotos sueltas que salieron mal por completo, como fotos tomadas en el bolsillo o imágenes quemadas o totalmente borrosas. Los favoritos, las fotos editadas y las fotos de personas nunca se incluyen."
+          }
+        }
+      }
+    },
     "settings.scanning.footer" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8578,6 +8955,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Contraste"
+          }
+        }
+      }
+    },
+    "signal.document" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Document size"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dokumentgröße"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taille du document"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tamaño del documento"
           }
         }
       }
@@ -9129,6 +9535,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Casi igual de buena"
+          }
+        }
+      }
+    },
+    "standing.misfire" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Misfire"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fehlaufnahme"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ratée"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fallida"
           }
         }
       }

@@ -24,7 +24,7 @@ struct AppModelTests {
         #expect(model.selection == "preview-2")
 
         model.settings.groupFilter = .unreviewed
-        #expect(model.visibleGroups.map(\.id) == ["preview-1", "preview-2", "preview-9", "preview-11"])
+        #expect(model.visibleGroups.map(\.id) == ["preview-1", "preview-2", "preview-9", "preview-11", "preview-13", "preview-15", "preview-18"])
         model.select("preview-0")
         model.moveGroup(1)  // from a hidden group to its next visible neighbor
         #expect(model.selection == "preview-1")
@@ -37,18 +37,34 @@ struct AppModelTests {
         (model.settings.groupKind, model.settings.onlyFun) = (nil, true)
         #expect(model.visibleGroups.map(\.id) == ["preview-1"])
         model.settings.keepFun = false  // fun shots aren't marked, so there's nothing to filter by
-        #expect(model.visibleGroups.count == 5 && !model.isFiltering)
+        #expect(model.visibleGroups.count == PreviewSource.groups.count && !model.isFiltering)
         (model.settings.keepFun, model.settings.onlyFun) = (true, false)
 
         model.settings.groupSort = .mostPhotos
-        #expect(model.visibleGroups.map(\.id) == ["preview-0", "preview-1", "preview-2", "preview-9", "preview-11"])  // a tie keeps newest first
+        #expect(  // a tie keeps newest first
+            model.visibleGroups.map(\.id) == [
+                "preview-0", "preview-1", "preview-15", "preview-2", "preview-9", "preview-11", "preview-13", "preview-18",
+            ])
         model.settings.groupSort = .oldest
-        #expect(model.visibleGroups.map(\.id) == ["preview-11", "preview-9", "preview-2", "preview-1", "preview-0"])
+        #expect(
+            model.visibleGroups.map(\.id) == [
+                "preview-18", "preview-15", "preview-13", "preview-11", "preview-9", "preview-2", "preview-1", "preview-0",
+            ])
         model.select("preview-0")
         model.accept()
-        #expect(model.selection == "preview-11")  // on to the next group in the chosen order
+        #expect(model.selection == "preview-18")  // on to the next group in the chosen order
         model.settings.groupFilter = .reviewed
         #expect(model.visibleGroups.map(\.id) == ["preview-0"] && model.selection == "preview-0")
+    }
+
+    @Test func bracketsAndMisfiresSuggestWhatFitsThem() throws {
+        let model = AppModel.preview()
+        let bracket = try #require(model.groups.first { $0.kind == .bracket })
+        #expect(bracket.photos.allSatisfy { model.suggestsKeeping($0.id, in: bracket) })
+        model.settings.keepBrackets = false
+        #expect(bracket.photos.map { model.suggestsKeeping($0.id, in: bracket) } == [true, false, false])
+        let misfires = try #require(model.groups.first { $0.kind == .misfire })
+        #expect(misfires.photos.allSatisfy { !model.suggestsKeeping($0.id, in: misfires) } && !misfires.isCloseCall)
     }
 
     @Test func theFunShotIsKeptOnlyWhenWanted() throws {

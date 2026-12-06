@@ -14,7 +14,7 @@ import Vision
 /// Turns one image into a feature print and quality signals. Runs entirely on device.
 nonisolated enum Analyzer {
     /// Bump when the analysis changes so cached results are recomputed.
-    static let version = 5
+    static let version = 6
     static let maxPixel = 1024
     /// The feature print is computed on a small copy: measured on edited sample images, 128 px keeps
     /// different scenes apart (min distance 0.67) while a blurred copy moves 0.58 instead of 0.85 away.
@@ -35,13 +35,14 @@ nonisolated enum Analyzer {
         let small = downscaled(image, to: printPixel) ?? image
         async let print = ImageRequestHandler(small).perform(GenerateImageFeaturePrintRequest())
         let handler = ImageRequestHandler(image)
-        let (landmarks, captures, aesthetics, smudge, horizon, saliency) = try await handler.perform(
+        let (landmarks, captures, aesthetics, smudge, horizon, saliency, document) = try await handler.perform(
             DetectFaceLandmarksRequest(),
             DetectFaceCaptureQualityRequest(),
             CalculateImageAestheticsScoresRequest(),
             DetectLensSmudgeRequest(),
             DetectHorizonRequest(),
-            GenerateAttentionBasedSaliencyImageRequest())
+            GenerateAttentionBasedSaliencyImageRequest(),
+            DetectDocumentSegmentationRequest())
 
         let gray = try GrayImage(image)
         let size = CGSize(width: gray.width, height: gray.height)
@@ -80,26 +81,51 @@ nonisolated enum Analyzer {
         let subject =
             main?.boundingBox.cgRect ?? saliency.salientObjects.map(\.boundingBox.cgRect).max { $0.width * $0.height < $1.width * $1.height }
 
+        let coverage = document.map { area([$0.topLeft, $0.topRight, $0.bottomRight, $0.bottomLeft].map(\.cgPoint)) }
+        var signals = QualitySignals(
+            sharpness: gray.sharpness(),
+            exposure: gray.exposure(),
+            aesthetics: aesthetics.overallScore,
+            lensClean: 1 - smudge.confidence,
+            faceCount: faces.count,
+            faceQuality: mainQuality,
+            faceSharpness: main.map { gray.sharpness(in: $0.boundingBox.toImageCoordinates(size, origin: .upperLeft)) },
+            eyesOpen: main.flatMap(eyes),
+            othersEyesOpen: faces.dropFirst().compactMap(eyes).min(),
+            othersFaceQuality: others.isEmpty ? nil : others.reduce(0, +) / Float(others.count),
+            contrast: gray.contrast(),
+            colorfulness: colorfulness(small),
+            horizonTilt: horizon.map { Float(abs($0.angle.converted(to: .degrees).value)) },
+            framing: subject.map { framing(center($0)) },
+            smile: smiles.isEmpty ? nil : smiles.reduce(0, +) / Float(smiles.count),
+            expression: faces.isEmpty ? nil : expressions.max(),
+            brightness: gray.brightness(),
+            isUtility: aesthetics.isUtility,
+            document: coverage)
+        // Pages of text look alike at any size a print sees; what they say tells them apart. Read only on documents.
+        if signals.isDocument {
+            var reading = RecognizeTextRequest()
+            reading.recognitionLevel = .accurate
+            signals.words = words(try await handler.perform(reading).compactMap { $0.topCandidates(1).first?.string })
+        }
+
         return PhotoAnalysis(
             featurePrint: normalized(try await print),
             facePrints: try await facePrints(faces.prefix(maxFacePrints).map(\.boundingBox.cgRect), in: image),
-            signals: QualitySignals(
-                sharpness: gray.sharpness(),
-                exposure: gray.exposure(),
-                aesthetics: aesthetics.overallScore,
-                lensClean: 1 - smudge.confidence,
-                faceCount: faces.count,
-                faceQuality: mainQuality,
-                faceSharpness: main.map { gray.sharpness(in: $0.boundingBox.toImageCoordinates(size, origin: .upperLeft)) },
-                eyesOpen: main.flatMap(eyes),
-                othersEyesOpen: faces.dropFirst().compactMap(eyes).min(),
-                othersFaceQuality: others.isEmpty ? nil : others.reduce(0, +) / Float(others.count),
-                contrast: gray.contrast(),
-                colorfulness: colorfulness(small),
-                horizonTilt: horizon.map { Float(abs($0.angle.converted(to: .degrees).value)) },
-                framing: subject.map { framing(center($0)) },
-                smile: smiles.isEmpty ? nil : smiles.reduce(0, +) / Float(smiles.count),
-                expression: faces.isEmpty ? nil : expressions.max()))
+            signals: signals)
+    }
+
+    /// The distinct words of a text, each kept only as a hash: enough to tell whether two pages say the same,
+    /// never readable.
+    static func words(_ lines: [String]) -> [UInt32] {
+        let words = lines.joined(separator: " ").lowercased().split { !$0.isLetter && !$0.isNumber }.filter { $0.count >= 2 }
+        return Set(words.map { String($0).utf8.reduce(2_166_136_261 as UInt32) { ($0 ^ UInt32($1)) &* 16_777_619 } }).sorted()
+    }
+
+    /// Area of a polygon in unit coordinates: the share of the frame it covers.
+    static func area(_ corners: [CGPoint]) -> Float {
+        let twice = zip(corners, corners.dropFirst() + corners.prefix(1)).reduce(0) { $0 + $1.0.x * $1.1.y - $1.1.x * $1.0.y }
+        return Float(min(1, abs(twice) / 2))
     }
 
     /// What each face looks like, to tell people apart: a feature print of the face with its hair and collar
@@ -302,6 +328,9 @@ nonisolated struct GrayImage {
         let mean = vDSP.mean(laplacian)
         return log(max(0, vDSP.meanSquare(laplacian) - mean * mean) + 1)
     }
+
+    /// Mean luminance: 0 for a black frame, 1 for a white one.
+    func brightness() -> Float { vDSP.mean(vDSP.integerToFloatingPoint(pixels, floatingPointType: Float.self)) / 255 }
 
     /// Standard deviation of the luminance over its full range: 0 for a flat gray frame, 0.5 at most.
     func contrast() -> Float {

@@ -62,6 +62,10 @@ nonisolated struct QualitySignals: Sendable, Codable {
     var framing: Float?  // 0…1, how close the subject sits to a thirds or golden-section crossing
     var smile: Float?  // 0…1, mean over all faces (`Analyzer.mouth`)
     var expression: Float?  // 0…1, the liveliest face or body: mouth wide open, head tilted far, arms up
+    var brightness: Float = 0.5  // mean luminance, 0…1
+    var isUtility = false  // Vision: a receipt, document, whiteboard or the like rather than a memory
+    var document: Float?  // share of the frame a document Vision finds covers, 0…1
+    var words: [UInt32]?  // on a document: hashes of the distinct words Vision reads (`Analyzer.words`), never the text
     var style: Float?  // log-odds from `StyleModel`, filled in at ranking time, never cached
 }
 
@@ -83,17 +87,30 @@ nonisolated enum GroupKind: String, CaseIterable, Sendable {
     case copy
     /// Screenshots of the same screen.
     case screenshot
+    /// Shots of a document, a receipt or a whiteboard: the one easiest to read wins.
+    case document
+    /// One picture at several exposures, seconds apart, often to be merged later.
+    case bracket
+    /// Single photos of one day that failed outright: pocket shots, blown-out or blurred frames (`Misfire`).
+    case misfire
 
-    /// Whether choices here teach the ranking. Keeping a copy or a screenshot says nothing about taste in photos.
+    /// Whether choices here teach the ranking. Keeping a copy, a screenshot or a document says nothing about taste
+    /// in photos; misfires teach only how strict to be about them.
     var teaches: Bool {
         switch self {
         case .burst, .nearDuplicate, .similar: true
-        case .copy, .screenshot: false
+        case .copy, .screenshot, .document, .bracket, .misfire: false
         }
     }
 }
 
-nonisolated enum Standing: Sendable { case best, good, weaker }
+nonisolated extension QualitySignals {
+    /// A document Vision finds that fills a fair part of a frame it also calls a utility shot, not a memory.
+    var isDocument: Bool { isUtility && (document ?? 0) >= 0.2 }
+}
+
+/// Where a photo stands in its group; a misfire is judged on its own.
+nonisolated enum Standing: Sendable { case best, good, weaker, misfire }
 
 nonisolated struct RankedPhoto: Sendable, Identifiable {
     let id: String
@@ -107,7 +124,8 @@ nonisolated struct RankedPhoto: Sendable, Identifiable {
 
 /// Why a photo ranks where it does; `Labels.swift` words it.
 nonisolated struct Reason: Sendable, Hashable {
-    enum Kind: Sendable, Hashable { case strength, weakness, eyesClosed }
+    /// A misfire's reasons are absolute: what is wrong with the photo itself.
+    enum Kind: Sendable, Hashable { case strength, weakness, eyesClosed, almostBlack, almostWhite, blurredThroughout }
     let signal: Signal
     let kind: Kind
 }
@@ -119,7 +137,7 @@ nonisolated struct PhotoGroup: Sendable, Identifiable {
     let photos: [RankedPhoto]  // best first
 
     /// The runner-up is nearly as good as the best: the suggestion is unsure and worth a look.
-    var isCloseCall: Bool { photos.count > 1 && photos[1].standing != .weaker }
+    var isCloseCall: Bool { photos.count > 1 && photos[1].standing == .good }
 }
 
 nonisolated struct Decision: Sendable, Equatable {

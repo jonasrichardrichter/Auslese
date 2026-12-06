@@ -31,10 +31,13 @@ struct CalibrationTests {
         var items: [Grouper.Item] = []
         for await event in Pipeline.run(source.assets, source: source, store: store, allowNetwork: true) {
             if case .analyzed(let id, let analysis) = event, let asset = assets[id] {
-                items.append(Grouper.Item(asset: asset, print: analysis.featurePrint, faces: analysis.signals.faceCount, people: analysis.facePrints))
+                items.append(Grouper.Item(asset: asset, analysis: analysis))
             }
         }
         print("Calibration: \(items.count) of \(assets.count) mock photos analyzed, \(Set(label.values).count) moments")
+        Self.misfires(items)
+        // As the app does: a blank frame joins nothing.
+        items = items.filter { item in !Misfire.isBlank(item.signals.flatMap { Misfire.reason(item.asset, $0, strictness: 0) }) }
         var copies = Grouper.Copies()
         copies.update(with: items)
         print("Copies across time: \(copies.pairs.count) pairs, \(copies.pairs.count { label[$0.first] != label[$0.second] }) across moments")
@@ -56,20 +59,84 @@ struct CalibrationTests {
         print(csv)
         Attachment.record(Data(csv.utf8), named: "calibration.csv")
 
-        Self.screenshotDistances(items, label: label)
+        Self.distances(items.filter(\.asset.isScreenshot), label: label, window: Grouper.screenshotWindow, name: "screenshots") {
+            $0.split(separator: "-")[1] == $1.split(separator: "-")[1]  // of one app
+        }
+        Self.distances(items.filter { $0.asset.id.hasPrefix("doc-") }, label: label, window: Grouper.documentWindow, name: "pages") { _, _ in true }
+        Self.pageTexts(items.filter { $0.asset.id.hasPrefix("doc-") }, label: label)
         Self.kinds(Grouper.cluster(items, mode: .balanced, copies: copies.pairs), source: source, label: label)
     }
 
-    /// How far apart screenshots of one screen are, and how close different screens of one app come:
-    /// `Grouper.screenshotLimit` has to sit between the two.
-    static func screenshotDistances(_ items: [Grouper.Item], label: [String: String]) {
-        let screens = items.filter(\.asset.isScreenshot)
+    /// How many words shots of one page share, and how many different pages do: `Grouper.documentText` sits between.
+    static func pageTexts(_ pages: [Grouper.Item], label: [String: String]) {
+        var (same, other) = ([Float](), [Float]())
+        for (n, a) in pages.enumerated() {
+            for b in pages[(n + 1)...] {
+                guard let x = a.signals?.words, let y = b.signals?.words, x.count >= Grouper.documentWords, y.count >= Grouper.documentWords
+                else { continue }
+                if label[a.asset.id] == label[b.asset.id] { same.append(Grouper.textOverlap(x, y)) } else { other.append(Grouper.textOverlap(x, y)) }
+            }
+        }
+        func describe(_ values: [Float]) -> String {
+            let sorted = values.sorted()
+            return sorted.isEmpty ? "none" : "\(sorted.count) pairs, \(sorted[0])…\(sorted[sorted.count - 1]) (median \(sorted[sorted.count / 2]))"
+        }
+        print(
+            "Pages read: \(pages.count { $0.signals?.words?.isEmpty == false }) of \(pages.count), "
+                + "\(pages.count { $0.signals?.words?.count ?? 0 >= Grouper.documentWords }) with \(Grouper.documentWords) words or more")
+        print("Words shared by shots of one page: \(describe(same)); by different pages: \(describe(other))")
+    }
+
+    /// Which photos `Misfire` flags: every drawn misfire, and nothing else. Also how sharp and appealing the drawn
+    /// photos are, so `Misfire.blurLimit` sits below a shaken shot and above a frame blurred throughout.
+    static func misfires(_ items: [Grouper.Item]) {
+        func kind(_ id: String) -> String {
+            if id.hasPrefix("miss-") { return ["miss (dark)", "miss (white)", "miss (blurred)"][(Int(id.split(separator: "-")[2]) ?? 0) % 3] }
+            let prefix = String(id.prefix { $0 != "-" })
+            return prefix == "mock" && MockSource.isBlurred(id) ? "mock (shaken)" : prefix
+        }
+        var found: [String: (flagged: Int, all: Int)] = [:]
+        var values: [String: (sharpness: [Float], aesthetics: [Float], brightness: [Float], contrast: [Float])] = [:]
+        for item in items {
+            guard let signals = item.signals else { continue }
+            let k = kind(item.asset.id)
+            let flagged = Misfire.reason(item.asset, signals, strictness: 0) != nil
+            found[k, default: (0, 0)] = (found[k, default: (0, 0)].flagged + (flagged ? 1 : 0), found[k, default: (0, 0)].all + 1)
+            values[k, default: ([], [], [], [])].sharpness.append(signals.sharpness)
+            values[k, default: ([], [], [], [])].aesthetics.append(signals.aesthetics)
+            values[k, default: ([], [], [], [])].brightness.append(signals.brightness)
+            values[k, default: ([], [], [], [])].contrast.append(signals.contrast)
+        }
+        func range(_ v: [Float]) -> String {
+            let sorted = v.sorted()
+            return String(format: "%.2f…%.2f (median %.2f)", sorted.first ?? 0, sorted.last ?? 0, sorted.isEmpty ? 0 : sorted[sorted.count / 2])
+        }
+        for (k, count) in found.sorted(by: { $0.key < $1.key }) {
+            let v = values[k]!
+            print(
+                "Misfires among \(k): \(count.flagged) of \(count.all); sharpness \(range(v.sharpness)), aesthetics \(range(v.aesthetics)), "
+                    + "brightness \(range(v.brightness)), contrast \(range(v.contrast))")
+        }
+        let (documents, others) = (items.filter { $0.asset.id.hasPrefix("doc-") }, items.filter { !$0.asset.id.hasPrefix("doc-") })
+        print(
+            "Documents: \(documents.count(where: \.isDocument)) of \(documents.count) drawn pages found, \(others.count(where: \.isDocument)) other "
+                + "photos taken for one; utility \(documents.count { $0.signals?.isUtility == true }), coverage "
+                + "\(range(documents.compactMap { $0.signals?.document })); other photos: utility \(others.count { $0.signals?.isUtility == true }), "
+                + "a document found in \(others.count { $0.signals?.document != nil }), coverage \(range(others.compactMap { $0.signals?.document }))"
+        )
+    }
+
+    /// How far apart shots of one screen (page) are, and how close different screens of one app (pages) come:
+    /// `Grouper.screenshotLimit` (`documentLimit`) has to sit between the two.
+    static func distances(
+        _ screens: [Grouper.Item], label: [String: String], window: TimeInterval, name: String, comparable: (String, String) -> Bool
+    ) {
         var (same, other) = ([Float](), [Float]())
         var (sameSoon, otherSoon) = ([Float](), [Float]())  // as close in time as the grouper looks
         for (n, a) in screens.enumerated() {
-            for b in screens[(n + 1)...] where a.asset.id.split(separator: "-")[1] == b.asset.id.split(separator: "-")[1] {
+            for b in screens[(n + 1)...] where comparable(a.asset.id, b.asset.id) {
                 let distance = Grouper.distance(a.print, b.print)
-                let soon = abs(a.date.timeIntervalSince(b.date)) <= Grouper.screenshotWindow
+                let soon = abs(a.date.timeIntervalSince(b.date)) <= window
                 if label[a.asset.id] == label[b.asset.id] {
                     same.append(distance)
                     if soon { sameSoon.append(distance) }
@@ -81,16 +148,15 @@ struct CalibrationTests {
         }
         for limit: Float in [0.06, 0.08, 0.1, 0.12, 0.14, 0.16] {
             print(
-                "Screenshot limit \(limit): \(sameSoon.count { $0 < limit }) of \(sameSoon.count) same-screen pairs linked, "
-                    + "\(otherSoon.count { $0 < limit }) of \(otherSoon.count) different-screen pairs linked")
+                "Limit for \(name) \(limit): \(sameSoon.count { $0 < limit }) of \(sameSoon.count) pairs of one linked, "
+                    + "\(otherSoon.count { $0 < limit }) of \(otherSoon.count) different pairs linked")
         }
         func describe(_ values: [Float]) -> String {
             let sorted = values.sorted()
             guard !sorted.isEmpty else { return "none" }
             return "\(sorted.count) pairs, min \(sorted[0]), median \(sorted[sorted.count / 2]), max \(sorted[sorted.count - 1])"
         }
-        print("Screenshots of one screen: \(describe(same))")
-        print("Different screens of one app: \(describe(other))")
+        print("\(name) of one: \(describe(same)); different ones: \(describe(other))")
     }
 
     /// Whether groups that are all one moment got the kind they should: screenshots, copies and series.
@@ -100,6 +166,10 @@ struct CalibrationTests {
             let expected: GroupKind?
             if cluster.ids.allSatisfy({ $0.hasPrefix("screen-") }) {
                 expected = .screenshot
+            } else if cluster.ids.allSatisfy({ $0.hasPrefix("doc-") }) {
+                expected = .document
+            } else if cluster.ids.allSatisfy({ $0.hasPrefix("bracket-") }) {
+                expected = .bracket
             } else if cluster.ids.contains(where: { $0.hasPrefix("copy-") }), Set(cluster.ids.map(MockSource.original)).count == 1 {
                 expected = .copy
             } else if let moment = label[cluster.ids[0]], source.series.contains(moment) {

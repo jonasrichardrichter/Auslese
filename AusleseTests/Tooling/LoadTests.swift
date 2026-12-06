@@ -132,7 +132,7 @@ struct ScanTests {
         let started = ContinuousClock.now
         for await event in Pipeline.run(source.assets, source: source, store: store, allowNetwork: false) {
             guard case .analyzed(let id, let analysis) = event, let asset = assets[id] else { continue }
-            items.append(Grouper.Item(asset: asset, print: analysis.featurePrint, faces: analysis.signals.faceCount, people: analysis.facePrints))
+            items.append(Grouper.Item(asset: asset, analysis: analysis))
             analyses[id] = analysis
             if items.count.isMultiple(of: 5000) { report("Analyzed \(items.count)", ContinuousClock.now - started) }
         }

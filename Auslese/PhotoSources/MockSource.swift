@@ -8,6 +8,7 @@
 //
 
 import CoreGraphics
+import CoreText
 import Foundation
 import Synchronization
 
@@ -23,6 +24,8 @@ import Synchronization
 /// Every fourth session is screenshots instead (`screen-…`): pages of one app that look alike but show
 /// different messages, each taken once or a few times. Now and then a single photo comes back as a copy
 /// (`copy-…`) at half the size, at its original's time or much later, as messengers and exports do.
+/// Some moments are a page shot two or three times (`doc-…`) or an exposure bracket (`bracket-…`), and every
+/// third session has a misfire (`miss-…`): a pocket shot, a blown-out frame or one blurred throughout.
 nonisolated final class MockSource: PhotoSource {
     /// Photos to run the app on, from `-AusleseMock <count>`; 0 runs it on the real library.
     static let launchCount = UserDefaults.standard.integer(forKey: "AusleseMock")
@@ -57,7 +60,31 @@ nonisolated final class MockSource: PhotoSource {
                     time -= .random(in: 5...40, using: &random)
                 }
             } else {
+                if random.next() % 3 == 0, left() > 0 {
+                    assets.append(
+                        PhotoAsset(
+                            id: "miss-\(session)-\(moment)-0", creationDate: Date(timeIntervalSinceReferenceDate: time), modificationDate: nil,
+                            pixelWidth: 4032, pixelHeight: 3024, burstID: nil, isFavorite: false))
+                    moment += 1
+                    time -= .random(in: 120...1200, using: &random)
+                }
                 for _ in 0..<Int.random(in: 1...5, using: &random) where left() > 0 {
+                    let special = random.next() % 14
+                    if special < 2 {  // a page shot a few times, or a bracket half a second apart
+                        let (prefix, shots, gap) = special == 0 ? ("doc", Int.random(in: 2...3, using: &random), 3.0) : ("bracket", 3, 0.5)
+                        for shot in 0..<min(left(), shots) {
+                            assets.append(
+                                PhotoAsset(
+                                    id: "\(prefix)-\(session)-\(moment)-\(shot)", creationDate: Date(timeIntervalSinceReferenceDate: time),
+                                    modificationDate: nil, pixelWidth: special == 0 ? 3024 : 4032, pixelHeight: special == 0 ? 4032 : 3024,
+                                    burstID: nil,
+                                    isFavorite: false))
+                            time -= gap
+                        }
+                        moment += 1
+                        time -= .random(in: 120...1200, using: &random)
+                        continue
+                    }
                     let shots = min(left(), [1, 1, 2, 2, 3, 3, 4, 5, 6, 8].randomElement(using: &random)!)
                     let isSeries = shots >= 5 && Bool.random(using: &random)
                     let burst = isSeries && Bool.random(using: &random)
@@ -171,7 +198,13 @@ nonisolated final class MockSource: PhotoSource {
     /// A copy looks like its original; a screenshot is drawn by `drawScreen`.
     static func draw(id: String, width: Int, height: Int) -> CGImage? {
         if id.hasPrefix("screen-") { return drawScreen(id: id, width: width, height: height) }
-        let id = original(of: id)
+        if id.hasPrefix("doc-") { return drawPage(id: id, width: width, height: height) }
+        if id.hasPrefix("miss-") { return drawMisfire(id: id, width: width, height: height) }
+        return drawPhoto(id: original(of: id), width: width, height: height)
+    }
+
+    /// A landscape; `blur` > 1 draws it that much smaller and scales it up.
+    private static func drawPhoto(id: String, width: Int, height: Int, blur: Int? = nil) -> CGImage? {
         let parts = id.split(separator: "-")
         guard parts.count == 4 else { return nil }
         var place = SplitMix(seed: seed(parts[1]))
@@ -179,7 +212,7 @@ nonisolated final class MockSource: PhotoSource {
         var shot = SplitMix(seed: seed(id))
         let blurred = parts[3] != "0" && shot.next() % 5 == 0  // as `isBlurred`
         // A blurred shot is drawn small and scaled up, which softens edges like camera shake does.
-        let factor = blurred ? 8 : 1
+        let factor = blur ?? (blurred && parts[0] != "bracket" ? 8 : 1)
         let (w, h) = (max(width / factor, 8), max(height / factor, 8))
         let space = CGColorSpace(name: CGColorSpace.sRGB)!
         guard
@@ -245,8 +278,9 @@ nonisolated final class MockSource: PhotoSource {
             }
         }
 
-        // Shot: exposure drifts a little; now and then much more.
-        let exposure = shot.next() % 6 == 0 ? Double.random(in: -0.45...0.35, using: &shot) : .random(in: -0.08...0.08, using: &shot)
+        // Shot: exposure drifts a little; now and then much more. A bracket steps it: as shot, darker, brighter.
+        var exposure = shot.next() % 6 == 0 ? Double.random(in: -0.45...0.35, using: &shot) : .random(in: -0.08...0.08, using: &shot)
+        if parts[0] == "bracket" { exposure = [0, -0.4, 0.35][(Int(parts[3]) ?? 0) % 3] }
         context.setFillColor(CGColor(gray: exposure > 0 ? 1 : 0, alpha: abs(exposure)))
         context.fill(CGRect(x: -cw, y: -ch, width: cw * 3, height: ch * 3))
         // White balance drifts a little warmer or cooler from shot to shot: a look no named signal measures.
@@ -255,7 +289,7 @@ nonisolated final class MockSource: PhotoSource {
         context.fill(CGRect(x: -cw, y: -ch, width: cw * 3, height: ch * 3))
 
         guard let image = context.makeImage() else { return nil }
-        return blurred ? scaled(image, width: width, height: height) : image
+        return factor > 1 ? scaled(image, width: width, height: height) : image
     }
 
     private static func scaled(_ image: CGImage, width: Int, height: Int) -> CGImage? {
@@ -267,6 +301,72 @@ nonisolated final class MockSource: PhotoSource {
         large.interpolationQuality = .high
         large.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
         return large.makeImage()
+    }
+
+    /// A printed page on a table: the table from the session, the text from the moment; each shot holds the camera
+    /// a little differently, so the page comes out larger or smaller, turned a little, now and then shaken.
+    static func drawPage(id: String, width: Int, height: Int) -> CGImage? {
+        let parts = id.split(separator: "-")
+        let factor = isBlurred(id) ? 6 : 1
+        let (w, h) = (max(width / factor, 8), max(height / factor, 8))
+        guard parts.count == 4,
+            let context = CGContext(
+                data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+        else { return nil }
+        var table = SplitMix(seed: seed(parts[1]))
+        var page = SplitMix(seed: seed(parts[1] + "-" + parts[2]))
+        var shot = SplitMix(seed: seed(id))
+        let (cw, ch) = (CGFloat(w), CGFloat(h))
+        context.setFillColor(color(.random(in: 0.05...0.12, using: &table), 0.5, .random(in: 0.25...0.45, using: &table)))
+        context.fill(CGRect(x: 0, y: 0, width: cw, height: ch))
+        let size = CGFloat.random(in: 0.55...0.85, using: &shot)
+        context.translateBy(x: cw * (0.5 + .random(in: -0.06...0.06, using: &shot)), y: ch * (0.5 + .random(in: -0.04...0.04, using: &shot)))
+        context.rotate(by: .random(in: -0.12...0.12, using: &shot))
+        let paper = CGRect(x: -cw * size / 2, y: -ch * size / 2, width: cw * size, height: ch * size)
+        context.setFillColor(CGColor(gray: 0.96, alpha: 1))
+        context.fill(paper)
+        let words = ["Invoice", "total", "date", "amount", "tax", "item", "qty", "price", "receipt", "order", "number", "payment", "due", "account"]
+        let attributes: [NSAttributedString.Key: Any] = [
+            NSAttributedString.Key(kCTFontAttributeName as String): CTFontCreateWithName("Helvetica" as CFString, paper.height * 0.024, nil),
+            NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor(gray: 0.12, alpha: 1),
+        ]
+        var y = paper.maxY - paper.height * 0.1
+        while y > paper.minY + paper.height * 0.08 {
+            let text =
+                (0..<Int.random(in: 2...6, using: &page)).map { _ in words.randomElement(using: &page)! }.joined(separator: " ")
+                + " \(Int.random(in: 100...99_999, using: &page))"
+            context.textPosition = CGPoint(x: paper.minX + paper.width * 0.1, y: y)
+            CTLineDraw(CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: attributes)), context)
+            y -= paper.height * (page.next() % 7 == 0 ? 0.07 : 0.04)
+        }
+        guard let image = context.makeImage() else { return nil }
+        return factor > 1 ? scaled(image, width: width, height: height) : image
+    }
+
+    /// What went wrong, from the moment: a pocket shot (nearly black), a blown-out frame (nearly white) or a
+    /// landscape blurred throughout.
+    static func drawMisfire(id: String, width: Int, height: Int) -> CGImage? {
+        let parts = id.split(separator: "-")
+        guard parts.count == 4, let moment = Int(parts[2]) else { return nil }
+        if moment % 3 == 2 { return drawPhoto(id: "mock-\(parts[1])-\(parts[2])-0", width: width, height: height, blur: 40) }
+        guard
+            let context = CGContext(
+                data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+        else { return nil }
+        let dark = moment % 3 == 0
+        var shot = SplitMix(seed: seed(id))
+        context.setFillColor(CGColor(gray: dark ? 0.03 : 0.97, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        // A faint glow of fabric or sky.
+        context.setFillColor(dark ? color(.random(in: 0..<1, using: &shot), 0.4, 0.08, alpha: 0.6) : CGColor(gray: 1, alpha: 0.8))
+        let radius = CGFloat(width) * .random(in: 0.2...0.5, using: &shot)
+        context.fillEllipse(
+            in: CGRect(
+                x: .random(in: 0...1, using: &shot) * CGFloat(width) - radius, y: .random(in: 0...1, using: &shot) * CGFloat(height) - radius,
+                width: radius * 2, height: radius * 2))
+        return context.makeImage()
     }
 
     /// A chat screen: the app's bars and colors from the session, the messages from the page, a slightly different
@@ -326,11 +426,11 @@ nonisolated final class MockSource: PhotoSource {
         return .random(in: -1...1, using: &random)
     }
 
-    /// Drawn soft, as if shaken: never the first shot of a moment, one in five of the others.
+    /// Drawn soft, as if shaken: never the first shot of a moment or a bracket, one in five of the others.
     static func isBlurred(_ id: String) -> Bool {
         let id = original(of: id)
         var shot = SplitMix(seed: seed(id))
-        return !id.hasSuffix("-0") && shot.next() % 5 == 0
+        return !id.hasSuffix("-0") && !id.hasPrefix("bracket-") && shot.next() % 5 == 0
     }
 
     /// HSB to sRGB (CoreGraphics has none); any hue wraps around. Previews draw with it too.

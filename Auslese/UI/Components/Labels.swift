@@ -118,6 +118,9 @@ extension GroupKind {
         case .similar: .groupKindSimilar
         case .copy: .groupKindCopy
         case .screenshot: .groupKindScreenshot
+        case .document: .groupKindDocument
+        case .bracket: .groupKindBracket
+        case .misfire: .groupKindMisfire
         }
     }
 
@@ -128,6 +131,9 @@ extension GroupKind {
         case .similar: "clock"
         case .copy: "doc.on.doc"
         case .screenshot: "camera.viewfinder"  // as in Photos
+        case .document: "doc.text.viewfinder"
+        case .bracket: "plusminus.circle"
+        case .misfire: "photo.badge.exclamationmark"
         }
     }
 }
@@ -143,6 +149,9 @@ extension Reason {
         case .strength: String(localized: signal.strength)
         case .weakness: String(localized: signal.weakness)
         case .eyesClosed: String(localized: .reasonEyesClosed)
+        case .almostBlack: String(localized: .reasonAlmostBlack)
+        case .almostWhite: String(localized: .reasonAlmostWhite)
+        case .blurredThroughout: String(localized: .reasonBlurredThroughout)
         }
     }
 }
@@ -168,6 +177,7 @@ extension Signal {
         case .style: .signalStyle
         case .smile: .signalSmile
         case .recency: .signalRecency
+        case .document: .signalDocument
         }
     }
 
@@ -191,6 +201,7 @@ extension Signal {
         case .style: .reasonMatchesYourStyle
         case .smile: .reasonMoreSmiles
         case .recency: .reasonNewer
+        case .document: .reasonDocumentLarger
         }
     }
 
@@ -214,6 +225,7 @@ extension Signal {
         case .style: .reasonLessYourStyle
         case .smile: .reasonFewerSmiles
         case .recency: .reasonOlder
+        case .document: .reasonDocumentSmaller
         }
     }
 
@@ -240,12 +252,20 @@ extension Signal {
         case .style: "wand.and.stars"
         case .smile: "face.smiling"
         case .recency: "calendar.badge.clock"
+        case .document: "doc.plaintext"
         }
     }
 }
 
 extension Reason {
-    var symbol: String { kind == .eyesClosed ? "eye.slash" : signal.symbol }
+    var symbol: String {
+        switch kind {
+        case .eyesClosed: "eye.slash"
+        case .almostBlack: "sun.min"
+        case .almostWhite: "sun.max.trianglebadge.exclamationmark"
+        case .strength, .weakness, .blurredThroughout: signal.symbol
+        }
+    }
 
     /// Which way it counts, in the colors of Good and Weaker.
     var color: Color { kind == .strength ? Standing.good.color : Standing.weaker.color }
@@ -257,6 +277,7 @@ extension Standing {
         case .best: "star.fill"
         case .good: "hand.thumbsup.fill"
         case .weaker: "arrow.down.right"
+        case .misfire: "exclamationmark.triangle.fill"
         }
     }
 
@@ -265,6 +286,7 @@ extension Standing {
         case .best: .gold
         case .good: .green
         case .weaker: .orange
+        case .misfire: .red
         }
     }
 }
@@ -275,6 +297,7 @@ extension RankedPhoto {
         case .best: .standingBest
         case .good: .standingGood
         case .weaker: .standingWeaker
+        case .misfire: .standingMisfire
         }
     }
 
@@ -305,7 +328,7 @@ extension RankedPhoto {
         switch standing {
         case .best: .standingBestFallback
         case .good: .standingGoodFallback
-        case .weaker: .standingWeakerFallback
+        case .weaker, .misfire: .standingWeakerFallback
         }
     }
 }

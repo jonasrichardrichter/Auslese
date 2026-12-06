@@ -379,6 +379,20 @@ private struct GroupingIllustration: View {
                     .opacity(grouped ? 1 : 0)
                     .scaleEffect(grouped ? 1 : 0.8)
                 }
+                // The other kinds, each judged by what matters there.
+                HStack(spacing: 8) {
+                    ForEach([GroupKind.copy, .screenshot, .document, .bracket, .misfire], id: \.self) { kind in
+                        Label(kind.title, systemImage: kind.symbol)
+                            .font(.caption2.weight(.semibold))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .glassEffect(in: .capsule)
+                    }
+                }
+                .fixedSize()
+                .offset(y: 128)
+                .opacity(grouped ? 1 : 0)
+                .offset(y: grouped ? 0 : 12)
             }
         } animation: { grouped in
             .spring(duration: 1.1, bounce: 0.25).delay(grouped ? 0.7 : 2.2)

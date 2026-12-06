@@ -16,12 +16,13 @@ struct LearningPane: View {
     var body: some View {
         let learned = Signal.allCases.filter { $0.isLearned && model.preferences.emphasis($0) != .usual }
         let bias = model.preferences.groupingBias
+        let nothingLearned = model.preferences.learnedGroups == 0 && model.preferences.misfireStrictness == 0
 
         Form {
             Section { StyleCard() }
             AgreementSection()
             Section {
-                if model.preferences.learnedGroups == 0 {
+                if nothingLearned {
                     Text(.settingsLearningEmpty)
                         .foregroundStyle(.secondary)
                 } else {
@@ -44,6 +45,13 @@ struct LearningPane: View {
                             Label(.groupingHeader, systemImage: "square.stack.3d.up")
                         }
                     }
+                    if model.preferences.misfireStrictness > 0 {
+                        LabeledContent {
+                            Text(.settingsLearningMisfiresStricter)
+                        } label: {
+                            Label(GroupKind.misfire.title, systemImage: GroupKind.misfire.symbol)
+                        }
+                    }
                 }
             } header: {
                 Label(.settingsLearningHeader, systemImage: "sparkles")
@@ -55,7 +63,7 @@ struct LearningPane: View {
                     Spacer()
                     Button(.settingsLearningReset, systemImage: "arrow.counterclockwise", action: model.resetLearning)
                         .buttonStyle(.glass)
-                        .disabled(model.preferences.learnedGroups == 0)
+                        .disabled(nothingLearned)
                 }
             }
         }

@@ -33,7 +33,7 @@ struct RankerTests {
             Signal.allCases.map { "\($0)" } == [
                 "sharpness", "faceSharpness", "faceQuality", "eyesOpen", "exposure", "aesthetics", "lensClean", "resolution", "favorite",
                 "contrast", "colorfulness", "horizon", "framing", "othersEyesOpen", "othersFaceQuality", "style",
-                "smile", "recency",
+                "smile", "recency", "document",
             ])
     }
 

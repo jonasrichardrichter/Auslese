@@ -42,7 +42,7 @@ final class AppModel {
         didSet {
             settings.save(to: AppModel.defaults)
             let old = oldValue
-            if settings.grouping != old.grouping { regroup() }
+            if settings.grouping != old.grouping || settings.findMisfires != old.findMisfires { regroup() }
             if (settings.collectionID, settings.dateRange, settings.customStart, settings.customEnd)
                 != (old.collectionID, old.dateRange, old.customStart, old.customEnd)
             {
@@ -432,7 +432,8 @@ final class AppModel {
         let settled = Set(decisions.filter(\.value.committed).keys)
         let (groups, memo) = await Grouper.rankedGroups(
             assets: assets, analyses: analyses, mode: mode, bias: preferences.groupingBias,
-            weights: preferences.weights, settled: settled, memo: self.memo, style: style)
+            weights: preferences.weights, settled: settled, memo: self.memo, style: style,
+            misfires: settings.findMisfires ? preferences.misfireStrictness : nil)
         self.memo.copies = memo.copies  // still right if this pass was superseded, and the next one needn't search again
         guard !Task.isCancelled else { return }
         self.memo.styleScores = memo.styleScores
@@ -501,9 +502,12 @@ final class AppModel {
         overrides[id] ?? decisions[id]?.keep ?? suggestsKeeping(id, in: group)
     }
 
-    /// Before the user decides: the best photo, every Good one if chosen, favorites if protected and the fun shot if wanted.
+    /// Before the user decides: the best photo, every Good one if chosen, favorites if protected, the fun shot if wanted
+    /// and a whole exposure bracket if wanted.
     func suggestsKeeping(_ id: String, in group: PhotoGroup) -> Bool {
+        if group.kind == .misfire { return false }  // favorites never are one
         if group.photos.first?.id == id { return true }
+        if group.kind == .bracket, settings.keepBrackets { return true }
         if settings.protectFavorites, assets[id]?.isFavorite == true { return true }
         let photo = group.photos.first { $0.id == id }
         if settings.keepFun, photo?.isFun == true { return true }
@@ -601,6 +605,7 @@ final class AppModel {
                 corrected: !followed(group))
         }
         let agreed = finished.count(where: followed)
+        for group in finished where group.kind == .misfire { preferences.learn(misfires: group.photos.map { decisions[$0.id]?.keep ?? true }) }
         var changes: [String: Decision?] = [:]
         for (id, decision) in decisions where !decision.committed { changes[id] = Decision(keep: decision.keep, committed: true) }
         write(changes)
@@ -762,6 +767,7 @@ extension AppModel {
             model.preferences.learnedGroups = 64
             model.preferences.weights[Signal.eyesOpen.rawValue] = 2.4
             model.preferences.weights[Signal.colorfulness.rawValue] = 0.1
+            model.preferences.misfireStrictness = 0.15
             model.style = StyleModel(direction: [], groups: 52)
             (model.styleGroups, model.agreement) = (52, (Agreement(agreed: 41, groups: 50), Agreement(agreed: 30, groups: 14)))
         }
