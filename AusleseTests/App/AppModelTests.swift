@@ -80,6 +80,26 @@ struct AppModelTests {
         #expect(source.downloads == 3 && model.skippedInCloud == 0)
     }
 
+    @Test(.timeLimit(.minutes(1))) func committingDeletesAndLearnsFromTheGroup() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)  // left behind: training saves after the test
+        let (source, store) = (CloudSource(count: 12, inCloud: 0), try Store(directory: directory))
+        var settings = AppSettings()
+        settings.hasCompletedOnboarding = true
+        let model = AppModel(source: source, settings: settings, store: store)
+        await model.start()
+        try await settled(model)
+        let group = try #require(model.groups.first { $0.photos.count > 1 })
+        model.select(group.id)
+        model.accept()
+        let removal = model.pendingRemoval
+        try #require(!removal.isEmpty)
+
+        await model.commit()
+        #expect(await source.existing(removal).isEmpty)  // in Recently Deleted
+        #expect(await store.examples().map(\.kept) == [group.photos.map { !removal.contains($0.id) }])
+        #expect(await store.decisions().count == group.photos.count && model.pendingRemoval.isEmpty)
+    }
+
     /// Waits until the model has read and analyzed the library.
     private func settled(_ model: AppModel) async throws {
         while model.isUpdating { try await Task.sleep(for: .milliseconds(20)) }

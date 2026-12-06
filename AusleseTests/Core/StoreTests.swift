@@ -106,4 +106,17 @@ struct StoreTests {
         #expect(await Set(store.analyses().keys) == ["a", "c"])
         #expect(await Set(store.analyses(["c", "gone"]).keys) == ["c"])  // a library change reads only its photos
     }
+
+    @Test func keepsOnlyTheNewestTrainingExamples() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try Store(directory: directory)
+        let old = Example(features: [[1], [0]], kept: [true, false], prints: [featurePrint(1), featurePrint(2)])
+        let new = Example(features: [[0], [1]], kept: [false, true], prints: [featurePrint(2), featurePrint(1)])
+        await store.add(Array(repeating: old, count: Store.maxExamples))
+        await store.add([new, new])
+        let examples = await store.examples()
+        #expect(examples.count == Store.maxExamples)
+        #expect(examples.suffix(2) == [new, new] && examples.first == old)
+    }
 }

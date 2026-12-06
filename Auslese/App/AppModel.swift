@@ -564,12 +564,6 @@ final class AppModel {
         for (id, decision) in decisions where !decision.committed { changes[id] = Decision(keep: decision.keep, committed: true) }
         write(changes)
         if !toAlbum { for id in removal { (assets[id], analyses[id], analyzedVersions[id], availability[id]) = (nil, nil, nil, nil) } }
-        let (store, preferences) = (store, preferences)
-        Task {
-            await store?.save(preferences)
-            await store?.add(examples)
-            retrain()
-        }
         undoManager.removeAllActions()
         updateUndoTitles()
         Log.review.info(
@@ -577,9 +571,15 @@ final class AppModel {
         )
         confirming = false
         let cleanup = Cleanup(deleted: removal.count, bytes: freed, groups: finished.count, kept: kept, agreed: agreed, toAlbum: toAlbum)
-        Task { await store?.record(cleanup) }
         celebration = cleanup
         regroup()
+        // Saved after the sheet closed, and awaited, so whoever awaits commit() finds everything on disk.
+        let (store, preferences, decisionsWritten) = (store, preferences, persistence)
+        await decisionsWritten?.value
+        await store?.save(preferences)
+        await store?.add(examples)
+        await store?.record(cleanup)
+        retrain()
     }
 
     private func write(_ changes: [String: Decision?]) {
