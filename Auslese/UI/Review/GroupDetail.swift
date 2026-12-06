@@ -92,6 +92,7 @@ struct MosaicView: View {
     private let spacing: CGFloat = 20
 
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { geometry in
@@ -118,7 +119,7 @@ struct MosaicView: View {
                 }
                 .scrollDisabled(height <= area.height + 1)
                 .onChange(of: model.focusedPhoto) { _, id in
-                    if let id { withAnimation { proxy.scrollTo(id) } }
+                    if let id { withAnimation(reduceMotion ? nil : .default) { proxy.scrollTo(id) } }
                 }
             }
         }

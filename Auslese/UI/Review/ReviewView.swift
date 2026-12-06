@@ -11,6 +11,7 @@ import SwiftUI
 
 struct ReviewView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         @Bindable var model = model
@@ -38,7 +39,7 @@ struct ReviewView: View {
         }
         .overlay {
             if let summary = model.celebration {
-                CelebrationView(summary: summary).transition(.opacity.combined(with: .scale(scale: 0.96)))
+                CelebrationView(summary: summary).transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.96)))
             }
         }
         .animation(.easeOut(duration: 0.15), value: model.inspecting)

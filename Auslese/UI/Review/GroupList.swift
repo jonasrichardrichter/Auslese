@@ -60,6 +60,7 @@ struct GroupList: View {
 struct GroupRow: View {
     let group: PhotoGroup
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 10) {
@@ -84,7 +85,7 @@ struct GroupRow: View {
         }
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
-        .animation(.spring(duration: 0.35, bounce: 0.5), value: model.isDone(group))
+        .animation(reduceMotion ? nil : .spring(duration: 0.35, bounce: 0.5), value: model.isDone(group))
     }
 }
 
