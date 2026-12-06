@@ -27,6 +27,18 @@ struct RankerTests {
         #expect(ranked.first { $0.id == "soft" }?.reasons.contains(Reason(signal: .faceSharpness, kind: .weakness)) == true)
     }
 
+    @Test func aHorizonFoundInOnlyOnePhotoDecidesNothing() {
+        var (straight, crooked) = (signals(), signals())
+        crooked.horizonTilt = 6
+        let oneFound = [(asset: asset("a", at: 0), signals: straight), (asset: asset("b", at: 1), signals: crooked)]
+        #expect(Ranker.features(oneFound).allSatisfy { $0[Signal.horizon.rawValue] == 0.5 })
+
+        straight.horizonTilt = 0.5
+        let bothFound = [(asset: asset("a", at: 0), signals: straight), (asset: asset("b", at: 1), signals: crooked)]
+        let ranked = Ranker.rank(bothFound, weights: Preferences().weights)
+        #expect(ranked.map(\.id) == ["a", "b"] && ranked[1].reasons == [Reason(signal: .horizon, kind: .weakness)])
+    }
+
     @Test func tinyDifferencesProduceNoReasons() {
         let members = [
             (asset: asset("a", at: 0), signals: signals(sharpness: 5.0)),

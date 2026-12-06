@@ -67,7 +67,7 @@ nonisolated enum Signal: Int, CaseIterable, Identifiable, Sendable {
         case .favorite: asset.isFavorite ? 1 : 0
         case .contrast: Double(s.contrast)
         case .colorfulness: Double(s.colorfulness)
-        case .horizon: -Double(s.horizonTilt ?? 0)  // no horizon found: nothing to straighten
+        case .horizon: s.horizonTilt.map { -Double($0) }
         case .framing: s.framing.map(Double.init)
         case .othersEyesOpen: s.othersEyesOpen.map(Double.init)
         case .othersFaceQuality: s.othersFaceQuality.map(Double.init)
@@ -89,6 +89,8 @@ nonisolated enum Ranker {
         var features = Array(repeating: Array(repeating: 0.5, count: Signal.allCases.count), count: members.count)
         for signal in Signal.allCases {
             let values = members.map { signal.value($0.asset, $0.signals) }
+            // A horizon Vision didn't find says nothing about tilt: unless every photo has one, none wins on it.
+            if signal == .horizon, values.contains(where: { $0 == nil }) { continue }
             guard let low = values.compactMap({ $0 }).min(), let high = values.compactMap({ $0 }).max() else { continue }
             let span = max(high - low, signal.scale)
             for (i, value) in values.enumerated() {
