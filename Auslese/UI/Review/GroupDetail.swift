@@ -17,21 +17,31 @@ struct GroupDetail: View {
     var body: some View {
         @Bindable var model = model
         ZStack {
-            Group {
-                switch model.layout {
-                case .grid: GroupGrid(group: group)
-                case .compare: CompareView(group: group)
-                }
-            }
-            .id(group.id)
-            .transition(.opacity)
+            GroupPhotos(group: group)
+                .id(group.id)
+                .transition(.opacity)
         }
         // A quick crossfade between groups; short, because it happens on every arrow key.
         .animation(.easeOut(duration: 0.15), value: group.id)
+        // Grid ⇄ Compare: the photos glide to their new places, the rest fade.
+        .animation(reduceMotion ? nil : .snappy(duration: 0.35), value: model.layout)
         .safeAreaBar(edge: .bottom) { DecisionBar(group: group) }
         .navigationTitle(group.date?.formatted(date: .long, time: .shortened) ?? String(localized: .groupUndated))
         .navigationSubtitle(group.summary)
         .toolbar {
+            // Left of the layout switch, so the switch stays put when they appear.
+            ToolbarItem {
+                ControlGroup {
+                    Button(.menuZoomOut, systemImage: "minus.magnifyingglass") { model.zoom.zoom(to: model.zoom.scale / 2) }
+                        .disabled(!model.zoom.isZoomed)
+                    Button(.menuZoomIn, systemImage: "plus.magnifyingglass") { model.zoom.zoom(to: model.zoom.scale * 2) }
+                        .disabled(model.zoom.scale >= Zoom.range.upperBound)
+                } label: {
+                    Label(.compareZoom, systemImage: "plus.magnifyingglass")
+                }
+                .help(.compareZoomHelp)
+            }
+            .hidden(model.layout != .compare)
             ToolbarItem {
                 Picker(.reviewToolbarLayout, selection: $model.layout) {
                     Label(.menuGrid, systemImage: "square.grid.2x2").tag(AppModel.Layout.grid)
@@ -39,19 +49,6 @@ struct GroupDetail: View {
                 }
                 .pickerStyle(.segmented)
                 .help(.reviewToolbarLayoutHelp)
-            }
-            if model.layout == .compare {
-                ToolbarItem {
-                    ControlGroup {
-                        Button(.menuZoomOut, systemImage: "minus.magnifyingglass") { model.zoom.zoom(to: model.zoom.scale / 2) }
-                            .disabled(!model.zoom.isZoomed)
-                        Button(.menuZoomIn, systemImage: "plus.magnifyingglass") { model.zoom.zoom(to: model.zoom.scale * 2) }
-                            .disabled(model.zoom.scale >= Zoom.range.upperBound)
-                    } label: {
-                        Label(.compareZoom, systemImage: "plus.magnifyingglass")
-                    }
-                    .help(.compareZoomHelp)
-                }
             }
             ToolbarSpacer(.fixed)
             ToolbarItem {
@@ -79,14 +76,32 @@ struct GroupDetail: View {
     }
 }
 
-/// Every photo of the group at its own aspect ratio, as large as the window allows.
-/// Very large groups keep a readable size and scroll.
-struct GroupGrid: View {
+/// Grid: every photo of the group at its own aspect ratio, as large as the window allows; very large groups
+/// keep a readable size and scroll. Compare: the current pick next to the focused photo, both undimmed, as large
+/// as possible and zooming together, with a filmstrip for the rest. One view for both, so a switch moves the
+/// photos instead of replacing them.
+struct GroupPhotos: View {
     let group: PhotoGroup
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        MosaicView(photos: group.photos, group: group, minRowHeight: 120)
+        @Bindable var model = model
+        let compare = model.layout == .compare
+        VStack(spacing: 0) {
+            MosaicView(
+                photos: compare ? pair : group.photos, group: group, minRowHeight: compare ? 0 : 120,
+                rowCounts: compare ? 1...1 : nil, dims: !compare, zoom: compare ? $model.zoom : nil)
+            if compare, group.photos.count > 2 {
+                Filmstrip(group: group).transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+    }
+
+    /// The current pick and the focused photo, or the next one when the pick is focused.
+    private var pair: [RankedPhoto] {
+        let pick = group.photos.first { model.keeps($0.id, in: group) } ?? group.photos[0]
+        let other = group.photos.first { $0.id == model.focusedPhoto && $0.id != pick.id } ?? group.photos.first { $0.id != pick.id }
+        return [pick] + [other].compactMap { $0 }
     }
 }
 
@@ -139,4 +154,16 @@ struct MosaicView: View {
 #Preview("Group detail", traits: .fixedLayout(width: 960, height: 700)) {
     NavigationStack { GroupDetail(group: PreviewSource.groups[0]) }
         .environment(AppModel.preview())
+}
+
+#Preview("Compare", traits: .fixedLayout(width: 960, height: 700)) {
+    let model = AppModel.preview()
+    model.layout = .compare
+    return NavigationStack { GroupDetail(group: PreviewSource.groups[0]) }.environment(model)
+}
+
+#Preview("Compare, two photos", traits: .fixedLayout(width: 960, height: 640)) {
+    let model = AppModel.preview()
+    model.layout = .compare
+    return GroupPhotos(group: PreviewSource.groups[2]).environment(model)
 }

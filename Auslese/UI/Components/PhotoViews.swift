@@ -290,10 +290,17 @@ private struct MoreChip: View {
 }
 
 /// Pinch to zoom, drag to move around; the photo always fills its frame.
+/// Always applied, with `zoom` nil where nothing zooms (the grid): the photo keeps its identity, so a layout
+/// switch moves it instead of reloading it.
 private struct ZoomPan: ViewModifier {
-    @Binding var zoom: Zoom
+    let binding: Binding<Zoom>?
     @State private var start: Zoom?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var zoom: Zoom {
+        get { binding?.wrappedValue ?? Zoom() }
+        nonmutating set { binding?.wrappedValue = newValue }
+    }
 
     func body(content: Content) -> some View {
         GeometryReader { geometry in
@@ -311,7 +318,7 @@ private struct ZoomPan: ViewModifier {
                             zoom = next
                         }
                         .onEnded { _ in start = nil },
-                    isEnabled: zoom.isZoomed
+                    isEnabled: binding != nil && zoom.isZoomed
                 )
                 .simultaneousGesture(
                     MagnifyGesture()
@@ -321,7 +328,8 @@ private struct ZoomPan: ViewModifier {
                             next.zoom(to: next.scale * value.magnification, around: CGPoint(x: value.startAnchor.x, y: value.startAnchor.y))
                             zoom = next
                         }
-                        .onEnded { _ in start = nil })
+                        .onEnded { _ in start = nil },
+                    isEnabled: binding != nil)
         }
         .clipShape(.rect(cornerRadius: 10))
         // Steps from the menu glide; a pinch or drag follows the fingers directly.
@@ -348,50 +356,48 @@ struct PhotoCard: View {
         let focused = model.focusedPhoto == photo.id
         let image = PhotoImage(
             id: photo.id, maxPixel: zoom?.wrappedValue.isZoomed == true ? AppModel.inspectPixel : maxPixel, cornerRadius: 10, fill: true)
-        Group {
-            if let zoom { image.modifier(ZoomPan(zoom: zoom)) } else { image }
-        }
-        .dimmed(dims && !keep)
-        .overlay(alignment: .topLeading) { RankBadge(rank: rank).padding(10) }
-        .overlay(alignment: .topTrailing) { AvailabilityBadge(id: photo.id).padding(10) }
-        .overlay(alignment: .bottom) {
-            HStack {
-                Explanation(photo: photo, learned: model.preferences.learned, fun: model.showsFun(photo))
-                VerdictBadge(keep: keep) { model.setKeep(!keep, photo: photo.id) }
+        image.modifier(ZoomPan(binding: zoom))
+            .dimmed(dims && !keep)
+            .overlay(alignment: .topLeading) { RankBadge(rank: rank).padding(10) }
+            .overlay(alignment: .topTrailing) { AvailabilityBadge(id: photo.id).padding(10) }
+            .overlay(alignment: .bottom) {
+                HStack {
+                    Explanation(photo: photo, learned: model.preferences.learned, fun: model.showsFun(photo))
+                    VerdictBadge(keep: keep) { model.setKeep(!keep, photo: photo.id) }
+                }
+                .padding(10)
             }
-            .padding(10)
-        }
-        .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(Color.brand, lineWidth: focused ? 3 : 0) }
-        .shadow(color: .black.opacity(focused ? 0.25 : 0.1), radius: focused ? 12 : 5, y: 3)
-        .contentShape(.rect)
-        .onTapGesture(count: 2) {
-            model.focusedPhoto = photo.id
-            model.inspecting = true
-        }
-        .onTapGesture { model.focusedPhoto = photo.id }
-        .animation(.snappy(duration: 0.2), value: keep)
-        // One element for VoiceOver; the badges and chips are spoken in the label, clicks become actions.
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(
-            photo.spokenDescription(
-                rank: rank, of: group.photos.count, keep: keep, learned: model.preferences.learned, fun: model.showsFun(photo))
-        )
-        .accessibilityAddTraits(focused ? [.isButton, .isSelected] : .isButton)
-        .accessibilityAction { model.focusedPhoto = photo.id }
-        .accessibilityAction(named: keep ? .actionDelete : .actionKeep) { model.setKeep(!keep, photo: photo.id) }
-        .accessibilityAction(named: .actionInspect) {
-            model.focusedPhoto = photo.id
-            model.inspecting = true
-        }
-        .contextMenu {
-            Button(.actionKeep) { model.setKeep(true, photo: photo.id) }
-            Button(.actionDelete) { model.setKeep(false, photo: photo.id) }
-            Divider()
-            Button(.actionInspect) {
+            .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(Color.brand, lineWidth: focused ? 3 : 0) }
+            .shadow(color: .black.opacity(focused ? 0.25 : 0.1), radius: focused ? 12 : 5, y: 3)
+            .contentShape(.rect)
+            .onTapGesture(count: 2) {
                 model.focusedPhoto = photo.id
                 model.inspecting = true
             }
-        }
+            .onTapGesture { model.focusedPhoto = photo.id }
+            .animation(.snappy(duration: 0.2), value: keep)
+            // One element for VoiceOver; the badges and chips are spoken in the label, clicks become actions.
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(
+                photo.spokenDescription(
+                    rank: rank, of: group.photos.count, keep: keep, learned: model.preferences.learned, fun: model.showsFun(photo))
+            )
+            .accessibilityAddTraits(focused ? [.isButton, .isSelected] : .isButton)
+            .accessibilityAction { model.focusedPhoto = photo.id }
+            .accessibilityAction(named: keep ? .actionDelete : .actionKeep) { model.setKeep(!keep, photo: photo.id) }
+            .accessibilityAction(named: .actionInspect) {
+                model.focusedPhoto = photo.id
+                model.inspecting = true
+            }
+            .contextMenu {
+                Button(.actionKeep) { model.setKeep(true, photo: photo.id) }
+                Button(.actionDelete) { model.setKeep(false, photo: photo.id) }
+                Divider()
+                Button(.actionInspect) {
+                    model.focusedPhoto = photo.id
+                    model.inspecting = true
+                }
+            }
     }
 }
 

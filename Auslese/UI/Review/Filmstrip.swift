@@ -1,5 +1,5 @@
 //
-//  CompareView.swift
+//  Filmstrip.swift
 //  Auslese
 //
 //  Created by Jonas Richard Richter on 05.12.26.
@@ -9,28 +9,12 @@
 
 import SwiftUI
 
-/// The current pick next to the focused photo, both undimmed and as large as possible, and a filmstrip
-/// for the rest when the group has more than these two. Both photos zoom and pan together.
-struct CompareView: View {
+/// Every photo of the group as a thumbnail under Compare; clicking one puts it next to the pick.
+struct Filmstrip: View {
     let group: PhotoGroup
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        @Bindable var model = model
-        let pick = group.photos.first { model.keeps($0.id, in: group) } ?? group.photos[0]
-        let other =
-            group.photos.first { $0.id == model.focusedPhoto && $0.id != pick.id }
-            ?? group.photos.first { $0.id != pick.id } ?? pick
-
-        VStack(spacing: 0) {
-            MosaicView(
-                photos: pick.id == other.id ? [pick] : [pick, other], group: group, rowCounts: 1...1, dims: false, zoom: $model.zoom)
-
-            if group.photos.count > 2 { filmstrip }
-        }
-    }
-
-    private var filmstrip: some View {
         ScrollView(.horizontal) {
             LazyHStack(spacing: 8) {  // large groups: thumbnails load and cancel as they scroll
                 ForEach(Array(group.photos.enumerated()), id: \.element.id) { index, photo in
@@ -64,10 +48,6 @@ struct CompareView: View {
     }
 }
 
-#Preview("Compare", traits: .fixedLayout(width: 960, height: 640)) {
-    CompareView(group: PreviewSource.groups[0]).environment(AppModel.preview())
-}
-
-#Preview("Compare, two photos", traits: .fixedLayout(width: 960, height: 640)) {
-    CompareView(group: PreviewSource.groups[2]).environment(AppModel.preview())
+#Preview("Filmstrip", traits: .fixedLayout(width: 480, height: 90)) {
+    Filmstrip(group: PreviewSource.groups[0]).environment(AppModel.preview())
 }
