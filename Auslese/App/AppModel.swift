@@ -49,6 +49,10 @@ final class AppModel {
             {
                 scheduleRescan()
             }
+            if settings.downloadForAnalysis, !old.downloadForAnalysis {
+                analyzedVersions = analyzedVersions.filter { analyses[$0.key] != nil }  // skipped photos get another chance
+                refresh()
+            }
             if settings.groupFilter != old.groupFilter, let group = currentGroup, !isVisible(group) {
                 select(visibleGroups.first?.id ?? group.id)
             }
@@ -61,7 +65,9 @@ final class AppModel {
     private(set) var collections: [PhotoCollection] = []
     private(set) var groups: [PhotoGroup] = []
     private(set) var progress: ScanProgress?
-    private(set) var skippedInCloud = 0
+    /// iCloud-only photos left unanalyzed because downloading for analysis is off.
+    var skippedInCloud: Int { skipped.count }
+    private var skipped: Set<String> = []
     private(set) var availability: [String: Availability] = [:]
     private(set) var sizes: [String: Int64] = [:]
     private(set) var preferences = Preferences()
@@ -107,9 +113,13 @@ final class AppModel {
     @ObservationIgnored private var persistence: Task<Void, Never>?
     @ObservationIgnored private var hasPruned = false
 
-    init(source: any PhotoSource = PhotosLibrarySource(), settings: AppSettings = AppSettings(defaults: AppModel.defaults)) {
+    /// `store` is for tests; the app opens its own in `start()`.
+    init(
+        source: any PhotoSource = PhotosLibrarySource(), settings: AppSettings = AppSettings(defaults: AppModel.defaults), store: Store? = nil
+    ) {
         self.source = source
         self.settings = settings
+        self.store = store
         isUpdating = settings.hasCompletedOnboarding
         access = source.access()
     }
@@ -161,9 +171,10 @@ final class AppModel {
         Log.app.info("Auslese \(info?["CFBundleShortVersionString"] as? String ?? "?") (\(info?["CFBundleVersion"] as? String ?? "?")) started")
         do {
             // A mock library gets a fresh database per launch, so it never mixes with the real one.
+            let mock = MockSource.launchCount > 0
             let store =
-                try MockSource.launchCount > 0
-                ? Store(directory: .temporaryDirectory.appending(path: "AusleseMock-\(UUID().uuidString)")) : Store.openDefault()
+                try self.store
+                ?? (mock ? Store(directory: .temporaryDirectory.appending(path: "AusleseMock-\(UUID().uuidString)")) : Store.openDefault())
             self.store = store
             decisions = await store.decisions()
             preferences = await store.preferences()
@@ -206,7 +217,8 @@ final class AppModel {
         scanTask?.cancel()
         undoManager.removeAllActions()
         updateUndoTitles()
-        (groups, selection, focusedPhoto, skippedInCloud) = ([], nil, nil, 0)
+        regroupTask?.cancel()
+        (groups, selection, focusedPhoto, skipped) = ([], nil, nil, [])
         (analyses, analyzedVersions) = ([:], [:])
         refreshQueued = false
         update()
@@ -272,12 +284,18 @@ final class AppModel {
         guard !Task.isCancelled else { return }
         assets = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         analyses = analyses.filter { assets[$0.key] != nil }
+        analyzedVersions = analyzedVersions.filter { assets[$0.key] != nil }  // a photo restored later is looked at again
 
+        skipped.formIntersection(assets.keys)
+
+        // Photos not seen at this version yet. Skipped and failed ones count as seen: they wait for an edit,
+        // a new scan or the download switch, not for every library change.
+        let unseen = list.filter { analyzedVersions[$0.id] != $0.version }
+        // A library change brings a few photos: read just their rows. A first scan reads the whole cache at once.
+        let cached = unseen.isEmpty ? [:] : await store?.analyses(unseen.count < 2000 ? unseen.map(\.id) : nil) ?? [:]
         var todo: [PhotoAsset] = []
-        var cached: [String: (version: Double, analysis: PhotoAnalysis)]?
-        for asset in list where analyses[asset.id] == nil || analyzedVersions[asset.id] != asset.version {
-            if cached == nil { cached = await store?.analyses() ?? [:] }
-            if let hit = cached?[asset.id], hit.version == asset.version {
+        for asset in unseen {
+            if let hit = cached[asset.id], hit.version == asset.version {
                 (analyses[asset.id], analyzedVersions[asset.id]) = (hit.analysis, hit.version)
             } else {
                 todo.append(asset)
@@ -286,7 +304,7 @@ final class AppModel {
         guard !Task.isCancelled else { return }
         Log.scan.info("Library read: \(list.count) photos, \(list.count - todo.count) cached, \(todo.count) to analyze (\(started.elapsed))")
         if !todo.isEmpty { progress = ScanProgress(total: list.count, done: list.count - todo.count) }
-        await rebuildGroups()  // cached groups show before new photos are analyzed
+        await regroupNow()  // cached groups show before new photos are analyzed
         guard !todo.isEmpty else { return }
 
         // Local photos first; iCloud-only ones afterwards as small previews, if allowed.
@@ -297,12 +315,14 @@ final class AppModel {
             _ = await analyze(inCloud, allowNetwork: true)
         }
         guard !Task.isCancelled else { return }
-        skippedInCloud = inCloud.count { analyses[$0.id] == nil }
-        let failed = todo.count { analyses[$0.id] == nil } - skippedInCloud
-        let analyzed = todo.count - failed - skippedInCloud
-        Log.scan.info("Analyzed \(analyzed) (\(inCloud.count) in iCloud, \(skippedInCloud) skipped, \(failed) failed) in \(started.elapsed)")
+        for asset in todo where analyses[asset.id] == nil { analyzedVersions[asset.id] = asset.version }
+        let skippedNow = inCloud.filter { analyses[$0.id] == nil }.map(\.id)
+        skipped = skipped.subtracting(todo.map(\.id)).union(skippedNow)
+        let failed = todo.count { analyses[$0.id] == nil } - skippedNow.count
+        let analyzed = todo.count - failed - skippedNow.count
+        Log.scan.info("Analyzed \(analyzed) (\(inCloud.count) in iCloud, \(skippedNow.count) skipped, \(failed) failed) in \(started.elapsed)")
         progress = nil
-        await rebuildGroups()  // finish only once groups are on screen
+        await regroupNow()  // finish only once groups are on screen
     }
 
     /// Once per launch: forget cached analyses of photos that left the library (deleted, or outside a limited selection).
@@ -370,9 +390,15 @@ final class AppModel {
         return inCloud
     }
 
+    /// The one way groups are rebuilt: a newer pass cancels the older one, so a slow old pass never wins.
     private func regroup() {
         regroupTask?.cancel()
         regroupTask = Task { await rebuildGroups() }
+    }
+
+    private func regroupNow() async {
+        regroup()
+        await regroupTask?.value
     }
 
     private func rebuildGroups() async {
@@ -537,7 +563,7 @@ final class AppModel {
         var changes: [String: Decision?] = [:]
         for (id, decision) in decisions where !decision.committed { changes[id] = Decision(keep: decision.keep, committed: true) }
         write(changes)
-        if !toAlbum { for id in removal { (assets[id], analyses[id], availability[id]) = (nil, nil, nil) } }
+        if !toAlbum { for id in removal { (assets[id], analyses[id], analyzedVersions[id], availability[id]) = (nil, nil, nil, nil) } }
         let (store, preferences) = (store, preferences)
         Task {
             await store?.save(preferences)

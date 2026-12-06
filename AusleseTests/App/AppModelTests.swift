@@ -8,6 +8,7 @@
 //
 
 import Foundation
+import Synchronization
 import Testing
 
 @testable import Auslese
@@ -58,4 +59,59 @@ struct AppModelTests {
         #expect((cleanup.deleted, cleanup.bytes, cleanup.groups, cleanup.kept) == (removal.count, 0, 1, 1))
         #expect(cleanup.toAlbum && cleanup.agreed == 1)  // kept just the best, as suggested
     }
+
+    @Test(.timeLimit(.minutes(1))) func skippedICloudPhotosWaitForTheDownloadSwitch() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)  // left behind: training saves after the test
+        let source = CloudSource(count: 12, inCloud: 3)
+        var settings = AppSettings()
+        (settings.hasCompletedOnboarding, settings.downloadForAnalysis) = (true, false)
+        let model = AppModel(source: source, settings: settings, store: try Store(directory: directory))
+        await model.start()
+        try await settled(model)
+        #expect(model.skippedInCloud == 3 && source.downloads == 0)
+
+        let asked = source.requests
+        model.refresh()  // what every change in Photos does
+        try await settled(model)
+        #expect(source.requests == asked && model.skippedInCloud == 3)
+
+        model.settings.downloadForAnalysis = true
+        try await settled(model)
+        #expect(source.downloads == 3 && model.skippedInCloud == 0)
+    }
+
+    /// Waits until the model has read and analyzed the library.
+    private func settled(_ model: AppModel) async throws {
+        while model.isUpdating { try await Task.sleep(for: .milliseconds(20)) }
+    }
+}
+
+/// `MockSource` whose last `inCloud` photos are only in iCloud; counts what the app asks for.
+nonisolated private final class CloudSource: PhotoSource {
+    private let base: MockSource
+    private let inCloud: Set<String>
+    private let asked = Mutex<[(id: String, network: Bool)]>([])
+
+    init(count: Int, inCloud: Int) {
+        base = MockSource(count: count)
+        self.inCloud = Set(base.assets.suffix(inCloud).map(\.id))
+    }
+
+    var requests: Int { asked.withLock { $0.count } }
+    var downloads: Int { asked.withLock { $0.count(where: \.network) } }
+
+    func access() -> PhotoAccess { .authorized }
+    func requestAccess() async -> PhotoAccess { .authorized }
+    func collections() async -> [PhotoCollection] { await base.collections() }
+    func assets(in scope: ScanScope) async -> [PhotoAsset] { await base.assets(in: scope) }
+    func image(for id: String, maxPixel: Int, allowNetwork: Bool, progress: (@Sendable (Double) -> Void)?) async -> ImageLoad {
+        asked.withLock { $0.append((id, allowNetwork)) }
+        if inCloud.contains(id), !allowNetwork { return .inCloud }
+        return await base.image(for: id, maxPixel: maxPixel, allowNetwork: allowNetwork, progress: progress)
+    }
+    func fileSizes(for ids: [String]) async -> [String: Int64] { await base.fileSizes(for: ids) }
+    func existing(_ ids: [String]) async -> Set<String> { await base.existing(ids) }
+    func remove(_ ids: [String]) async throws { try await base.remove(ids) }
+    func collect(_ ids: [String], inAlbum title: String) async throws { try await base.collect(ids, inAlbum: title) }
+    func changes() -> AsyncStream<Void> { base.changes() }
 }

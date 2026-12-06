@@ -50,10 +50,14 @@ actor Store {
 
     // MARK: Analysis cache
 
-    func analyses() -> [String: (version: Double, analysis: PhotoAnalysis)] {
+    /// Cached analyses of the given photos, or of every photo when `ids` is `nil`.
+    func analyses(_ ids: [String]? = nil) -> [String: (version: Double, analysis: PhotoAnalysis)] {
         let decoder = JSONDecoder()
         var result: [String: (Double, PhotoAnalysis)] = [:]
-        for row in fetch(FetchDescriptor<CachedAnalysis>()) {
+        let descriptors =
+            ids?.chunked(500).map { chunk in FetchDescriptor<CachedAnalysis>(predicate: #Predicate { chunk.contains($0.photoID) }) }
+            ?? [FetchDescriptor()]
+        for row in descriptors.flatMap(fetch) {
             guard let signals = try? decoder.decode(QualitySignals.self, from: row.signals) else { continue }
             let print = row.featurePrint.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
             result[row.photoID] = (row.version, PhotoAnalysis(featurePrint: print, signals: signals))

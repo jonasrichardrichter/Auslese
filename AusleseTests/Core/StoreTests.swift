@@ -104,5 +104,6 @@ struct StoreTests {
 
         #expect(await store.removeAnalyses(["b", "gone"]) == 1)
         #expect(await Set(store.analyses().keys) == ["a", "c"])
+        #expect(await Set(store.analyses(["c", "gone"]).keys) == ["c"])  // a library change reads only its photos
     }
 }
