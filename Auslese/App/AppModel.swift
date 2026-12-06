@@ -769,7 +769,7 @@ extension AppModel {
             model.preferences.weights[Signal.colorfulness.rawValue] = 0.1
             model.preferences.misfireStrictness = 0.15
             model.style = StyleModel(direction: [], groups: 52)
-            (model.styleGroups, model.agreement) = (52, (Agreement(agreed: 41, groups: 50), Agreement(agreed: 30, groups: 14)))
+            (model.styleGroups, model.agreement) = (52, (Agreement(agreed: 41, groups: 50), Agreement(agreed: 30, groups: 50)))
         }
         Task { model.collections = await model.source.collections() }
         return model
