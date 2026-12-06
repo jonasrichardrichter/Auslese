@@ -86,7 +86,7 @@ struct ConfirmView: View {
                 Spacer()
                 Button(.actionCancel, role: .cancel) { dismiss() }
                     .buttonStyle(.glass)
-                    .tint(.clear)  // on macOS a glass button takes the window's tint; Cancel stays plain glass
+                    .tint(nil)  // on macOS a glass button takes the window's tint; Cancel stays neutral and readable
                     .keyboardShortcut(.cancelAction)
                 Button(
                     removing.isEmpty ? .actionSave : toAlbum ? .actionMoveToAlbum : .actionDelete,
