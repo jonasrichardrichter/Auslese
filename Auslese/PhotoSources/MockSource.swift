@@ -66,6 +66,11 @@ nonisolated final class MockSource: PhotoSource {
 
     // MARK: PhotoSource
 
+    /// Made-up photos need no permission.
+    func access() -> PhotoAccess { .authorized }
+
+    func requestAccess() async -> PhotoAccess { .authorized }
+
     func collections() async -> [PhotoCollection] {
         let current = current
         return Self.albums.map { album in

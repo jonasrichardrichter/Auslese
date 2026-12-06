@@ -57,6 +57,11 @@ nonisolated struct PreviewSource: PhotoSource {
             ]),
     ]
 
+    /// Made-up photos need no permission.
+    func access() -> PhotoAccess { .authorized }
+
+    func requestAccess() async -> PhotoAccess { .authorized }
+
     func collections() async -> [PhotoCollection] {
         [
             PhotoCollection(id: "favorites", title: "Favorites", isSmart: true, count: 214, symbol: "heart"),

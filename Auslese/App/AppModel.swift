@@ -8,7 +8,6 @@
 //
 
 import OSLog
-import Photos
 import SwiftUI
 
 /// App state and flow: scan → group → review → confirm. Owns decisions and undo.
@@ -58,7 +57,7 @@ final class AppModel {
 
     // MARK: State
 
-    private(set) var access = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+    private(set) var access: PhotoAccess
     private(set) var collections: [PhotoCollection] = []
     private(set) var groups: [PhotoGroup] = []
     private(set) var progress: ScanProgress?
@@ -112,7 +111,7 @@ final class AppModel {
         self.source = source
         self.settings = settings
         isUpdating = settings.hasCompletedOnboarding
-        if source is MockSource { access = .authorized }
+        access = source.access()
     }
 
     var hasAccess: Bool { access == .authorized || access == .limited }
@@ -163,7 +162,7 @@ final class AppModel {
         do {
             // A mock library gets a fresh database per launch, so it never mixes with the real one.
             let store =
-                try source is MockSource
+                try MockSource.launchCount > 0
                 ? Store(directory: .temporaryDirectory.appending(path: "AusleseMock-\(UUID().uuidString)")) : Store.openDefault()
             self.store = store
             decisions = await store.decisions()
@@ -173,7 +172,7 @@ final class AppModel {
             Log.store.error("Opening the database failed: \(error)")
             errorMessage = String(localized: .errorDatabase) + "\n\(error)"
         }
-        Log.app.info(source is MockSource ? "Mock library, Photos untouched" : "Photos access: \(access.logName)")
+        Log.app.info("Library access: \(access.rawValue)")
         guard hasAccess else { return }
         collections = await source.collections()
         if let id = settings.collectionID, !collections.contains(where: { $0.id == id }) { settings.collectionID = nil }
@@ -182,17 +181,16 @@ final class AppModel {
     }
 
     func requestAccess() async {
-        access = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
-        Log.app.notice("Photos access answered: \(access.logName)")
+        access = await source.requestAccess()
+        Log.app.notice("Library access answered: \(access.rawValue)")
         if hasAccess { collections = await source.collections() }
     }
 
     func refreshAccess() {
-        guard !(source is MockSource) else { return }
         let wasAllowed = hasAccess
-        access = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        access = source.access()
         if hasAccess, !wasAllowed {
-            Log.app.notice("Photos access granted in System Settings: \(access.logName)")
+            Log.app.notice("Library access granted in System Settings: \(access.rawValue)")
             Task { collections = await source.collections() }
             observeLibrary()
             if settings.hasCompletedOnboarding { update() }
@@ -520,7 +518,7 @@ final class AppModel {
             }
         } catch {
             Log.review.error("Deleting \(removal.count) photos failed: \(error)")
-            if (error as? PHPhotosError)?.code != .userCancelled {
+            if !(error is CancellationError) {
                 errorMessage =
                     String(localized: .errorDeleteFailed) + "\n\(error.localizedDescription)"
             }

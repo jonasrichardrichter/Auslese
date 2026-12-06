@@ -13,9 +13,9 @@ import Synchronization
 
 /// The Apple Photos library, including iCloud Photos, via PhotoKit.
 nonisolated struct PhotosLibrarySource: PhotoSource {
-    static var isAuthorized: Bool {
-        [.authorized, .limited].contains(PHPhotoLibrary.authorizationStatus(for: .readWrite))
-    }
+    func access() -> PhotoAccess { PhotoAccess(PHPhotoLibrary.authorizationStatus(for: .readWrite)) }
+
+    func requestAccess() async -> PhotoAccess { PhotoAccess(await PHPhotoLibrary.requestAuthorization(for: .readWrite)) }
 
     @concurrent
     func collections() async -> [PhotoCollection] {
@@ -147,7 +147,7 @@ nonisolated struct PhotosLibrarySource: PhotoSource {
     func remove(_ ids: [String]) async throws {
         let assets = Self.fetch(ids)
         guard assets.firstObject != nil else { return }
-        try await PHPhotoLibrary.shared().performChanges { PHAssetChangeRequest.deleteAssets(assets) }
+        try await Self.performChanges { PHAssetChangeRequest.deleteAssets(assets) }
     }
 
     func collect(_ ids: [String], inAlbum title: String) async throws {
@@ -156,7 +156,7 @@ nonisolated struct PhotosLibrarySource: PhotoSource {
         let options = PHFetchOptions()
         options.predicate = NSPredicate(format: "title == %@", title)
         let album = PHAssetCollection.fetchAssetCollections(with: .album, subtype: .albumRegular, options: options).firstObject
-        try await PHPhotoLibrary.shared().performChanges {
+        try await Self.performChanges {
             let request =
                 album.flatMap { PHAssetCollectionChangeRequest(for: $0) }
                 ?? PHAssetCollectionChangeRequest.creationRequestForAssetCollection(withTitle: title)
@@ -169,6 +169,15 @@ nonisolated struct PhotosLibrarySource: PhotoSource {
             let observer = ChangeObserver { continuation.yield() }
             PHPhotoLibrary.shared().register(observer)
             continuation.onTermination = { _ in PHPhotoLibrary.shared().unregisterChangeObserver(observer) }
+        }
+    }
+
+    /// Photos asks the user first; declining there is a cancellation, not an error.
+    private static func performChanges(_ changes: @escaping @Sendable () -> Void) async throws {
+        do {
+            try await PHPhotoLibrary.shared().performChanges(changes)
+        } catch let error as PHPhotosError where error.code == .userCancelled {
+            throw CancellationError()
         }
     }
 
@@ -185,16 +194,13 @@ nonisolated private final class ChangeObserver: NSObject, PHPhotoLibraryChangeOb
     func photoLibraryDidChange(_ changeInstance: PHChange) { onChange() }
 }
 
-extension PHAuthorizationStatus {
-    /// A stable name for logs.
-    var logName: String {
-        switch self {
-        case .notDetermined: "not determined"
-        case .restricted: "restricted"
-        case .denied: "denied"
-        case .authorized: "full"
-        case .limited: "limited"
-        @unknown default: "unknown"
+nonisolated extension PhotoAccess {
+    init(_ status: PHAuthorizationStatus) {
+        switch status {
+        case .notDetermined: self = .notDetermined
+        case .limited: self = .limited
+        case .authorized: self = .authorized
+        default: self = .denied  // restricted (parental controls, MDM) can't be allowed from Auslese either
         }
     }
 }
