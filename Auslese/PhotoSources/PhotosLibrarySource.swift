@@ -82,6 +82,7 @@ nonisolated struct PhotosLibrarySource: PhotoSource {
         return result
     }
 
+    @concurrent
     func image(for id: String, maxPixel: Int, allowNetwork: Bool, progress: (@Sendable (Double) -> Void)?) async -> ImageLoad {
         guard let asset = Self.fetch([id]).firstObject else { return .failed }
         let options = PHImageRequestOptions()

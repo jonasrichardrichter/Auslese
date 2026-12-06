@@ -72,6 +72,7 @@ nonisolated struct PreviewSource: PhotoSource {
 
     func assets(in scope: ScanScope) async -> [PhotoAsset] { Self.assets }
 
+    @concurrent
     func image(for id: String, maxPixel: Int, allowNetwork: Bool, progress: (@Sendable (Double) -> Void)?) async -> ImageLoad {
         guard let asset = Self.assets.first(where: { $0.id == id }) else { return .failed }
         let scale = Double(min(maxPixel, 640)) / Double(max(asset.pixelWidth, asset.pixelHeight))

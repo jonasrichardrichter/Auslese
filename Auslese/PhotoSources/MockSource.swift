@@ -87,6 +87,7 @@ nonisolated final class MockSource: PhotoSource {
         }
     }
 
+    @concurrent
     func image(for id: String, maxPixel: Int, allowNetwork: Bool, progress: (@Sendable (Double) -> Void)?) async -> ImageLoad {
         guard !Task.isCancelled else { return .cancelled }
         guard let asset = byID[id] else { return .failed }
