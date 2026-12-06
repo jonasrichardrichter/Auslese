@@ -59,6 +59,7 @@ Every user-facing string is a symbol generated from `Auslese/Resources/Localizab
 
 - Settings: `UserDefaults`. Decisions and learning: SwiftData in Application Support. Analysis
   cache: SwiftData in Caches; bump `Analyzer.version` when analysis output changes.
+- `Signal`'s order is stored (learned weights, training examples): add signals at the end only.
 - Photos leave the library only through `ConfirmView` → `AppModel.commit()` →
   `PhotoSource.remove`, which moves them to Recently Deleted (or `PhotoSource.collect`, which only
   adds them to the review album).

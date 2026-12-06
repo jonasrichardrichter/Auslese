@@ -9,7 +9,8 @@
 
 import Foundation
 
-/// A quality signal the ranker weighs. Order is the index into `Preferences.weights`.
+/// A quality signal the ranker weighs. Order is the index into `Preferences.weights` and stored examples:
+/// append new signals at the end, never reorder or remove one (`RankerTests` pins the order).
 nonisolated enum Signal: Int, CaseIterable, Identifiable, Sendable {
     case sharpness, faceSharpness, faceQuality, eyesOpen, exposure, aesthetics, lensClean, resolution, favorite
     case contrast, colorfulness, horizon, framing, othersEyesOpen, othersFaceQuality, style

@@ -27,6 +27,15 @@ struct RankerTests {
         #expect(ranked.first { $0.id == "soft" }?.reasons.contains(Reason(signal: .faceSharpness, kind: .weakness)) == true)
     }
 
+    /// Learned weights and stored examples are indexed by this order.
+    @Test func signalOrderNeverChanges() {
+        #expect(
+            Signal.allCases.map { "\($0)" } == [
+                "sharpness", "faceSharpness", "faceQuality", "eyesOpen", "exposure", "aesthetics", "lensClean", "resolution", "favorite",
+                "contrast", "colorfulness", "horizon", "framing", "othersEyesOpen", "othersFaceQuality", "style",
+            ])
+    }
+
     @Test func aHorizonFoundInOnlyOnePhotoDecidesNothing() {
         var (straight, crooked) = (signals(), signals())
         crooked.horizonTilt = 6
