@@ -19,6 +19,7 @@ struct InspectView: View {
     @Environment(\.displayScale) private var displayScale
     @State private var image: CGImage?
     @State private var zoomed = false
+    @State private var failed = false
 
     var body: some View {
         let keep = model.keeps(photo.id, in: group)
@@ -39,6 +40,10 @@ struct InspectView: View {
                         .padding(24)
                         .onTapGesture { zoomed = true }
                 }
+            } else if failed {
+                Image(systemName: "photo.badge.exclamationmark")
+                    .font(.largeTitle)
+                    .foregroundStyle(.secondary)
             } else if case .downloading(let progress) = model.availability[photo.id] {
                 ProgressView(value: progress) { Text(.photoDownloadingHelp) }
                     .frame(width: 220)
@@ -82,8 +87,9 @@ struct InspectView: View {
         }
         .environment(\.colorScheme, .dark)
         .task(id: photo.id) {
-            (image, zoomed) = (nil, false)
+            (image, zoomed, failed) = (nil, false, false)
             image = await model.image(photo.id, maxPixel: AppModel.inspectPixel)
+            failed = image == nil && !Task.isCancelled  // closed or moved on: cancelled, not failed
         }
     }
 
