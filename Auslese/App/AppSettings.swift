@@ -91,8 +91,10 @@ struct AppSettings: Equatable {
         case .year:
             scope.start = calendar.date(byAdding: .year, value: -1, to: .now)
         case .custom:
-            scope.start = calendar.startOfDay(for: customStart)
-            scope.end = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: customEnd))
+            // "From" after "To" still means the days between them, not an empty range.
+            let (from, to) = (min(customStart, customEnd), max(customStart, customEnd))
+            scope.start = calendar.startOfDay(for: from)
+            scope.end = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: to))
         }
         return scope
     }
