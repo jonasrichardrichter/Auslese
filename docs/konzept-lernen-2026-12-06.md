@@ -7,9 +7,11 @@ Stand 06.12.2026, Code-Stand `a962ad8`. Betrifft `Core/Ranking/` (Ranker, Prefer
 > **Umgesetzt** (06.12.2026): R1–R6, S0–S4 vollständig. Messung mit `scripts/measure.sh learn` (252
 > Mock-Gruppen, Nutzer mit verstecktem Geschmack „wärmerer Weißabgleich“): Top-1-Treffer in der
 > zweiten Hälfte 69 % mit dem paarweisen Stil (λ = 0,3), 57 % mit dem alten Create-ML-Klassifikator,
-> 35 % nur mit Gewichten. Mit einem Drittel zufälliger Entscheidungen 57 %; ohne Geschmack kein
-> messbarer Schaden. Der Stil wirkt ab etwa 20 Gruppen statt ab etwa 150. Korrekturen doppelt zu
-> zählen (S4) bringt rund 8 Prozentpunkte und ist deshalb drin. Abweichung vom Konzept: Der Stil wird
+> 35 % nur mit Gewichten. Mit einem Drittel zufälliger Entscheidungen 57 %; ohne Geschmack nicht
+> schlechter als die Standardgewichte. Auf der fertigen Mock-Bibliothek (mit Dokumenten, Reihen und
+> Fehlaufnahmen, 228 Gruppen) 74 % gegenüber 44 % nur mit Gewichten. Der Stil wirkt ab etwa 20 Gruppen
+> statt ab etwa 150. Korrekturen doppelt zu zählen (S4) bringt bei klarem Geschmack rund 4
+> Prozentpunkte, bei verrauschtem 2,5, und ist deshalb drin. Abweichung vom Konzept: Der Stil wird
 > *gemeinsam* mit den Gewichten gefittet (eine Regression, Stil als Rest jenseits der benannten
 > Signale), sein Gewicht ist fest 1; S3 zählt aus den gespeicherten Beispielen (`corrected`) statt aus
 > `StoredCleanup`.

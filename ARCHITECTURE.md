@@ -150,7 +150,7 @@ kept, and whether the user changed the suggestion. Keeping a copy, a screenshot 
 nothing about taste in photos. After each confirmation, and once per launch, one pairwise logistic
 (Bradley–Terry) regression (`Preferences.fit`, `Pairwise.fit`) is refit in the background on all of
 them: each kept photo should outscore each deleted one of its group. Each group counts once however
-many pairs it has, a corrected one twice (it says more than an accepted suggestion; measured: +8 points).
+many pairs it has, a corrected one twice (it says more than an accepted suggestion; measured: +4 points with a clear taste).
 
 - **Signal weights**: one per named signal, pulled toward the defaults with the weight of about two
   groups and kept within 0…4, so a few odd groups can't dominate. They stay explainable: Settings
