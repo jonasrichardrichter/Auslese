@@ -43,9 +43,6 @@ final class AppModel {
             settings.save(to: AppModel.defaults)
             let old = oldValue
             if settings.grouping != old.grouping { regroup() }
-            if (settings.keepSuggestion, settings.protectFavorites, settings.keepFun) != (old.keepSuggestion, old.protectFavorites, old.keepFun) {
-                loadSizes()
-            }
             if (settings.collectionID, settings.dateRange, settings.customStart, settings.customEnd)
                 != (old.collectionID, old.dateRange, old.customStart, old.customEnd)
             {
@@ -55,7 +52,9 @@ final class AppModel {
                 analyzedVersions = analyzedVersions.filter { analyses[$0.key] != nil }  // skipped photos get another chance
                 refresh()
             }
-            if settings.groupFilter != old.groupFilter, let group = currentGroup, !isVisible(group) {
+            if (settings.groupFilter, settings.groupKind, filtersFun) != (old.groupFilter, old.groupKind, old.onlyFun && old.keepFun),
+                let group = currentGroup, !isVisible(group)
+            {
                 select(visibleGroups.first?.id ?? group.id)
             }
         }
@@ -133,14 +132,36 @@ final class AppModel {
     }
     var canReview: Bool { screen == .review && !confirming && celebration == nil && currentGroup != nil }
     var currentGroup: PhotoGroup? { groups.first { $0.id == selection } }
-    /// The groups the sidebar shows under `groupFilter`, in the same order as `groups`.
-    var visibleGroups: [PhotoGroup] { settings.groupFilter == .all ? groups : groups.filter(isVisible) }
+    /// The groups the sidebar shows under `groupFilter`, `groupKind` and `onlyFun`, in `groupSort`'s order.
+    var visibleGroups: [PhotoGroup] { orderedGroups.filter(isVisible) }
+
+    /// Every group in `groupSort`'s order. Ties keep the grouper's order, newest first.
+    var orderedGroups: [PhotoGroup] {
+        let key: (PhotoGroup) -> Int64
+        switch settings.groupSort {
+        case .newest: return groups
+        case .oldest: return groups.reversed()
+        // What the group frees beyond its best photo: unlike the staged decisions, it doesn't change while reviewing.
+        case .mostSpace: key = { $0.photos.dropFirst().reduce(0) { $0 + (self.sizes[$1.id] ?? 0) } }
+        case .mostPhotos: key = { Int64($0.photos.count) }
+        }
+        let keys = groups.map(key)
+        return groups.indices.sorted { keys[$0] != keys[$1] ? keys[$0] > keys[$1] : $0 < $1 }.map { groups[$0] }
+    }
+
+    /// Only groups with a fun shot, while fun shots are marked at all.
+    var filtersFun: Bool { settings.onlyFun && settings.keepFun }
+    /// Whether the sidebar hides any group.
+    var isFiltering: Bool { settings.groupFilter != .all || settings.groupKind != nil || filtersFun }
 
     func isVisible(_ group: PhotoGroup) -> Bool {
+        if let kind = settings.groupKind, group.kind != kind { return false }
+        if filtersFun, !group.photos.contains(where: \.isFun) { return false }
         switch settings.groupFilter {
-        case .all: true
-        case .unreviewed: !isDone(group)
-        case .closeCalls: !isDone(group) && group.isCloseCall
+        case .all: return true
+        case .unreviewed: return !isDone(group)
+        case .closeCalls: return !isDone(group) && group.isCloseCall
+        case .reviewed: return isDone(group)
         }
     }
 
@@ -428,9 +449,12 @@ final class AppModel {
         }
     }
 
-    /// File sizes of `ids`, or of every photo set to go; each is asked for once.
+    /// File sizes of `ids`, or of every photo but each group's best (that one once it is set to go), kept or not:
+    /// sorting by space needs them too. Each is asked for once.
     private func loadSizes(_ ids: [String]? = nil) {
-        let wanted = ids ?? groups.flatMap { group in group.photos.filter { !keeps($0.id, in: group) }.map(\.id) } + pendingRemoval
+        let wanted =
+            ids ?? groups.flatMap { group in group.photos.filter { $0.id != group.photos.first?.id || !keeps($0.id, in: group) }.map(\.id) }
+            + pendingRemoval
         let missing = Set(wanted).subtracting(requestedSizes)
         guard !missing.isEmpty else { return }
         requestedSizes.formUnion(missing)
@@ -513,7 +537,8 @@ final class AppModel {
             overrides[photo.id] = nil
         }
         write(changes)
-        let rest = groups.drop { $0.id != group.id }.dropFirst() + groups.prefix { $0.id != group.id }
+        let ordered = orderedGroups
+        let rest = ordered.drop { $0.id != group.id }.dropFirst() + ordered.prefix { $0.id != group.id }
         if let next = rest.first(where: { !isDone($0) && isVisible($0) }) { select(next.id) }
     }
 
@@ -652,8 +677,9 @@ extension AppModel {
             select(visible[min(max(0, index + delta), visible.count - 1)].id)
         } else {
             // The filter hides the current group (it was just marked done): step to its nearest visible neighbor.
-            let index = groups.firstIndex { $0.id == selection } ?? 0
-            let neighbor = delta > 0 ? groups[index...].first(where: isVisible) : groups[...index].last(where: isVisible)
+            let ordered = orderedGroups
+            let index = ordered.firstIndex { $0.id == selection } ?? 0
+            let neighbor = delta > 0 ? ordered[index...].first(where: isVisible) : ordered[...index].last(where: isVisible)
             select((neighbor ?? visible[0]).id)
         }
     }

@@ -94,6 +94,18 @@ extension AppSettings.GroupFilter {
         case .all: .groupFilterAll
         case .unreviewed: .groupFilterUnreviewed
         case .closeCalls: .groupFilterCloseCalls
+        case .reviewed: .groupFilterReviewed
+        }
+    }
+}
+
+extension AppSettings.GroupSort {
+    var title: LocalizedStringResource {
+        switch self {
+        case .newest: .groupSortNewest
+        case .oldest: .groupSortOldest
+        case .mostSpace: .groupSortMostSpace
+        case .mostPhotos: .groupSortMostPhotos
         }
     }
 }

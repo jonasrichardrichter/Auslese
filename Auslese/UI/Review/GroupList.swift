@@ -29,25 +29,25 @@ struct GroupList: View {
             .animation(reduceMotion ? nil : .snappy, value: groups.map(\.id))
             .overlay {
                 if groups.isEmpty, !model.groups.isEmpty {
-                    ContentUnavailableView(
-                        model.settings.groupFilter == .closeCalls ? .groupFilterNoCloseCalls : .groupFilterNothingLeft,
-                        systemImage: model.settings.groupFilter == .closeCalls ? "scale.3d" : "checkmark.circle")
+                    switch model.settings.groupFilter {
+                    case .closeCalls: ContentUnavailableView(.groupFilterNoCloseCalls, systemImage: "scale.3d")
+                    case .unreviewed: ContentUnavailableView(.groupFilterNothingLeft, systemImage: "checkmark.circle")
+                    case .reviewed: ContentUnavailableView(.groupFilterNoneReviewed, systemImage: "circle.dashed")
+                    case .all: ContentUnavailableView(.groupFilterNoMatches, systemImage: "line.3.horizontal.decrease.circle")
+                    }
                 }
             }
             .toolbar {
                 ToolbarItem {
                     Menu {
-                        Picker(.groupFilterLabel, selection: $model.settings.groupFilter) {
-                            ForEach(AppSettings.GroupFilter.allCases) { Text($0.title).tag($0) }
-                        }
-                        .pickerStyle(.inline)
+                        GroupFilterOptions(model: model)
                     } label: {
                         // Filled and tinted while it hides groups, so a shorter list never looks like missing groups.
                         Label(
                             .groupFilterButton,
-                            systemImage: model.settings.groupFilter == .all ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill")
+                            systemImage: model.isFiltering ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease")
                     }
-                    .tint(model.settings.groupFilter == .all ? nil : Color.brand)
+                    .tint(model.isFiltering ? Color.brand : nil)
                     .help(.groupFilterHelp)
                 }
             }
@@ -58,6 +58,32 @@ struct GroupList: View {
                 withAnimation(reduceMotion ? nil : .snappy) { proxy.scrollTo(id) }
             }
         }
+    }
+}
+
+/// Which groups the sidebar lists and in what order; in the sidebar's filter menu and the View menu.
+struct GroupFilterOptions: View {
+    @Bindable var model: AppModel
+
+    var body: some View {
+        Picker(.groupFilterLabel, selection: $model.settings.groupFilter) {
+            ForEach(AppSettings.GroupFilter.allCases) { Text($0.title).tag($0) }
+        }
+        .pickerStyle(.inline)
+        Picker(.groupFilterKind, selection: $model.settings.groupKind) {
+            Text(.groupFilterAnyKind).tag(GroupKind?.none)
+            ForEach(GroupKind.allCases, id: \.self) { Label($0.title, systemImage: $0.symbol).tag(GroupKind?.some($0)) }
+        }
+        .pickerStyle(.inline)
+        Toggle(isOn: $model.settings.onlyFun) {
+            Label(.groupFilterOnlyFun, systemImage: "party.popper")
+        }
+        .disabled(!model.settings.keepFun)  // without kept fun shots there is nothing to filter by
+        Divider()
+        Picker(.groupSortLabel, selection: $model.settings.groupSort) {
+            ForEach(AppSettings.GroupSort.allCases) { Text($0.title).tag($0) }
+        }
+        .pickerStyle(.inline)
     }
 }
 

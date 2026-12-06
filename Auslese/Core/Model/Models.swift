@@ -66,7 +66,7 @@ nonisolated enum GroupingMode: String, CaseIterable, Identifiable, Sendable {
     var id: Self { self }
 }
 
-nonisolated enum GroupKind: Sendable { case burst, nearDuplicate, similar }
+nonisolated enum GroupKind: String, CaseIterable, Sendable { case burst, nearDuplicate, similar }
 
 nonisolated enum Standing: Sendable { case best, good, weaker }
 

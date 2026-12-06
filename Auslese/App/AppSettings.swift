@@ -23,9 +23,15 @@ struct AppSettings: Equatable {
         var id: Self { self }
     }
 
-    /// Which groups the sidebar lists: all, the ones not reviewed yet, or the close calls among those.
+    /// Which groups the sidebar lists: all, the ones not reviewed yet, the close calls among those, or the reviewed ones.
     enum GroupFilter: String, CaseIterable, Identifiable {
-        case all, unreviewed, closeCalls
+        case all, unreviewed, closeCalls, reviewed
+        var id: Self { self }
+    }
+
+    /// The sidebar's order.
+    enum GroupSort: String, CaseIterable, Identifiable {
+        case newest, oldest, mostSpace, mostPhotos
         var id: Self { self }
     }
 
@@ -47,6 +53,11 @@ struct AppSettings: Equatable {
     var customStart = Calendar.current.date(byAdding: .month, value: -1, to: .now) ?? .now
     var customEnd = Date.now
     var groupFilter = GroupFilter.all
+    /// Only groups of this kind; nil for every kind.
+    var groupKind: GroupKind?
+    /// Only groups with a fun shot; applies while fun shots are kept (`keepFun`).
+    var onlyFun = false
+    var groupSort = GroupSort.newest
     var hasCompletedOnboarding = false
 
     /// A first launch: nothing chosen yet.
@@ -64,6 +75,9 @@ struct AppSettings: Equatable {
         customStart = defaults.object(forKey: "customStart") as? Date ?? customStart
         customEnd = defaults.object(forKey: "customEnd") as? Date ?? customEnd
         groupFilter = defaults.string(forKey: "groupFilter").flatMap(GroupFilter.init) ?? groupFilter
+        groupKind = defaults.string(forKey: "groupKind").flatMap(GroupKind.init)
+        onlyFun = defaults.bool(forKey: "onlyFun")
+        groupSort = defaults.string(forKey: "groupSort").flatMap(GroupSort.init) ?? groupSort
         hasCompletedOnboarding = defaults.bool(forKey: "hasCompletedOnboarding")
     }
 
@@ -79,6 +93,9 @@ struct AppSettings: Equatable {
         defaults.set(customStart, forKey: "customStart")
         defaults.set(customEnd, forKey: "customEnd")
         defaults.set(groupFilter.rawValue, forKey: "groupFilter")
+        defaults.set(groupKind?.rawValue, forKey: "groupKind")
+        defaults.set(onlyFun, forKey: "onlyFun")
+        defaults.set(groupSort.rawValue, forKey: "groupSort")
         defaults.set(hasCompletedOnboarding, forKey: "hasCompletedOnboarding")
     }
 

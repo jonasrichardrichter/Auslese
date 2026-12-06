@@ -24,6 +24,7 @@ struct AppSettingsTests {
         (settings.grouping, settings.keepSuggestion, settings.protectFavorites) = (.strict, .allGood, false)
         (settings.removalTarget, settings.downloadForAnalysis, settings.collectionID) = (.album, false, "album")
         (settings.dateRange, settings.groupFilter, settings.hasCompletedOnboarding, settings.keepFun) = (.custom, .closeCalls, true, false)
+        (settings.groupKind, settings.onlyFun, settings.groupSort) = (.burst, true, .mostSpace)
         settings.save(to: defaults)
         #expect(AppSettings(defaults: defaults) == settings)
     }

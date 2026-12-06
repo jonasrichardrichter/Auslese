@@ -51,10 +51,7 @@ struct ReviewCommands: Commands {
             }
             .disabled(model.layout != .compare || !model.canReview)
             Divider()
-            Picker(.groupFilterLabel, selection: Bindable(model).settings.groupFilter) {
-                ForEach(AppSettings.GroupFilter.allCases) { Text($0.title).tag($0) }
-            }
-            .pickerStyle(.inline)
+            Menu(.groupFilterButton) { GroupFilterOptions(model: model) }
             Divider()
         }
 

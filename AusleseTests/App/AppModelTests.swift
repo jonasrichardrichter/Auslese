@@ -30,6 +30,27 @@ struct AppModelTests {
         #expect(model.selection == "preview-1")
     }
 
+    @Test func filtersByKindAndFunShotsAndSorts() {
+        let model = AppModel.preview()
+        model.settings.groupKind = .burst
+        #expect(model.visibleGroups.map(\.id) == ["preview-0"] && model.isFiltering)
+        (model.settings.groupKind, model.settings.onlyFun) = (nil, true)
+        #expect(model.visibleGroups.map(\.id) == ["preview-1"])
+        model.settings.keepFun = false  // fun shots aren't marked, so there's nothing to filter by
+        #expect(model.visibleGroups.count == 3 && !model.isFiltering)
+        (model.settings.keepFun, model.settings.onlyFun) = (true, false)
+
+        model.settings.groupSort = .mostPhotos
+        #expect(model.visibleGroups.map(\.id) == ["preview-0", "preview-1", "preview-2"])  // a tie keeps newest first
+        model.settings.groupSort = .oldest
+        #expect(model.visibleGroups.map(\.id) == ["preview-2", "preview-1", "preview-0"])
+        model.select("preview-0")
+        model.accept()
+        #expect(model.selection == "preview-2")  // on to the next group in the chosen order
+        model.settings.groupFilter = .reviewed
+        #expect(model.visibleGroups.map(\.id) == ["preview-0"] && model.selection == "preview-0")
+    }
+
     @Test func theFunShotIsKeptOnlyWhenWanted() throws {
         let model = AppModel.preview()
         let group = try #require(model.groups.first { $0.id == "preview-1" })
