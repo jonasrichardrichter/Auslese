@@ -112,6 +112,10 @@ struct ConfirmView: View {
             candidates = model.pendingRemoval
             gridFocused = true
         }
+        // Anything staged while the sheet is open shows up here too: Delete never removes a photo that isn't on screen.
+        .onChange(of: model.pendingRemoval) { _, staged in
+            candidates += staged.filter { !candidates.contains($0) }
+        }
     }
 
     /// Photos to delete look normal; one you keep instead fades and shows a check.

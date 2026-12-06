@@ -22,8 +22,12 @@ struct ReviewCommands: Commands {
         CommandGroup(replacing: .newItem) {}  // no documents; scanning is configured in Settings
 
         CommandGroup(replacing: .undoRedo) {
-            Button(.menuUndo) { model.undoManager.undo() }.keyboardShortcut("z")
-            Button(.menuRedo) { model.undoManager.redo() }.keyboardShortcut("z", modifiers: [.command, .shift])
+            // Not while the confirmation is open: it shows what Delete removes, and undo or redo would change that.
+            Group {
+                Button(.menuUndo) { model.undoManager.undo() }.keyboardShortcut("z")
+                Button(.menuRedo) { model.undoManager.redo() }.keyboardShortcut("z", modifiers: [.command, .shift])
+            }
+            .disabled(model.confirming)
         }
 
         CommandGroup(after: .help) {
